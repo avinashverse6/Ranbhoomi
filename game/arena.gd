@@ -106,7 +106,8 @@ func draw_controls():
 	var center := origin if move_id >= 0 else Vector2(135,hud.size.y-130)
 	hud.draw_circle(center,82,Color("17263e80"))
 	hud.draw_circle(center+stick*62,32,Color("ffdd99cf"))
-	hud.draw_string(ThemeDB.fallback_font,Vector2(32,48),"RANBHOOMI   /   SURVIVAL",HORIZONTAL_ALIGNMENT_LEFT,-1,23,Color("282335"))
+	hud.draw_rect(Rect2(16,18,324,125),Color("17263ee6"))
+	hud.draw_string(ThemeDB.fallback_font,Vector2(32,48),"RANBHOOMI   /   SURVIVAL",HORIZONTAL_ALIGNMENT_LEFT,-1,23,Color("ffdd99"))
 	draw_match()
 
 func look(delta: Vector2):
@@ -362,7 +363,7 @@ func draw_match():
 	var info := "%d alive   /   %d eliminations   /   Ring %02d:%02d" % [bots.size()+int(hp>0),battle.eliminations,left/60,left%60]
 	hud.draw_rect(Rect2(hud.size.x/2-208,18,416,46),Color("17263edb"))
 	hud.draw_string(font,Vector2(0,49),info,HORIZONTAL_ALIGNMENT_CENTER,hud.size.x,21)
-	hud.draw_string(font,Vector2(32,130),"%s    Armour %d" % [battle.weapon,battle.armour],HORIZONTAL_ALIGNMENT_LEFT,-1,22,Color("262133"))
+	hud.draw_string(font,Vector2(32,130),"%s    Armour %d" % [battle.weapon,battle.armour],HORIZONTAL_ALIGNMENT_LEFT,-1,22,Color("ffffff"))
 	if battle.outside(hero.position):
 		hud.draw_string(font,Vector2(0,100),"OUTSIDE RING  /  RETURN TO CENTRE",HORIZONTAL_ALIGNMENT_CENTER,hud.size.x,23,Color("bf2416"))
 	for key in BUTTONS:

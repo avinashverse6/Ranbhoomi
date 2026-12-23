@@ -1,3 +1,7 @@
+# 0.4.0 — North gate
+
+Walk into a village with fields, a shallow irrigation crossing, cottages and cover. The ring now moves toward the courtyard. Added walking and strike animation, camera clearance and gate navigation tests.
+
 # 0.4.0-dev — First fort art pass
 
 Added original vertex-coloured pavilions, gates, compass rose, distant tree and ridge silhouettes, turbans, sashes and shoulder guards. The wider landscape and character animation are still in development.

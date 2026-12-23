@@ -41,7 +41,7 @@ func run():
 		return
 	touch(1,right,false)
 	a.pivot.rotation.y = 0
-	a.hero.position = Vector3(0,0,-19)
+	a.hero.position = Vector3(10,0,-19)
 	for i in 20:
 		await physics_frame
 	if not (a.hero.position.z < -19.05 and a.hero.position.z > -19.3):
@@ -165,3 +165,14 @@ func survival(a):
 	for i in 410:
 		await physics_frame
 	check(runner.body.position.distance_to(a.hero.position)<2.5,"route around barricade")
+
+	for pos in b.slots:
+		check(b.grid.get_id_path(b.cell(pos),Vector2i.ZERO).size()>1,"spawn connected")
+	a.hero.position = Vector3(0,0,-16)
+	runner.body.position = Vector3(0,0,-26)
+	runner.route_time = 0
+	runner.wait = 0
+	runner.wind = 0
+	for i in 370:
+		await physics_frame
+	check(runner.body.position.distance_to(a.hero.position)<2.5,"gate traversal")

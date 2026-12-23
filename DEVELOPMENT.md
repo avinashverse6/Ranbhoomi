@@ -1,0 +1,14 @@
+# Development
+
+Use official Godot 4.8 stable and matching Android templates. The Compatibility renderer uses OpenGL ES 3. The Android SDK configuration is in [Godot source](https://github.com/godotengine/godot/blob/4.8-stable/platform/android/java/app/config.gradle).
+
+On Linux put godot on PATH, set JAVA_HOME to JDK 17 and ANDROID_HOME to the SDK with cmdline-tools/latest, platform-tools, platforms/android-36 and build-tools/36.1.0. Install the templates via Godot. Run these from the repository root.
+
+    godot --headless --import
+    godot --headless --quit-after 12
+    godot --headless --script tests/smoke.gd
+    bash scripts/android.sh
+
+The script uses temporary editor settings and a disposable signing key. Presets alone export unsigned packages. Never commit keys. Check build/SHA256SUMS with sha256sum -c build/SHA256SUMS.
+
+For device QA install the matching test APK, enable airplane mode, launch from the home screen, move while rotating, push into each wall, resume after backgrounding and verify both controls reset. Record device, ABI, Android version, build SHA and any rendering glitches.

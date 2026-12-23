@@ -13,8 +13,14 @@ func run():
 		quit(1)
 		return
 	var colors := {}
+	var black := 0
+	var samples := 0
 	for y in range(0,image.get_height(),12):
 		for x in range(0,image.get_width(),12):
+			samples += 1
+			if image.get_pixel(x,y).get_luminance() < 0.012:
+				black += 1
 			colors[image.get_pixel(x,y).to_html()] = true
 	print("Rendered ",image.get_size()," with ",colors.size()," sampled colors")
-	quit(0 if colors.size() >= 15 else 2)
+	print("Near-black pixels ",black," of ",samples)
+	quit(0 if colors.size() >= 15 and black < samples*0.03 else 2)

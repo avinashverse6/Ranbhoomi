@@ -3,6 +3,7 @@ extends Node3D
 const FortArt := preload("res://game/fort_art.gd")
 var battle := preload("res://game/survival.gd").new()
 var hero := CharacterBody3D.new()
+var hero_collider := CollisionShape3D.new()
 var pivot := Node3D.new()
 var model := Node3D.new()
 var stick := Vector2.ZERO
@@ -37,7 +38,17 @@ func box(parent, pos: Vector3, size: Vector3, tint: String, solid := false):
 	return item
 
 func _ready():
+	var world := WorldEnvironment.new()
+	var sky := Environment.new()
+	sky.background_mode = Environment.BG_COLOR
+	sky.background_color = Color("96d3e5")
+	sky.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	sky.ambient_light_color = Color("fff1df")
+	sky.ambient_light_energy = 0.58
+	world.environment = sky
+	add_child(world)
 	var sun := DirectionalLight3D.new()
+	sun.light_energy = 0.78
 	add_child(sun)
 	sun.rotation_degrees = Vector3(-48,-32,0)
 	box(self, Vector3(0,-0.25,0), Vector3(42,0.5,42), "deb678", true)
@@ -60,8 +71,9 @@ func _ready():
 	battle.prepare()
 	hero.position = battle.slots.pop_back()
 	add_child(hero)
+	ground_shadow(hero)
 	hero.collision_mask = 3
-	var col := CollisionShape3D.new()
+	var col := hero_collider
 	var capsule := CapsuleShape3D.new()
 	capsule.height = 1.9
 	capsule.radius = 0.38
@@ -183,7 +195,8 @@ func setup_match():
 		enemy.collision_layer = 2
 		enemy.collision_mask = 3
 		add_child(enemy)
-		enemy.add_child(hero.get_child(0).duplicate())
+		ground_shadow(enemy)
+		enemy.add_child(hero_collider.duplicate())
 		var coat = FortArt.new().outfit(enemy,false)
 		var weapon := Node3D.new()
 		enemy.add_child(weapon)
@@ -363,3 +376,19 @@ func draw_match():
 		var summary := "%ds survived    /    %d eliminations    /    %d pickups" % [int(battle.elapsed),battle.eliminations,battle.picked]
 		hud.draw_string(font,Vector2(0,hud.size.y/2+42),summary,HORIZONTAL_ALIGNMENT_CENTER,hud.size.x,23)
 		hud.draw_string(font,Vector2(0,hud.size.y/2+80),battle.totals,HORIZONTAL_ALIGNMENT_CENTER,hud.size.x,19)
+
+func ground_shadow(actor: Node3D):
+	var spot := MeshInstance3D.new()
+	var disk := CylinderMesh.new()
+	disk.top_radius = 0.46
+	disk.bottom_radius = 0.46
+	disk.height = 0.005
+	disk.radial_segments = 12
+	var shade := StandardMaterial3D.new()
+	shade.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	shade.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	shade.albedo_color = Color("39202b68")
+	disk.material = shade
+	spot.mesh = disk
+	spot.position.y = 0.033
+	actor.add_child(spot)

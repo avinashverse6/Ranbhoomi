@@ -18,12 +18,17 @@ func _initialize():
 	run.call_deferred()
 
 func run():
+	Engine.set_meta("smoke_test",true)
 	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
 	await scene_changed
 	for i in 4:
 		await physics_frame
 	var a = current_scene
-	check(a.hero.position.length() < 0.1,"spawn at center")
+	check(a.hero.position.length() > 10 and not a.battle.outside(a.hero.position),"safe random spawn")
+	for bot in a.bots:
+		check(bot.body.position.distance_to(a.hero.position)>3,"distinct spawns")
+	a.pivot.rotation.y = 0
+	a.hero.position = Vector3.ZERO
 	var left := Vector2(140,480)
 	var right := Vector2(890,330)
 	touch(0,left,true)
@@ -51,7 +56,7 @@ func run():
 	if failed:
 		quit(4)
 		return
-	print("PASS movement, dual touch, wall, guard, strikes, roll, defeat, restart, victory")
+	print("PASS movement, dual touch, wall, guard, strikes, roll, defeat, restart, victory, loot, armour, ring, stats, pathfinding")
 	quit()
 
 var failed := false
@@ -90,15 +95,21 @@ func combat(a):
 	check(a.evasion > 0 and a.hero.position.z > 0.5,"dodge")
 	for i in 30:
 		await physics_frame
+	a.hero.position = Vector3(2,0,0)
+	a.battle.armour = 0
 	a.hp = 1
 	a.bots[0].body.position = a.hero.position+Vector3.FORWARD*1.7
 	a.bots[0].wind = 0.05
 	for i in 8:
 		await physics_frame
 	check(a.result == "DEFEAT","defeat")
+	if a.result != "DEFEAT":
+		return
 	touch(5,Vector2(300,200),true)
 	await scene_changed
 	var fresh = current_scene
+	fresh.hero.position = Vector3.ZERO
+	fresh.pivot.rotation.y = 0
 	check(fresh.hp == 100 and fresh.bots.size() == 5,"restart")
 	for i in 5:
 		var b = fresh.bots[0]
@@ -109,3 +120,48 @@ func combat(a):
 		for tick in 26:
 			await physics_frame
 	check(fresh.result == "VICTORY","victory")
+	check(fresh.battle.eliminations == 5 and fresh.battle.items.size() >= 12,"credit and drops")
+	check(fresh.battle.totals != "" and fresh.battle.stats_path == "user://test-matches.cfg","offline record")
+	touch(6,Vector2(300,200),true)
+	await scene_changed
+	await survival(current_scene)
+
+func survival(a):
+	var b = a.battle
+	check(b.record.get_value("local","wins",0) > 0,"saved win survives restart")
+	for bot in a.bots:
+		bot.wait = 120
+	for kind in ["Khanda","Spear","Armour","Salve"]:
+		a.hp = 60
+		b.drop(Vector3.ZERO,kind)
+		a.hero.position = Vector3.ZERO
+		await physics_frame
+		await physics_frame
+		if kind in ["Khanda","Spear"]:
+			check(b.weapon == kind,"equip "+kind)
+	check(a.hp == 90 and b.armour == 40,"healing and armour")
+	check(b.damage(90,12) == 90 and b.armour == 28,"armour absorbs hits")
+	a.hero.position = Vector3(0,0,17)
+	b.elapsed = 89.99
+	var victim = a.bots[0]
+	victim.body.position = Vector3(0,0,-17)
+	victim.life = 5
+	var count = b.items.size()
+	for i in 4:
+		await physics_frame
+	check(b.radius == 2 and a.hp == 82 and b.armour == 28,"ring bypasses armour")
+	check(a.bots.size()==4 and b.eliminations==0 and b.items.size()==count+1,"zone elimination")
+	b.armour = 0
+	b.weapon = "Talwar"
+	a.hero.position = Vector3(0,0,-17)
+	for i in 3:
+		await physics_frame
+	check(b.picked == 5,"loot fallen rival")
+	b.elapsed = 0
+	a.hero.position = Vector3(-6,0,-3)
+	var runner = a.bots[0]
+	runner.body.position = Vector3(-6,0,-11)
+	runner.wait = 0
+	for i in 410:
+		await physics_frame
+	check(runner.body.position.distance_to(a.hero.position)<2.5,"route around barricade")

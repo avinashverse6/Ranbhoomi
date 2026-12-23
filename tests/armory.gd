@@ -73,5 +73,14 @@ func run():
 	for i in 40:
 		await physics_frame
 	expect(target.life==35,"stone blocks arrow")
+	var archer = a.bots[2]
+	a.hero.position = Vector3.ZERO
+	archer.body.position = Vector3(0,0,8)
+	archer.think = 0
+	archer.wait = 0
+	var launched = a.armory.released
+	for i in 120:
+		await physics_frame
+	expect(a.armory.released>launched and a.hp<100,"rival projectile")
 	print("Armory errors ",errors)
 	quit(errors)

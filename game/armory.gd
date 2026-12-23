@@ -2,19 +2,12 @@ extends RefCounted
 
 var equipped := ""
 var shield: Node3D
-var arrow: MeshInstance3D
-var trail := 0.0
 
 func prepare(arena):
 	shield = arena.box(arena.model,Vector3(-0.51,1,-0.2),Vector3(0.6,0.76,0.11),"895531")
 	arena.box(shield,Vector3(0,0,-0.075),Vector3(0.3,0.3,0.05),"ffc260").rotation.z = PI/4
 	shield.visible = false
-	arrow = arena.box(arena,Vector3.ZERO,Vector3(0.045,0.045,1),"ffe092")
-	arrow.visible = false
-
-func refresh(arena,dt):
-	trail -= dt
-	arrow.visible = trail>0
+func refresh(arena,_dt):
 	var gear = arena.battle
 	shield.visible = gear.shield
 	shield.position.x = -0.12 if arena.guarding() else -0.53
@@ -27,9 +20,7 @@ func refresh(arena,dt):
 		old.queue_free()
 	match equipped:
 		"Bow":
-			for s in [-1,1]:
-				arena.box(hand,Vector3(0,s*0.36,-0.26),Vector3(0.075,0.8,0.08),"f7b452").rotation.x = s*0.5
-			arena.box(hand,Vector3(0,0,-0.07),Vector3(0.02,1.42,0.02),"ffeacc")
+			make_bow(arena,hand)
 		"Gada","Axe","Spear":
 			arena.box(hand,Vector3(0,0,-0.54),Vector3(0.085,0.085,1.22),"a56b3d")
 			var head := {"Gada":Vector3(0.4,0.4,0.4),"Axe":Vector3(0.12,0.66,0.29),"Spear":Vector3(0.18,0.2,0.29)}
@@ -53,17 +44,65 @@ func loose(arena):
 	var path := endpoint-start
 	if path.length()<0.1:
 		return
-	query.from = start
-	query.to = start+path.limit_length(32)+path.normalized()*0.08
-	var hit = space.intersect_ray(query)
-	endpoint = hit.get("position",query.to)
-	if endpoint.distance_to(start)>0.02:
-		arrow.position = (start+endpoint)/2
-		arrow.scale.z = start.distance_to(endpoint)
-		arrow.look_at(endpoint)
-		trail = 0.08
-		arrow.visible = true
-	for bot in arena.bots:
-		if bot.body == hit.get("collider"):
-			arena.deal_hit(bot,39 if arena.heavy else 25)
+	launch(arena,arena.hero,start,endpoint,39 if arena.heavy else 25)
+
+# Pooled, swept projectiles. Check the traversed segment even at low frame rates.
+var flights := []
+var released := 0
+
+func make_bow(arena,hand):
+	for side in [-1,1]:
+		arena.box(hand,Vector3(0,side*0.22,-0.19),Vector3(0.056,0.49,0.052),"d5984e").rotation.x = side*0.23
+		arena.box(hand,Vector3(0,side*0.54,-0.08),Vector3(0.047,0.29,0.051),"e4c47a").rotation.x = side*0.73
+	arena.box(hand,Vector3(0,0,0.016),Vector3(0.014,1.28,0.014),"fff9cd")
+
+func launch(arena,source,start: Vector3,goal: Vector3,damage: int):
+	var shot = null
+	for entry in flights:
+		if entry.time<=0:
+			shot = entry
 			break
+	if shot==null:
+		if flights.size()>=12:
+			return
+		var shaft = arena.box(arena,start,Vector3(0.052,0.052,0.87),"ffc659")
+		arena.box(shaft,Vector3(0,0,0.43),Vector3(0.14,0.075,0.27),"ff5324")
+		shot = {"mesh":shaft}
+		flights.append(shot)
+	var delta := goal-start
+	if delta.length()<0.1:
+		shot.time = 0
+		shot.mesh.hide()
+		return
+	shot.mesh.position = start
+	shot.mesh.show()
+	shot.mesh.look_at(goal)
+	shot.player = source==arena.hero
+	shot.exclude = source.get_rid()
+	shot.velocity = delta.normalized()*(38 if shot.player else 19)
+	shot.time = 0.86 if shot.player else 1.0
+	shot.damage = damage
+	released += 1
+
+func step(arena,dt: float,hits: Dictionary):
+	for shot in flights:
+		if shot.time<=0:
+			continue
+		var start: Vector3 = shot.mesh.position
+		var end: Vector3 = start+shot.velocity*dt
+		var ray := PhysicsRayQueryParameters3D.create(start,end,3,[shot.exclude])
+		var contact = arena.get_world_3d().direct_space_state.intersect_ray(ray)
+		shot.mesh.position = end
+		shot.time -= dt
+		if not contact.is_empty():
+			var body = contact.collider
+			if shot.player:
+				for enemy in arena.bots:
+					if enemy.body == body:
+						arena.deal_hit(enemy,shot.damage)
+						break
+			elif body is CharacterBody3D:
+				hits[body] = hits.get(body,0)+1
+			shot.time = 0
+		if shot.time<=0:
+			shot.mesh.hide()

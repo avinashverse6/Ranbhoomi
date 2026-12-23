@@ -91,28 +91,82 @@ func portal():
 		for y in [0.5,1.7]:
 			piece(cube,Vector3(side*0.94,y,-19.24),Vector3(1.7,0.14,0.1),"c5914e")
 
-func outfit(parent: Node3D, ally: bool, choice := 0):
-	var cloth: String = ["155164","514290","347047"][choice] if ally else "852938"
-	var wrap: String = ["f9691d","f6dfa3","e7493b"][choice] if ally else "38283a"
-	if ally and choice == 1:
-		piece(cube,Vector3(0,1.26,0.285),Vector3(0.65,0.65,0.12),"644295")
-	elif ally and choice == 2:
-		piece(drum,Vector3(0,1.87,0),Vector3(0.64,0.09,0.62),"e9ae50")
-	piece(drum,Vector3(0,1.1,0),Vector3(0.72,0.77,0.54),cloth)
-	piece(drum,Vector3(0,0.78,0),Vector3(0.82,0.35,0.62),cloth)
-	piece(drum,Vector3(0,0.63,0),Vector3(0.84,0.055,0.63),"efb451")
-	piece(drum,Vector3(0,0.95,0),Vector3(0.79,0.16,0.6),"e6a542")
-	piece(drum,Vector3(0,1.62,0),Vector3(0.43,0.43,0.42),"995431")
-	piece(globe,Vector3(0,1.85,0),Vector3(0.57,0.32,0.56),wrap)
-	piece(drum,Vector3(0,1.8,0),Vector3(0.59,0.105,0.58),wrap,0.14)
-	piece(cube,Vector3(0,1.82,-0.29),Vector3(0.11,0.11,0.05),"ffcd5f",PI/4)
-	piece(cube,Vector3(-0.15,1.52,0.28),Vector3(0.14,0.62,0.11),wrap,0.17)
-	for side in [-1,1]:
-		piece(globe,Vector3(0.4*side,1.39,0),Vector3(0.36,0.28,0.5),"bc814b")
-		piece(drum,Vector3(0.44*side,1.15,0),Vector3(0.22,0.45,0.25),"995431")
-		piece(drum,Vector3(0.44*side,1.03,0),Vector3(0.25,0.13,0.26),"e6a542")
-		piece(cube,Vector3(0,1.22,0.27*side),Vector3(0.13,0.63,0.065),"efa946",0.8)
+func band(y: float,h: float,lower: Vector2,upper: Vector2,tint: String):
+	var profile := CylinderMesh.new()
+	profile.radial_segments = 10
+	profile.rings = 0
+	profile.height = 1
+	profile.bottom_radius = lower.x*0.5
+	profile.top_radius = upper.x*0.5
+	piece(profile,Vector3(0,y,0),Vector3(1,h,lower.y/lower.x),tint)
 
+func outfit(parent: Node3D, ally: bool, choice := 0):
+	var cloth: String = ["104e64","503477","1e6747"][choice] if ally else ["822746","9d442a","653456"][choice]
+	var wrap: String = ["fa731b","f3dbc2","e64926"][choice] if ally else ["342034","bb5432","563459"][choice]
+	var skin := "af643f"
+	globe.radial_segments = 8
+	globe.rings = 3
+	# Flared tunic and tapered cuirass with overlapping waist lamellae.
+	band(0.87,0.36,Vector2(0.54,0.39),Vector2(0.37,0.27),cloth)
+	band(0.71,0.034,Vector2(0.56,0.4),Vector2(0.55,0.4),"e9ae53")
+	band(1.25,0.43,Vector2(0.35,0.25),Vector2(0.56,0.36),cloth)
+	for i in 3:
+		var width := 0.398+0.028*i
+		band(1.1+i*0.074,0.079,Vector2(width,0.28),Vector2(width+0.028,0.31),"36475a" if i%2 else "4d5861")
+	band(1.04,0.1,Vector2(0.41,0.31),Vector2(0.41,0.31),wrap)
+	band(1.0,0.045,Vector2(0.425,0.32),Vector2(0.425,0.32),"663521")
+	piece(globe,Vector3(0,1.45,0),Vector3(0.56,0.17,0.36),cloth)
+	piece(drum,Vector3(0,1.54,0),Vector3(0.17,0.16,0.16),skin)
+	band(1.51,0.055,Vector2(0.26,0.22),Vector2(0.23,0.18),"e7ad57")
+	for s in [-1,1]:
+		piece(cube,Vector3(0,1.282,s*0.169),Vector3(0.085,0.58,0.034),"ac602d",0.76)
+		piece(cube,Vector3(0,1.282,s*0.19),Vector3(0.042,0.58,0.016),"ffc068",0.76)
+		piece(globe,Vector3(0.274*s,1.448,0),Vector3(0.245,0.215,0.33),"a46636")
+		piece(drum,Vector3(0.282*s,1.411,0),Vector3(0.242,0.045,0.326),"eeb968",0.14*s)
+		piece(globe,Vector3(0.175*s,1.01,-0.101),Vector3(0.06,0.07,0.04),"ffc96d")
+	# Face looks down local -Z. The folded headwrap has a contrasting pin.
+	piece(globe,Vector3(0,1.68,-0.015),Vector3(0.27,0.34,0.28),skin)
+	piece(globe,Vector3(0,1.645,-0.151),Vector3(0.044,0.067,0.046),"c47a4e")
+	for s in [-1,1]:
+		piece(globe,Vector3(s*0.13,1.665,-0.01),Vector3(0.045,0.09,0.055),skin)
+		piece(cube,Vector3(s*0.052,1.697,-0.146),Vector3(0.066,0.013,0.014),"382525",-0.16*s)
+		piece(cube,Vector3(s*0.05,1.67,-0.148),Vector3(0.039,0.017,0.012),"251d23")
+		if choice != 1:
+			piece(cube,Vector3(0.032*s,1.608,-0.142),Vector3(0.074,0.022,0.021),"352331",0.22*s)
+	piece(cube,Vector3(0,1.59,-0.131),Vector3(0.062,0.012,0.02),"602e2d")
+	piece(globe,Vector3(0,1.829,0),Vector3(0.361,0.213,0.38),wrap)
+	for i in 3:
+		piece(drum,Vector3(0,1.756+i*0.045,0),Vector3(0.358-i*0.01,0.055,0.392-i*0.009),wrap if i!=1 else "cd8b48",0.16 if i==1 else -0.14)
+	piece(globe,Vector3(0,1.796,-0.199),Vector3(0.058,0.078,0.03),"ffe48b")
+	piece(globe,Vector3(-0.109,1.748,0.15),Vector3(0.123,0.122,0.128),wrap)
+	for i in 2:
+		piece(cube,Vector3(-0.126-i*0.067,1.5-i*0.09,0.216),Vector3(0.069,0.48+i*0.14,0.027),wrap,-0.12-i*0.15)
+	if choice==1:
+		piece(globe,Vector3(0,1.285,0.212),Vector3(0.395,0.395,0.095),"a87542")
+		piece(globe,Vector3(0,1.285,0.245),Vector3(0.307,0.307,0.072),"45375e")
+	if choice==2:
+		piece(peak,Vector3(0.095,1.961,0),Vector3(0.065,0.24,0.092),"f8cb7a",0.34)
+	return bake(parent)
+
+func segment(parent: Node3D,section: int):
+	globe.radial_segments = 7
+	globe.rings = 2
+	match section:
+		0:
+			piece(globe,Vector3(0,-0.19,0),Vector3(0.23,0.52,0.234),"34334a")
+			piece(drum,Vector3(0,-0.36,0),Vector3(0.168,0.115,0.176),"5a4150")
+		1:
+			piece(globe,Vector3(0,-0.148,0),Vector3(0.176,0.412,0.188),"613928")
+			piece(drum,Vector3(0,-0.092,0),Vector3(0.185,0.048,0.193),"bd804b")
+			piece(drum,Vector3(0,-0.31,0),Vector3(0.134,0.118,0.145),"422a25")
+			piece(globe,Vector3(0,-0.363,-0.062),Vector3(0.17,0.146,0.302),"412828")
+		2:
+			piece(globe,Vector3(0,-0.145,0),Vector3(0.164,0.374,0.181),"9e5134")
+			piece(drum,Vector3(0,-0.147,0),Vector3(0.164,0.043,0.18),"da9e51")
+		3:
+			piece(globe,Vector3(0,-0.13,0),Vector3(0.136,0.343,0.14),"754028")
+			piece(drum,Vector3(0,-0.227,0),Vector3(0.136,0.066,0.146),"edb662")
+			piece(globe,Vector3(0,-0.303,0),Vector3(0.127,0.157,0.135),"b36b49")
 	return bake(parent)
 
 func village(arena, battle):

@@ -1,3 +1,7 @@
+# 0.6.0-dev — M02s test candidate
+
+Articulated warriors, textured ground and masonry, layered hills, fog, smaller controls and a directional ring warning. Two of five rivals use bows. Swept projectile collisions now apply to both sides. Local records include best eliminations, total survival seconds, pickups, matches and wins by difficulty.
+
 # 0.5.2-dev — Field HUD
 
 Pick one of three cosmetic warriors, toggle the local minimap and button size, tune music separately from effects, and choose a graphics preset. Added headless scaling probe.

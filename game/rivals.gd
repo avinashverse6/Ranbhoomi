@@ -12,10 +12,14 @@ func decide(arena, bot, dt):
 		bot.think = 0.55 if pos.distance_squared_to(arena.hero.position)>225 else 0.17
 		var nearest = arena.hero
 		var score := pos.distance_squared_to(arena.hero.position)
+		if score>4 and score<225 and not sight(body,arena.hero):
+			score += 64
 		for other in arena.bots:
 			if other.body == body:
 				continue
 			var d := pos.distance_squared_to(other.body.position)
+			if d<score and d>4 and d<225 and not sight(body,other.body):
+				d += 64
 			if d < score:
 				score = d
 				nearest = other.body

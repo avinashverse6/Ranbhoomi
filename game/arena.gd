@@ -19,9 +19,11 @@ var origin := Vector2.ZERO
 var move_id := -1
 var look_id := -1
 var hud := Control.new()
-var legs := []
+const Rig := preload("res://game/pose.gd")
+var rig
 var phase := 0.0
 var paints := {}
+var land := preload("res://game/landscape.gd").new()
 
 func box(parent, pos: Vector3, size: Vector3, tint: String, solid := false):
 	var item := MeshInstance3D.new()
@@ -31,6 +33,7 @@ func box(parent, pos: Vector3, size: Vector3, tint: String, solid := false):
 	if not paints.has(tint):
 		var paint := StandardMaterial3D.new()
 		paint.albedo_color = Color(tint)
+		land.surface(paint,tint)
 		paints[tint] = paint
 	item.material_override = paints[tint]
 	parent.add_child(item)
@@ -53,6 +56,10 @@ func _ready():
 	sky.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	sky.ambient_light_color = Color("fff1df")
 	sky.ambient_light_energy = 0.58
+	sky.fog_enabled = true
+	sky.fog_light_color = Color("f5d9b6")
+	sky.fog_density = 0.009
+	sky.fog_sky_affect = 0.24
 	world.environment = sky
 	add_child(world)
 	var sun := DirectionalLight3D.new()
@@ -83,6 +90,7 @@ func _ready():
 	add_child(battle)
 	battle.prepare()
 	FortArt.new().village(self,battle)
+	land.dressing(self)
 	hero.position = battle.slots.pop_back()
 	add_child(hero)
 	ground_shadow(hero)
@@ -95,7 +103,7 @@ func _ready():
 	hero.add_child(col)
 	col.position.y = 0.95
 	hero.add_child(model)
-	legs = make_legs(model)
+	rig = Rig.new(model)
 	hero.add_child(pivot)
 	pivot.position.y = 1.55
 	pivot.rotation.x = -0.27
@@ -124,11 +132,11 @@ func draw_controls():
 	if menu.screen != "":
 		menu.draw(hud,battle)
 		return
-	var center := origin if move_id >= 0 else Vector2(135,hud.size.y-130)
-	hud.draw_circle(center,82,Color("17263e80"))
-	hud.draw_circle(center+stick*62,32,Color("ffbb42") if sprinting else Color("ffdd99cf"))
-	hud.draw_rect(Rect2(16,18,324,125),Color("17263ee6"))
-	hud.draw_string(ThemeDB.fallback_font,Vector2(32,48),"RANBHOOMI   /   SURVIVAL",HORIZONTAL_ALIGNMENT_LEFT,-1,23,Color("ffdd99"))
+	var center := origin if move_id >= 0 else Vector2(111,hud.size.y-104)
+	hud.draw_circle(center,68,Color("16233754"))
+	hud.draw_arc(center,68,0,TAU,36,Color("ffffff99"),2,true)
+	hud.draw_circle(center+stick*48,25,Color("ffbb42") if sprinting else Color("fff3d9ac"))
+	hud.draw_rect(Rect2(20,17,252,91),Color("101c31c0"))
 	if menu.minimap:
 		draw_map()
 	draw_match()
@@ -237,8 +245,7 @@ func _physics_process(dt):
 	elif swing == 0 and motion.length_squared() > 0.001:
 		model.rotation.y = lerp_angle(model.rotation.y,atan2(-motion.x,-motion.z),minf(1,dt*15))
 	phase += dt*hero.get_real_velocity().slide(Vector3.UP).length()*2.6
-	legs[0].rotation.x = sin(phase)*axis.length()*0.55
-	legs[1].rotation.x = -legs[0].rotation.x
+	rig.animate(phase,axis.length(),clampf(swing*4,0,1),guarding(),battle.weapon=="Bow",sword)
 	model.rotation.z = sin(phase)*axis.length()*0.035 if swing<=0 else (swing-0.13)*0.9
 
 var bots: Array[Dictionary] = []
@@ -279,12 +286,16 @@ func setup_match():
 		var copy := hero_collider.duplicate() as CollisionShape3D
 		copy.shape = hero_collider.shape.duplicate()
 		enemy.add_child(copy)
-		var coat = FortArt.new().outfit(enemy,false)
+		var coat = FortArt.new().outfit(enemy,false,i%3)
 		var weapon := Node3D.new()
 		enemy.add_child(weapon)
 		weapon.position = Vector3(0.46,1,-0.2)
-		blade(weapon)
-		bots.append({"target":hero,"think":0.0,"escape":false,"salvage":null,"legs":make_legs(enemy),"phase":0.0,"route_time":0.0,"waypoint":enemy.position,"body":enemy,"coat":coat,"blade":weapon,"life":60,"wait":float(i)*1.8,"wind":0.0,"flash":0.0})
+		var archer := i%3==2 or i==4
+		if archer:
+			armory.make_bow(self,weapon)
+		else:
+			blade(weapon)
+		bots.append({"archer":archer,"firing":false,"pace":1.12 if i%3==0 else 0.98,"target":hero,"think":0.0,"escape":false,"salvage":null,"rig":Rig.new(enemy),"phase":0.0,"route_time":0.0,"waypoint":enemy.position,"body":enemy,"coat":coat,"blade":weapon,"life":60,"wait":float(i)*1.8,"wind":0.0,"flash":0.0})
 
 func guarding():
 	return (guard_id >= 0 or Input.is_key_pressed(KEY_L)) and stamina > 0 and evasion <= 0 and swing <= 0
@@ -396,7 +407,7 @@ func remove_rival(bot, credited):
 func finish(outcome):
 	if result == "":
 		result = outcome
-		battle.save_result(result == "VICTORY")
+		battle.save_result(result == "VICTORY",menu.LEVELS[menu.difficulty])
 		effects.set_music(0)
 		hud.queue_redraw()
 
@@ -439,6 +450,7 @@ func update_match(dt):
 	if recovery == 0 and not guarding() and not sprinting:
 		stamina = minf(100,stamina+dt*25)
 	var hits := {}
+	armory.step(self,dt,hits)
 	for bot in bots:
 		var body: CharacterBody3D = bot.body
 		var goal: Vector3 = tactics.decide(self,bot,dt)
@@ -448,29 +460,34 @@ func update_match(dt):
 		body.rotation.y = atan2(-gap.x,-gap.z)
 		bot.wait = maxf(0,bot.wait-dt)
 		bot.flash = maxf(0,bot.flash-dt)
-		bot.coat.scale.x = 1.4 if bot.flash > 0 else 1.0
+		bot.coat.rotation.x = -bot.flash*0.7
 		var speed := 0.0
 		if bot.wind > 0:
 			bot.wind = maxf(0,bot.wind-dt)
 			if bot.wind == 0:
 				bot.wait = 1.4
-				if not bot.escape and body.position.distance_to(bot.target.position)<2.45 and tactics.sight(body,bot.target):
+				if bot.firing and not bot.escape and tactics.sight(body,bot.target):
+					armory.launch(self,body,body.position+Vector3.UP*1.34,bot.target.position+Vector3.UP*1.06,17)
+					bot.wait = 2.1
+				elif not bot.escape and body.position.distance_to(bot.target.position)<2.45 and tactics.sight(body,bot.target):
 					hits[bot.target] = hits.get(bot.target,0)+1
 		elif bot.wait <= 0:
-			if not bot.escape and bot.salvage == null and distance < 1.95 and tactics.sight(body,bot.target):
+			bot.firing = bot.archer and distance>=1.95 and distance<15
+			if bot.firing and not bot.escape and bot.salvage==null and tactics.sight(body,bot.target):
+				bot.wind = [1.27,1.04,0.83][menu.difficulty]
+			elif not bot.escape and bot.salvage == null and distance < 1.95 and tactics.sight(body,bot.target):
 				bot.wind = [0.85,0.62,0.48][menu.difficulty]
 			else:
-				speed = 3.1 if bot.escape else [1.8,2.2,2.65][menu.difficulty]
+				speed = 3.1 if bot.escape else [1.8,2.2,2.65][menu.difficulty]*bot.pace
 				direction = battle.steer(bot,goal,dt)
 		var raised := clampf(bot.wind*5,0,1)
-		bot.blade.rotation.x = lerp_angle(bot.blade.rotation.x,raised*1.5-0.25,dt*16)
+		bot.blade.rotation.x = 0 if bot.archer else lerp_angle(bot.blade.rotation.x,raised*1.5-0.25,dt*16)
 		bot.blade.rotation.y = -0.5*raised+maxf(0,bot.wait-1.18)*3 if bot.wait<=1.4 else 0.0
 		body.velocity = direction*speed + Vector3.DOWN
 		body.move_and_slide()
 		var stride := body.get_real_velocity().slide(Vector3.UP).length()
 		bot.phase += stride*dt*3.8
-		bot.legs[0].rotation.x = sin(bot.phase)*minf(stride*0.25,0.54)
-		bot.legs[1].rotation.x = -bot.legs[0].rotation.x
+		bot.rig.animate(bot.phase,minf(stride*0.4,1),raised,false,bot.archer,bot.blade)
 		bot.coat.position.y = absf(sin(bot.phase))*minf(stride*0.025,0.055)
 	# Resolve the entire tick before removing anyone. A simultaneous trade is legal.
 	for rival in bots.duplicate():
@@ -499,15 +516,29 @@ func draw_match():
 	if hurt > 0:
 		hud.draw_rect(Rect2(Vector2.ZERO,hud.size),Color(1,0,0,hurt*0.36))
 	for i in 2:
-		hud.draw_rect(Rect2(32,65+i*20,240,14),Color("262133"))
-		hud.draw_rect(Rect2(32,65+i*20,2.4*(hp if i==0 else stamina),14),Color("64cd88" if i==0 else "ffbd45"))
+		var y := 30+i*25
+		var value := hp if i==0 else int(stamina)
+		var tint := Color("65efb0" if i==0 else "ffd071")
+		hud.draw_string(font,Vector2(30,y+11),"HP" if i==0 else "STA",HORIZONTAL_ALIGNMENT_LEFT,-1,15,tint)
+		hud.draw_rect(Rect2(71,y,145,10),Color("112233"))
+		hud.draw_rect(Rect2(71,y,1.45*value,10),tint)
+		hud.draw_string(font,Vector2(219,y+11),str(value),HORIZONTAL_ALIGNMENT_RIGHT,40,16)
 	var left := maxi(0,ceili(battle.DURATION-battle.elapsed))
-	var info := "%d alive   /   %d eliminations   /   Ring %02d:%02d" % [bots.size()+int(hp>0),battle.eliminations,left/60,left%60]
-	hud.draw_rect(Rect2(hud.size.x/2-208,18,416,46),Color("17263edb"))
-	hud.draw_string(font,Vector2(0,49),info,HORIZONTAL_ALIGNMENT_CENTER,hud.size.x,21)
-	hud.draw_string(font,Vector2(32,130),"%s    Armour %d" % [battle.weapon,battle.armour],HORIZONTAL_ALIGNMENT_LEFT,-1,22,Color("ffffff"))
+	var info := "%d alive    ·    %d KOs    ·    %02d:%02d" % [bots.size()+int(hp>0),battle.eliminations,left/60,left%60]
+	hud.draw_rect(Rect2(hud.size.x/2-154,18,308,40),Color("101c31c0"))
+	hud.draw_string(font,Vector2(0,45),info,HORIZONTAL_ALIGNMENT_CENTER,hud.size.x,20)
+	hud.draw_string(font,Vector2(30,95),"%s    /    Armour %d" % [battle.weapon,battle.armour],HORIZONTAL_ALIGNMENT_LEFT,-1,18,Color("ffdfa8"))
+	var offset := Vector3(0,0,battle.ring.position.z)-hero.position.slide(Vector3.UP)
 	if battle.outside(hero.position):
-		hud.draw_string(font,Vector2(0,100),"OUTSIDE RING  /  RETURN TO CENTRE",HORIZONTAL_ALIGNMENT_CENTER,hud.size.x,23,Color("bf2416"))
+		var bearing := atan2(offset.x,-offset.z)+pivot.rotation.y
+		var direction := Vector2(sin(bearing),-cos(bearing))
+		var tip := hud.size/2+direction*85
+		var side := direction.orthogonal()*9
+		hud.draw_colored_polygon(PackedVector2Array([tip+direction*13,tip-direction*10+side,tip-direction*10-side]),Color("72ffff"))
+		hud.draw_rect(Rect2(hud.size.x/2-143,66,286,36),Color("902e1cea"))
+		hud.draw_string(font,Vector2(0,91),"RETURN TO RING   %d m" % ceili(offset.length()-battle.radius),HORIZONTAL_ALIGNMENT_CENTER,hud.size.x,19)
+	elif battle.elapsed>=12 and left>0:
+		hud.draw_string(font,Vector2(0,79),"RING CLOSING",HORIZONTAL_ALIGNMENT_CENTER,hud.size.x,15,Color("153041"))
 	if battle.weapon == "Bow":
 		hud.draw_circle(hud.size/2,9,Color.WHITE,false,2)
 		hud.draw_circle(hud.size/2,2,Color("ff8541"))
@@ -515,9 +546,14 @@ func draw_match():
 		if key == "Aim" and battle.weapon != "Bow":
 			continue
 		var pos: Vector2 = hud.size-BUTTONS[key]
-		hud.draw_circle(pos,42 if menu.compact else 54,Color("1c3049cc") if key != "Guard" or not guarding() else Color("177775"))
+		var radius := 30 if menu.compact else 37
+		var active: bool = (key=="Guard" and guarding()) or (key=="Aim" and aiming) or (key=="Low" and crouched)
+		hud.draw_circle(pos,radius,Color("10203488") if not active else Color("117069c8"))
+		hud.draw_arc(pos,radius,0,TAU,36,Color("fff1c7e0") if key=="Cut" else Color("ffffff98"),1.6,true)
+		if key=="Cut" and recovery>0:
+			hud.draw_arc(pos,radius+4,-PI/2,TAU*minf(1,recovery)-PI/2,24,Color("ffb944"),3,true)
 		var caption = "Fire" if key=="Cut" and battle.weapon=="Bow" else ("Stand" if key=="Low" and crouched else key)
-		hud.draw_string(font,pos+Vector2(-52,8),caption,HORIZONTAL_ALIGNMENT_CENTER,104,18 if menu.compact else 22)
+		hud.draw_string(font,pos+Vector2(-52,6),caption,HORIZONTAL_ALIGNMENT_CENTER,104,15 if menu.compact else 18)
 	if result != "":
 		hud.draw_rect(Rect2(Vector2.ZERO,hud.size),Color("121932bc"))
 		hud.draw_string(font,Vector2(0,hud.size.y/2),result,HORIZONTAL_ALIGNMENT_CENTER,hud.size.x,56)
@@ -542,17 +578,6 @@ func ground_shadow(actor: Node3D):
 	spot.position.y = 0.033
 	actor.add_child(spot)
 
-func make_legs(parent):
-	var pair := []
-	for side in [-1,1]:
-		var hip := Node3D.new()
-		parent.add_child(hip)
-		hip.position = Vector3(0.17*side,0.68,0)
-		box(hip,Vector3(0,-0.3,0),Vector3(0.27,0.61,0.31),"342842")
-		box(hip,Vector3(0,-0.59,-0.055),Vector3(0.28,0.17,0.42),"663e31")
-		pair.append(hip)
-	return pair
-
 func apply_options():
 	# Resolution affects 3D only, leaving text at viewport resolution.
 	var viewport := get_viewport()
@@ -565,21 +590,21 @@ func apply_options():
 	costume = FortArt.new().outfit(model,true,menu.warrior)
 
 func map_point(p: Vector3) -> Vector2:
-	return Vector2(116+p.x*2.15,249+(p.z+12)*2.15)
+	return Vector2(95+p.x*1.8,194+(p.z+12)*1.8)
 
 func draw_map():
-	hud.draw_rect(Rect2(28,160,176,178),Color("0e2339dd"))
+	hud.draw_rect(Rect2(20,118,150,152),Color("0e2339a8"))
 	var center := map_point(hero.position)
-	hud.draw_rect(Rect2(map_point(Vector3(-19,0,-44)),Vector2(82,136)),Color("657454"))
-	hud.draw_rect(Rect2(map_point(Vector3(-19,0,-19)),Vector2(82,82)),Color("966341"))
+	hud.draw_rect(Rect2(map_point(Vector3(-19,0,-44)),Vector2(69,114)),Color("657454"))
+	hud.draw_rect(Rect2(map_point(Vector3(-19,0,-19)),Vector2(69,69)),Color("966341"))
 	hud.draw_line(map_point(Vector3(-18,0,-36)),map_point(Vector3(18,0,-36)),Color("53bebe"),3)
 	for side in [-1,1]:
 		hud.draw_line(map_point(Vector3(side*19,0,-20)),map_point(Vector3(side*3,0,-20)),Color("f6ce91"),3)
-	hud.draw_arc(map_point(battle.ring.position),battle.radius*2.15,0,TAU,48,Color("6cffff"),2)
+	hud.draw_arc(map_point(battle.ring.position),battle.radius*1.8,0,TAU,48,Color("6cffff"),2)
 	for enemy in bots:
 		if enemy.body.position.distance_squared_to(hero.position)<144:
 			hud.draw_circle(map_point(enemy.body.position),3,Color("ff6347"))
 	var face := Vector2(-sin(pivot.rotation.y),-cos(pivot.rotation.y))
 	hud.draw_line(center,center+face*12,Color.WHITE,3)
 	hud.draw_circle(center,4,Color("fff7ce"))
-	hud.draw_string(ThemeDB.fallback_font,Vector2(36,184),"N",HORIZONTAL_ALIGNMENT_LEFT,-1,16)
+	hud.draw_string(ThemeDB.fallback_font,Vector2(29,140),"N",HORIZONTAL_ALIGNMENT_LEFT,-1,16)

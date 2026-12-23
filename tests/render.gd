@@ -37,6 +37,65 @@ func run():
 	if root.get_texture().get_image().save_png("res://build/pack.png") != OK:
 		quit(5)
 		return
+	# The staged camera is deterministic. OS window size is distinct from HUD units.
+	current_scene.set_physics_process(false)
+	current_scene.menu.choose("Resume",current_scene)
+	current_scene.hero.position = Vector3(0,0,-39)
+	current_scene.pivot.rotation = Vector3(-0.14,PI,0)
+	current_scene.model.rotation.y = PI
+	for i in current_scene.bots.size():
+		current_scene.bots[i].body.position = Vector3(6+i,0,-25)
+	var actor = current_scene.bots[2]
+	actor.body.position = Vector3(1.8,0,-36.4)
+	actor.body.rotation.y = 0
+	current_scene.hud.queue_redraw()
+	var sizes := [Vector2i(854,480),Vector2i(960,540),Vector2i(1280,720),Vector2i(1600,720)]
+	for preset in 4:
+		root.size = sizes[preset]
+		current_scene.menu.quality = preset
+		current_scene.apply_options()
+		for i in 5:
+			await RenderingServer.frame_post_draw
+		var elapsed := Time.get_ticks_usec()
+		for i in 12:
+			await RenderingServer.frame_post_draw
+		var interval := (Time.get_ticks_usec()-elapsed)/12000.0
+		var shot := root.get_texture().get_image()
+		if shot.save_png("res://build/preset%d.png" % preset) != OK or shot.get_size()!=sizes[preset]:
+			quit(8)
+			return
+		var v := Viewport.RENDER_INFO_TYPE_VISIBLE
+		var draws := root.get_render_info(v,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)
+		var primitives := root.get_render_info(v,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME)
+		print("BUDGET preset=",preset," size=",shot.get_size()," scale=",root.scaling_3d_scale," draws=",draws," primitives=",primitives," capped_ms=",snapped(interval,0.1))
+		for screen in ["Start","Pause","Pack",""]:
+			current_scene.menu.screen = screen
+			var buttons = current_scene.menu.controls(current_scene.hud.size,current_scene.battle)
+			for rect in buttons.values():
+				if not Rect2(Vector2.ZERO,current_scene.hud.size).encloses(rect):
+					quit(9)
+					return
+		for point in current_scene.BUTTONS.values():
+			if not Rect2(Vector2.ZERO,current_scene.hud.size).grow(-57).has_point(current_scene.hud.size-point):
+				quit(10)
+				return
+	current_scene.pivot.rotation = Vector3(-0.075,0,0)
+	current_scene.hero.position = Vector3(0,0,-39)
+	current_scene.model.rotation.y = 0
+	# Inspect the face and cloth in a close three-quarter view.
+	var cam := Camera3D.new()
+	current_scene.add_child(cam)
+	cam.position = current_scene.hero.position+Vector3(0.75,1.51,-1.65)
+	cam.look_at(current_scene.hero.position+Vector3.UP*1.29)
+	cam.fov = 51
+	cam.current = true
+	current_scene.hud.hide()
+	for i in 5:
+		await RenderingServer.frame_post_draw
+	if root.get_texture().get_image().save_png("res://build/portrait.png") != OK:
+		quit(11)
+		return
+	print("BUDGET hero_triangles=",triangles(current_scene.model)," rival_triangles=",triangles(actor.body)," scene_triangles=",triangles(current_scene)," generated_tiles=",current_scene.land.tiles.size())
 	var colors := {}
 	var black := 0
 	var samples := 0
@@ -49,3 +108,14 @@ func run():
 	print("Rendered ",image.get_size()," with ",colors.size()," sampled colors")
 	print("Near-black pixels ",black," of ",samples)
 	quit(0 if colors.size() >= 15 and black < samples*0.03 else 2)
+
+func triangles(node: Node) -> int:
+	var total := 0
+	if node is MeshInstance3D:
+		for surface in node.mesh.get_surface_count():
+			var data = node.mesh.surface_get_arrays(surface)
+			var indices = data[Mesh.ARRAY_INDEX]
+			total += (indices.size() if indices != null else data[Mesh.ARRAY_VERTEX].size())/3
+	for child in node.get_children():
+		total += triangles(child)
+	return total

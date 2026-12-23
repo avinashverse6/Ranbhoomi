@@ -157,7 +157,13 @@ func advance(dt: float) -> bool:
 	ring.scale = Vector3(radius,1,radius)
 	return floori(elapsed) > previous
 
-func save_result(won: bool):
+func save_result(won: bool,level: String):
+	var best := maxi(eliminations,int(record.get_value("local","best",0)))
+	record.set_value("local","best",best)
+	record.set_value("local","seconds",int(record.get_value("local","seconds",0))+int(elapsed))
+	record.set_value("local","pickups",int(record.get_value("local","pickups",0))+picked)
+	record.set_value(level,"matches",int(record.get_value(level,"matches",0))+1)
+	record.set_value(level,"wins",int(record.get_value(level,"wins",0))+int(won))
 	var matches := int(record.get_value("local","matches",0))+1
 	var wins := int(record.get_value("local","wins",0))+int(won)
 	var kills := int(record.get_value("local","eliminations",0))+eliminations
@@ -165,6 +171,7 @@ func save_result(won: bool):
 	record.set_value("local","wins",wins)
 	record.set_value("local","eliminations",kills)
 	totals = "%d matches   /   %d wins   /   %d eliminations" % [matches,wins,kills]
+	totals += "   /   Best %d KOs" % best
 	if record.save(stats_path) != OK:
 		totals = "Stats could not be saved"
 

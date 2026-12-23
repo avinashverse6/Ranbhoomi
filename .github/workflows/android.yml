@@ -59,7 +59,7 @@ jobs:
       - name: Render the main scene with software OpenGL
         run: |
           export LIBGL_ALWAYS_SOFTWARE=1
-          timeout 60 xvfb-run -a godot --audio-driver Dummy --rendering-method gl_compatibility --script tests/render.gd
+          timeout 145 xvfb-run -a -s "-screen 0 1920x1080x24" godot --audio-driver Dummy --rendering-method gl_compatibility --script tests/render.gd
       - uses: actions/upload-artifact@v4
         with:
           name: Desktop-smoke

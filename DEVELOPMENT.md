@@ -18,3 +18,9 @@ The five bots use a one-metre AStarGrid2D map of static barricades, village cove
 Each CI APK archive contains a matching checksum. Run sha256sum -c armv7.apk.sha256 inside the extracted ARMv7 archive. For rendered desktop QA run mkdir -p build then xvfb-run -a godot --audio-driver Dummy --script tests/render.gd. Verify build/menu.png and build/court.png visually. Run godot --headless --fixed-fps 60 --script tests/match.gd for an accelerated passive-player regression.
 
 tests/armory.gd checks bow line of sight, cover, gear, jump and crouch. tests/match.gd runs one passive match at each difficulty. tests/render.gd enters play from the menu, stages village positioning and an eight-item inventory for screenshot coverage, and saves menu.png, court.png and pack.png. Use the CI runner or an X server. Synthetic sound playback requires a real output driver.
+
+## M02s test candidate
+
+Render with the CI virtual display settings (1920 by 1080). The test first uses the project entry point, then stages the archery, pack and portrait views. Four fixed-camera views measure the presets and check button bounds at 854 by 480, 960 by 540, 1280 by 720 and 1600 by 720. Render timings include frame caps.
+
+On the M02s, extract the ARMv7 archive and verify its SHA-256. Check that prior data can be lost before uninstalling any older test build. Start offline on Low, then try Ultra Low. Compare three ten-minute sessions, checking thermal throttling, memory pressure, sound, UI legibility, touch aiming while moving, arrow dodges at cover, and interrupted matches. Record build ID and Android ABI. Do not use a test key for release.

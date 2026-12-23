@@ -17,6 +17,12 @@ func drag(id, start, offset):
 func _initialize():
 	run.call_deferred()
 
+func press_button(key):
+	var arena = current_scene
+	var pos = arena.menu.controls(arena.hud.size,arena.battle)[key].get_center()
+	touch(7,pos,true)
+	touch(7,pos,false)
+
 func run():
 	Engine.set_meta("smoke_test",true)
 	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
@@ -24,6 +30,22 @@ func run():
 	for i in 4:
 		await physics_frame
 	var a = current_scene
+	check(a.menu.screen == "Start" and a.battle.elapsed == 0,"setup holds match")
+	for option in ["Difficulty","Look","Effects"]:
+		press_button(option)
+	check(a.menu.difficulty == 2 and a.menu.sensitivity == 2 and a.menu.volume == 3,"options")
+	for i in 2:
+		press_button("Difficulty")
+	for i in 3:
+		press_button("Look")
+	for i in 4:
+		press_button("Effects")
+	press_button("Play")
+	press_button("Pause")
+	await physics_frame
+	check(a.menu.screen == "Pause" and a.battle.elapsed == 0,"pause")
+	press_button("Resume")
+	check(a.effects.bank.size()==5 and a.effects.bank.hit.data.size()>100,"effect synthesis")
 	check(a.hero.position.length() > 10 and not a.battle.outside(a.hero.position),"safe random spawn")
 	for bot in a.bots:
 		check(bot.body.position.distance_to(a.hero.position)>3,"distinct spawns")
@@ -52,11 +74,26 @@ func run():
 	if a.stick != Vector2.ZERO or a.look_id != -1 or not a.hero.is_on_floor():
 		quit(3)
 		return
+	a.hero.position = Vector3.ZERO
+	touch(3,left,true)
+	drag(3,left,Vector2(0,-140))
+	for tick in 5:
+		await physics_frame
+	check(a.sprinting and a.stamina < 100 and a.hero.velocity.length() > 7,"sprint")
+	touch(3,left,false)
+	for tick in 8:
+		await physics_frame
+	check(not a.sprinting and a.stamina == 100,"sprint release")
 	await combat(a)
 	if failed:
 		quit(4)
 		return
-	print("PASS movement, dual touch, wall, guard, strikes, roll, defeat, restart, victory, loot, armour, ring, stats, pathfinding")
+	current_scene.set_physics_process(false)
+	current_scene.effects.stop()
+	var until := Time.get_ticks_msec()+250
+	while Time.get_ticks_msec() < until:
+		await process_frame
+	print("PASS movement, dual touch, wall, guard, strikes, roll, defeat, restart, victory, loot, armour, ring, stats, pathfinding, menus, pack, effects")
 	quit()
 
 var failed := false
@@ -107,6 +144,7 @@ func combat(a):
 		return
 	touch(5,Vector2(300,200),true)
 	await scene_changed
+	press_button("Play")
 	var fresh = current_scene
 	fresh.hero.position = Vector3.ZERO
 	fresh.pivot.rotation.y = 0
@@ -124,6 +162,7 @@ func combat(a):
 	check(fresh.battle.totals != "" and fresh.battle.stats_path == "user://test-matches.cfg","offline record")
 	touch(6,Vector2(300,200),true)
 	await scene_changed
+	press_button("Play")
 	await survival(current_scene)
 
 func survival(a):
@@ -139,6 +178,12 @@ func survival(a):
 		await physics_frame
 		if kind in ["Khanda","Spear"]:
 			check(b.weapon == kind,"equip "+kind)
+	press_button("Pack")
+	press_button("Talwar")
+	check(b.weapon == "Talwar" and b.pack.size()==3 and a.sword.scale == Vector3.ONE,"switch")
+	press_button("Pack")
+	press_button("Spear")
+	check(b.weapon == "Spear" and a.sword.scale.z>1.5,"re-equip")
 	check(a.hp == 90 and b.armour == 40,"healing and armour")
 	check(b.damage(90,12) == 90 and b.armour == 28,"armour absorbs hits")
 	a.hero.position = Vector3(0,0,17)
@@ -153,6 +198,7 @@ func survival(a):
 	check(a.bots.size()==4 and b.eliminations==0 and b.items.size()==count+1,"zone elimination")
 	b.armour = 0
 	b.weapon = "Talwar"
+	b.pack = ["Talwar"]
 	a.hero.position = Vector3(0,0,-17)
 	for i in 3:
 		await physics_frame

@@ -63,6 +63,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Desktop-smoke
-          path: build/court.png
+          path: build/*.png
           if-no-files-found: error
           retention-days: 14

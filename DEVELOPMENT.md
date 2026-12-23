@@ -15,4 +15,4 @@ For device QA install the matching test APK, enable airplane mode, launch from t
 
 The five bots use a one-metre AStarGrid2D map of static barricades, village cover, the gate and corner towers. Village props in game/fort_art.gd register collision and blocked grid cells together. The ring holds for 12 seconds and then contracts over 78 seconds. Smoke tests use a dedicated user://test-matches.cfg. Normal matches use user://matches.cfg.
 
-Each CI APK archive contains a matching checksum. Run sha256sum -c armv7.apk.sha256 inside the extracted ARMv7 archive. For rendered desktop QA run mkdir -p build then xvfb-run -a godot --audio-driver Dummy --script tests/render.gd. Verify build/court.png visually.
+Each CI APK archive contains a matching checksum. Run sha256sum -c armv7.apk.sha256 inside the extracted ARMv7 archive. For rendered desktop QA run mkdir -p build then xvfb-run -a godot --audio-driver Dummy --script tests/render.gd. Verify build/menu.png and build/court.png visually. Run godot --headless --fixed-fps 60 --script tests/match.gd for an accelerated passive-player regression.

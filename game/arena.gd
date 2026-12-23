@@ -1,6 +1,8 @@
 extends Node3D
 
 const FortArt := preload("res://game/fort_art.gd")
+var menu := preload("res://game/menu.gd").new()
+var effects := preload("res://game/effects.gd").new()
 var battle := preload("res://game/survival.gd").new()
 var hero := CharacterBody3D.new()
 var hero_collider := CollisionShape3D.new()
@@ -107,26 +109,35 @@ func _ready():
 	hud.resized.connect(hud.queue_redraw)
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	setup_match()
+	add_child(effects)
+	menu.restore(battle)
 
 func draw_controls():
+	if menu.screen != "":
+		menu.draw(hud,battle)
+		return
 	var center := origin if move_id >= 0 else Vector2(135,hud.size.y-130)
 	hud.draw_circle(center,82,Color("17263e80"))
-	hud.draw_circle(center+stick*62,32,Color("ffdd99cf"))
+	hud.draw_circle(center+stick*62,32,Color("ffbb42") if sprinting else Color("ffdd99cf"))
 	hud.draw_rect(Rect2(16,18,324,125),Color("17263ee6"))
 	hud.draw_string(ThemeDB.fallback_font,Vector2(32,48),"RANBHOOMI   /   SURVIVAL",HORIZONTAL_ALIGNMENT_LEFT,-1,23,Color("ffdd99"))
 	draw_match()
+	if result == "":
+		menu.draw(hud,battle)
 
 func look(delta: Vector2):
+	delta *= menu.LOOK[menu.sensitivity]
 	pivot.rotation.y -= delta.x*0.005
 	pivot.rotation.x = clampf(pivot.rotation.x-delta.y*0.005,-1.05,0.16)
 
 func _input(event):
-	if handle_action(event):
+	if menu.consume(event,self) or handle_action(event):
 		return
 	if event is InputEventScreenTouch:
 		if not event.pressed or event.canceled:
 			if event.index == move_id:
 				move_id = -1
+				pushed_far = false
 				stick = Vector2.ZERO
 			if event.index == look_id:
 				look_id = -1
@@ -140,6 +151,7 @@ func _input(event):
 	elif event is InputEventScreenDrag:
 		if event.index == move_id:
 			stick = ((event.position-origin)/80).limit_length()
+			pushed_far = event.position.distance_to(origin) > 118
 			hud.queue_redraw()
 		elif event.index == look_id:
 			look(event.relative)
@@ -148,14 +160,24 @@ func _input(event):
 
 func _notification(what):
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
-		guard_id = -1
-		move_id = -1
-		look_id = -1
-		stick = Vector2.ZERO
+		reset_controls()
+		if menu.started and result == "":
+			menu.screen = "Pause"
 		hud.queue_redraw()
 
+func reset_controls():
+	pushed_far = false
+	sprinting = false
+	guard_id = -1
+	move_id = -1
+	look_id = -1
+	stick = Vector2.ZERO
+
+func cue(key):
+	effects.cue(key,menu.VOLUME[menu.volume])
+
 func _physics_process(dt):
-	if result != "":
+	if result != "" or menu.screen != "":
 		return
 	update_match(dt)
 	var keys := Vector2(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),
@@ -166,6 +188,13 @@ func _physics_process(dt):
 		motion = dash * 2.5
 	elif guarding():
 		motion *= 0.42
+	if stamina >= 25:
+		exhausted = false
+	sprinting = (pushed_far or Input.is_key_pressed(KEY_SHIFT)) and motion.length_squared()>0.1 and not exhausted and not guarding() and recovery == 0
+	if sprinting:
+		stamina = maxf(0,stamina-14*dt)
+		exhausted = stamina <= 0
+		motion *= 1.5
 	hero.velocity = motion*5 + Vector3.UP*(minf(hero.velocity.y,0)-20*dt)
 	hero.move_and_slide()
 	if swing == 0 and motion.length_squared() > 0.001:
@@ -177,6 +206,9 @@ func _physics_process(dt):
 
 var bots: Array[Dictionary] = []
 var hp := 100
+var sprinting := false
+var exhausted := false
+var pushed_far := false
 var stamina := 100.0
 var recovery := 0.0
 var evasion := 0.0
@@ -254,6 +286,7 @@ func act(action):
 	if stamina < cost:
 		return
 	stamina -= cost
+	cue("roll" if action == "Roll" else "swing")
 	if action == "Roll":
 		evasion = 0.29
 		recovery = 0.48
@@ -274,6 +307,7 @@ func strike():
 		if offset.length() > battle.GEAR[battle.weapon][0] or offset.normalized().dot(-model.basis.z) < 0.18 or not clear_path(enemy):
 			continue
 		bot.life -= battle.GEAR[battle.weapon][2 if heavy else 1]
+		cue("hit")
 		bot.flash = 0.16
 		bot.wind = 0.0
 		bot.wait = 0.6
@@ -296,7 +330,14 @@ func finish(outcome):
 		hud.queue_redraw()
 
 func update_match(dt):
-	hp = battle.collect(hero.position,sword,hp)
+	if swing <= 0 and not menu.pending.is_empty():
+		battle.equip(menu.pending,sword)
+		menu.pending = ""
+	var before_pickup := battle.picked
+	if swing <= 0:
+		hp = battle.collect(hero.position,sword,hp)
+	if before_pickup != battle.picked:
+		cue("pickup")
 	if battle.advance(dt):
 		if battle.outside(hero.position):
 			hp = maxi(0,hp-8)
@@ -323,7 +364,7 @@ func update_match(dt):
 	sword.rotation.y = (0.13-swing)*9 if swing > 0 else (1.25 if guarding() else -0.18)
 	model.rotation.x = -TAU*evasion/0.29
 	model.position.y = 0.95*(1-cos(model.rotation.x))
-	if recovery == 0 and not guarding():
+	if recovery == 0 and not guarding() and not sprinting:
 		stamina = minf(100,stamina+dt*25)
 	for bot in bots:
 		var body: CharacterBody3D = bot.body
@@ -341,17 +382,19 @@ func update_match(dt):
 				bot.wait = 1.4
 				if distance < 2.45 and evasion == 0 and hurt == 0 and clear_path(body):
 					if guarding() and stamina >= 10:
+						cue("guard")
 						stamina -= 10
 					else:
-						hp = battle.damage(hp,12)
+						cue("hit")
+						hp = battle.damage(hp,[8,12,16][menu.difficulty])
 						hurt = 0.5
 						if hp == 0:
 							finish("DEFEAT")
 		elif bot.wait <= 0:
 			if distance < 1.95 and clear_path(body):
-				bot.wind = 0.62
+				bot.wind = [0.85,0.62,0.48][menu.difficulty]
 			else:
-				speed = 2.2
+				speed = [1.8,2.2,2.65][menu.difficulty]
 				var goal := Vector3.ZERO if battle.outside(body.position) else hero.position
 				direction = battle.steer(bot,goal,dt)
 		var raised := clampf(bot.wind*5,0,1)
@@ -387,7 +430,7 @@ func draw_match():
 	if result != "":
 		hud.draw_rect(Rect2(Vector2.ZERO,hud.size),Color("121932bc"))
 		hud.draw_string(font,Vector2(0,hud.size.y/2),result,HORIZONTAL_ALIGNMENT_CENTER,hud.size.x,56)
-		hud.draw_string(font,Vector2(0,hud.size.y/2+130),"Tap or press R to restart",HORIZONTAL_ALIGNMENT_CENTER,hud.size.x,24)
+		hud.draw_string(font,Vector2(0,hud.size.y/2+130),"Tap or press R for match setup",HORIZONTAL_ALIGNMENT_CENTER,hud.size.x,24)
 		var summary := "%ds survived    /    %d eliminations    /    %d pickups" % [int(battle.elapsed),battle.eliminations,battle.picked]
 		hud.draw_string(font,Vector2(0,hud.size.y/2+42),summary,HORIZONTAL_ALIGNMENT_CENTER,hud.size.x,23)
 		hud.draw_string(font,Vector2(0,hud.size.y/2+80),battle.totals,HORIZONTAL_ALIGNMENT_CENTER,hud.size.x,19)

@@ -1,10 +1,12 @@
 # Ranbhoomi
 
-Offline historical fantasy battle royale in development. Version 0.4.0 starts a six-warrior survival match. Survive five rivals as the turquoise ring closes to a two-metre radius over 90 seconds. Move toward the centre to avoid eight damage each second outside the ring.
+Offline historical fantasy battle royale in development. Version 0.5.0-dev opens match setup for six warriors. Survive five rivals as the turquoise ring closes to a two-metre radius over 90 seconds. Move toward the centre to avoid eight damage each second outside the ring.
 
 Go through the north gate to explore grain fields, a footbridge, cottages and supply caches. The shrinking circle moves south toward the courtyard.
 
 ## Play
+
+Choose Scout, Warrior or Veteran, set camera sensitivity and effects volume, then tap Enter battle or press Enter. Difficulty changes rival speed, damage and wind-up. Use Pause or Escape for mid-match settings. Pack or I opens your collected weapons, and Q cycles them. Hold Shift while moving or drag the joystick past its rim to sprint until stamina runs low. Settings are stored locally.
 
 Open project.godot in Godot 4.8 stable and press F5. Use WASD and drag with the left mouse button to look. On Android hold the left half and slide to move, then drag the right half with another finger to orbit. Lift to stop.
 

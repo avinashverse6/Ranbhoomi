@@ -1,3 +1,7 @@
+# 0.5.0-dev — Match setup
+
+Choose difficulty, adjust camera and sound, pause, swap collected melee weapons, sprint and hear original combat cues.
+
 # 0.4.0 — North gate
 
 Walk into a village with fields, a shallow irrigation crossing, cottages and cover. The ring now moves toward the courtyard. Added walking and strike animation, camera clearance and gate navigation tests.

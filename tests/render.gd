@@ -8,6 +8,17 @@ func run():
 	await scene_changed
 	for frame in 10:
 		await RenderingServer.frame_post_draw
+	var menu_image := root.get_texture().get_image()
+	if menu_image.save_png("res://build/menu.png") != OK:
+		quit(3)
+		return
+	var key := InputEventKey.new()
+	key.keycode = KEY_ENTER
+	key.pressed = true
+	root.push_input(key,true)
+	if current_scene.menu.screen != "":
+		quit(4)
+		return
 	current_scene.hero.position = Vector3(0,0,-40)
 	current_scene.pivot.rotation.y = PI
 	for frame in 10:

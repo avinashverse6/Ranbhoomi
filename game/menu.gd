@@ -35,7 +35,7 @@ func controls(size: Vector2,battle) -> Dictionary:
 	else:
 		keys = ["Pack","Look","Effects","Resume"]
 	for i in keys.size():
-		buttons[keys[i]] = Rect2(size.x/2-190,size.y/2-90+74*i,380,60)
+		buttons[keys[i]] = Rect2(size.x/2-270+276*(i%2),size.y/2-96+62*floori(i/2.0),264,54)
 	return buttons
 
 func draw(hud,battle):
@@ -44,7 +44,7 @@ func draw(hud,battle):
 	var labels := {"Play":"Enter battle","Difficulty":"Difficulty   /   "+LEVELS[difficulty],"Look":"Camera   /   %d%%" % roundi(LOOK[sensitivity]*100),"Effects":"Sound   /   %d%%" % VOLUME[volume]}
 	if screen != "":
 		hud.draw_rect(Rect2(Vector2.ZERO,size),Color("12223b6a"))
-		hud.draw_rect(Rect2(size/2-Vector2(235,232),Vector2(470,464)),Color("102237f2"))
+		hud.draw_rect(Rect2(size/2-Vector2(300,232),Vector2(600,464)),Color("102237f2"))
 		var title := "RANBHOOMI" if screen == "Start" else screen.to_upper()
 		hud.draw_string(font,Vector2(0,size.y/2-165),title,HORIZONTAL_ALIGNMENT_CENTER,size.x,42,Color("ffce83"))
 		var hint := "North gate    /    5 rivals    /    Offline"
@@ -59,7 +59,7 @@ func draw(hud,battle):
 		var accent: bool = key in ["Play","Resume"]
 		var label: String = labels.get(key,key)
 		if screen == "Pack" and key == battle.weapon:
-			label += "    /    Equipped"
+			label += "  * "
 		hud.draw_rect(rect,Color("ffba58") if accent else Color("284762f6"))
 		hud.draw_string(font,rect.position+Vector2(0,rect.size.y/2+8),label,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,22,Color("112335") if accent else Color.WHITE)
 

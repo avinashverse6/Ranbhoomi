@@ -20,6 +20,7 @@ timeout 45 godot --headless --script tests/smoke.gd 2>&1 | tee "$tmp/test"
 grep -q '^PASS' "$tmp/test"
 if grep -q "ERROR:" "$tmp/test"; then exit 1; fi
 timeout 45 godot --headless --fixed-fps 60 --script tests/match.gd
+timeout 20 godot --headless --fixed-fps 60 --script tests/armory.gd
 for arch in armv7 arm64 universal; do
   apk="build/$arch.apk"
   godot --headless --export-release "$arch" "$tmp/$arch.apk"

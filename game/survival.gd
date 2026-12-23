@@ -5,6 +5,12 @@ const GEAR := {
 	"Talwar":[2.85,21,44,1.0,"eae5cb"],
 	"Khanda":[2.55,30,60,1.2,"ffba36"],
 	"Spear":[3.75,18,38,0.9,"56ecbd"],
+	"Bow":[32,25,39,1.45,"ff88c8"],
+	"Gada":[2.35,36,68,1.48,"d68d37"],
+	"Katar":[1.9,18,32,0.6,"aef7ed"],
+	"Axe":[2.65,28,54,1.1,"d292ff"],
+	"Dagger":[1.8,15,30,0.51,"f8ebdf"],
+	"Shield":[0,0,0,0,"6481bd"],
 	"Armour":[0,0,0,0,"55beff"],
 	"Salve":[0,0,0,0,"fc7272"]
 }
@@ -14,6 +20,7 @@ var ring := Node3D.new()
 var items: Array[Dictionary] = []
 var pack := ["Talwar"]
 var weapon := "Talwar"
+var shield := false
 var armour := 0
 var eliminations := 0
 var picked := 0
@@ -65,6 +72,11 @@ func prepare():
 		var point := Vector3(0,0,-4).rotated(Vector3.UP,i*PI/2)
 		drop(point,["Khanda","Spear","Armour","Salve"][i])
 		drop(point*2.6,["Armour","Khanda","Salve","Spear"][i])
+	var supplies := {"Bow":Vector3(3,0,-13),"Gada":Vector3(-12,0,1),"Katar":Vector3(12,0,3),"Axe":Vector3(-3,0,-31),"Dagger":Vector3(4,0,12),"Shield":Vector3(-3,0,-13)}
+	for kind in supplies:
+		drop(supplies[kind],kind)
+	drop(Vector3(0,0,-38),"Bow")
+	drop(Vector3(0,0,15),"Shield")
 	if OS.has_feature("editor") and Engine.has_meta("smoke_test"):
 		stats_path = "user://test-matches.cfg"
 	record.load(stats_path)
@@ -105,6 +117,10 @@ func collect(pos: Vector3, sword: Node3D, health: int) -> int:
 		if pos.distance_squared_to(entry.marker.position) > 2.25:
 			continue
 		match entry.kind:
+			"Shield":
+				if shield:
+					continue
+				shield = true
 			"Salve":
 				if health >= 100:
 					continue
@@ -173,4 +189,4 @@ func walkable(pos: Vector3) -> Vector2i:
 func equip(kind: String,sword: Node3D):
 	if kind in pack:
 		weapon = kind
-		sword.scale = {"Talwar":Vector3.ONE,"Khanda":Vector3(1,2,0.85),"Spear":Vector3(0.65,0.65,1.8)}[kind]
+		sword.scale = {"Talwar":Vector3.ONE,"Khanda":Vector3(1,2,0.85),"Spear":Vector3(0.65,0.65,1.8)}.get(kind,Vector3.ONE)

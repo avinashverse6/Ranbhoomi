@@ -1,3 +1,7 @@
+# 0.5.1-dev — Rival clans
+
+Rivals fight each other, escape the ring and seek salves. Added jumping, crouching, shield, bow and four melee options.
+
 # 0.5.0-dev — Match setup
 
 Choose difficulty, adjust camera and sound, pause, swap collected melee weapons, sprint and hear original combat cues.

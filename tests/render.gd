@@ -1,0 +1,20 @@
+extends SceneTree
+
+func _initialize():
+	run.call_deferred()
+
+func run():
+	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
+	await scene_changed
+	for frame in 10:
+		await RenderingServer.frame_post_draw
+	var image := root.get_texture().get_image()
+	if image == null or image.is_empty() or image.save_png("res://build/court.png") != OK:
+		quit(1)
+		return
+	var colors := {}
+	for y in range(0,image.get_height(),12):
+		for x in range(0,image.get_width(),12):
+			colors[image.get_pixel(x,y).to_html()] = true
+	print("Rendered ",image.get_size()," with ",colors.size()," sampled colors")
+	quit(0 if colors.size() >= 15 else 2)

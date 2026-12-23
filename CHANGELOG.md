@@ -1,3 +1,7 @@
+# 0.3.0 — Survival circle
+
+Random spawns, equipment, loot drops, shrinking ring, navigation around cover, local records and individual APK downloads.
+
 # 0.2.0 — Sword courtyard
 
 Five melee rivals, two strikes, guard, rolls, health and stamina, animated attacks, match outcomes and restart.

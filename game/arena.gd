@@ -1,5 +1,6 @@
 extends Node3D
 
+var battle := preload("res://game/survival.gd").new()
 var hero := CharacterBody3D.new()
 var pivot := Node3D.new()
 var model := Node3D.new()
@@ -53,6 +54,9 @@ func _ready():
 		box(side, Vector3(18,8.5,-17), Vector3(2,1,0.08), "ff620e")
 		box(side, Vector3(-6,0.8,-7), Vector3(4,1.6,2), "975338", true)
 		box(side, Vector3(0,0.01,-6), Vector3(12,0.02,0.24), "fff2bc")
+	add_child(battle)
+	battle.prepare()
+	hero.position = battle.slots.pop_back()
 	add_child(hero)
 	hero.collision_mask = 3
 	var col := CollisionShape3D.new()
@@ -73,6 +77,8 @@ func _ready():
 	hero.add_child(pivot)
 	pivot.position.y = 1.55
 	pivot.rotation.x = -0.27
+	pivot.rotation.y = atan2(hero.position.x,hero.position.z)
+	model.rotation.y = pivot.rotation.y
 	var boom := SpringArm3D.new()
 	boom.collision_mask = 1
 	boom.spring_length = 5
@@ -90,7 +96,7 @@ func draw_controls():
 	var center := origin if move_id >= 0 else Vector2(135,hud.size.y-130)
 	hud.draw_circle(center,82,Color("17263e80"))
 	hud.draw_circle(center+stick*62,32,Color("ffdd99cf"))
-	hud.draw_string(ThemeDB.fallback_font,Vector2(32,48),"RANBHOOMI   /   SWORD COURT",HORIZONTAL_ALIGNMENT_LEFT,-1,23,Color("282335"))
+	hud.draw_string(ThemeDB.fallback_font,Vector2(32,48),"RANBHOOMI   /   SURVIVAL",HORIZONTAL_ALIGNMENT_LEFT,-1,23,Color("282335"))
 	draw_match()
 
 func look(delta: Vector2):
@@ -175,7 +181,7 @@ func setup_match():
 	blade(sword)
 	for i in 5:
 		var enemy := CharacterBody3D.new()
-		enemy.position = Vector3(0,0,-10-i).rotated(Vector3.UP,TAU*i/5)
+		enemy.position = battle.slots.pop_back()
 		enemy.collision_layer = 2
 		enemy.collision_mask = 3
 		add_child(enemy)
@@ -187,7 +193,7 @@ func setup_match():
 		enemy.add_child(weapon)
 		weapon.position = Vector3(0.46,1,-0.2)
 		blade(weapon)
-		bots.append({"body":enemy,"coat":coat,"blade":weapon,"life":60,"wait":float(i)*1.8,"wind":0.0,"flash":0.0})
+		bots.append({"route_time":0.0,"waypoint":enemy.position,"body":enemy,"coat":coat,"blade":weapon,"life":60,"wait":float(i)*1.8,"wind":0.0,"flash":0.0})
 
 func guarding():
 	return (guard_id >= 0 or Input.is_key_pressed(KEY_L)) and stamina > 0 and evasion <= 0 and swing <= 0
@@ -239,7 +245,7 @@ func act(action):
 			dash = pivot.basis.z.slide(Vector3.UP).normalized()
 		return
 	heavy = action == "Heavy"
-	recovery = 0.73 if heavy else 0.36
+	recovery = (0.73 if heavy else 0.36)*battle.GEAR[battle.weapon][3]
 	swing = 0.32 if heavy else 0.21
 	# Resolve hits on the physics tick where the blade reaches the target.
 	model.rotation.y = pivot.rotation.y
@@ -248,19 +254,47 @@ func strike():
 	for bot in bots.duplicate():
 		var enemy = bot.body
 		var offset: Vector3 = enemy.position-hero.position
-		if offset.length() > 2.85 or offset.normalized().dot(-model.basis.z) < 0.18 or not clear_path(enemy):
+		if offset.length() > battle.GEAR[battle.weapon][0] or offset.normalized().dot(-model.basis.z) < 0.18 or not clear_path(enemy):
 			continue
-		bot.life -= 44 if heavy else 21
+		bot.life -= battle.GEAR[battle.weapon][2 if heavy else 1]
 		bot.flash = 0.16
 		bot.wind = 0.0
 		bot.wait = 0.6
 		if bot.life <= 0:
-			bots.erase(bot)
-			enemy.queue_free()
+			remove_rival(bot,true)
 	if bots.is_empty():
-		result = "VICTORY"
+		finish("VICTORY")
+
+func remove_rival(bot, credited):
+	if credited:
+		battle.eliminations += 1
+	battle.drop(bot.body.position,["Salve","Armour","Khanda","Spear"].pick_random())
+	bots.erase(bot)
+	bot.body.queue_free()
+
+func finish(outcome):
+	if result == "":
+		result = outcome
+		battle.save_result(result == "VICTORY")
+		hud.queue_redraw()
 
 func update_match(dt):
+	hp = battle.collect(hero.position,sword,hp)
+	if battle.advance(dt):
+		if battle.outside(hero.position):
+			hp = maxi(0,hp-8)
+			hurt = 0.35
+			if hp == 0:
+				finish("DEFEAT")
+				return
+		for rival in bots.duplicate():
+			if battle.outside(rival.body.position):
+				rival.life -= 8
+				if rival.life <= 0:
+					remove_rival(rival,false)
+		if bots.is_empty():
+			finish("VICTORY")
+			return
 	recovery = maxf(recovery-dt,0)
 	evasion = maxf(evasion-dt,0)
 	hurt = maxf(hurt-dt,0)
@@ -292,17 +326,17 @@ func update_match(dt):
 					if guarding() and stamina >= 10:
 						stamina -= 10
 					else:
-						hp = maxi(0,hp-12)
+						hp = battle.damage(hp,12)
 						hurt = 0.5
 						if hp == 0:
-							result = "DEFEAT"
+							finish("DEFEAT")
 		elif bot.wait <= 0:
 			if distance < 1.95 and clear_path(body):
 				bot.wind = 0.62
 			else:
 				speed = 2.2
-				if body.is_on_wall():
-					direction = direction.rotated(Vector3.UP,1.15)
+				var goal := Vector3.ZERO if battle.outside(body.position) else hero.position
+				direction = battle.steer(bot,goal,dt)
 		bot.blade.rotation.x = 1.25 if bot.wind > 0 else -0.25
 		body.velocity = direction*speed + Vector3.DOWN
 		body.move_and_slide()
@@ -315,7 +349,13 @@ func draw_match():
 	for i in 2:
 		hud.draw_rect(Rect2(32,65+i*20,240,14),Color("262133"))
 		hud.draw_rect(Rect2(32,65+i*20,2.4*(hp if i==0 else stamina),14),Color("64cd88" if i==0 else "ffbd45"))
-	hud.draw_string(font,Vector2(300,90),"Rivals   %d" % bots.size(),HORIZONTAL_ALIGNMENT_LEFT,-1,24,Color("262133"))
+	var left := maxi(0,ceili(battle.DURATION-battle.elapsed))
+	var info := "%d alive   /   %d eliminations   /   Ring %02d:%02d" % [bots.size()+int(hp>0),battle.eliminations,left/60,left%60]
+	hud.draw_rect(Rect2(hud.size.x/2-208,18,416,46),Color("17263edb"))
+	hud.draw_string(font,Vector2(0,49),info,HORIZONTAL_ALIGNMENT_CENTER,hud.size.x,21)
+	hud.draw_string(font,Vector2(32,130),"%s    Armour %d" % [battle.weapon,battle.armour],HORIZONTAL_ALIGNMENT_LEFT,-1,22,Color("262133"))
+	if battle.outside(hero.position):
+		hud.draw_string(font,Vector2(0,100),"OUTSIDE RING  /  RETURN TO CENTRE",HORIZONTAL_ALIGNMENT_CENTER,hud.size.x,23,Color("bf2416"))
 	for key in BUTTONS:
 		var pos: Vector2 = hud.size-BUTTONS[key]
 		hud.draw_circle(pos,54,Color("1c3049cc") if key != "Guard" or not guarding() else Color("177775"))
@@ -323,4 +363,7 @@ func draw_match():
 	if result != "":
 		hud.draw_rect(Rect2(Vector2.ZERO,hud.size),Color("121932bc"))
 		hud.draw_string(font,Vector2(0,hud.size.y/2),result,HORIZONTAL_ALIGNMENT_CENTER,hud.size.x,56)
-		hud.draw_string(font,Vector2(0,hud.size.y/2+60),"Tap or press R to restart",HORIZONTAL_ALIGNMENT_CENTER,hud.size.x,24)
+		hud.draw_string(font,Vector2(0,hud.size.y/2+130),"Tap or press R to restart",HORIZONTAL_ALIGNMENT_CENTER,hud.size.x,24)
+		var summary := "%ds survived    /    %d eliminations    /    %d pickups" % [int(battle.elapsed),battle.eliminations,battle.picked]
+		hud.draw_string(font,Vector2(0,hud.size.y/2+42),summary,HORIZONTAL_ALIGNMENT_CENTER,hud.size.x,23)
+		hud.draw_string(font,Vector2(0,hud.size.y/2+80),battle.totals,HORIZONTAL_ALIGNMENT_CENTER,hud.size.x,19)

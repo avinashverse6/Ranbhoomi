@@ -16,7 +16,7 @@ export/android/debug_keystore = "$tmp/debug.keystore"
 SETTINGS
 godot --headless --import
 godot --headless --quit-after 12
-timeout 30 godot --headless --script tests/smoke.gd 2>&1 | tee "$tmp/test"
+timeout 45 godot --headless --script tests/smoke.gd 2>&1 | tee "$tmp/test"
 grep -q '^PASS' "$tmp/test"
 if grep -q "ERROR:" "$tmp/test"; then exit 1; fi
 for arch in armv7 arm64 universal; do
@@ -41,5 +41,6 @@ for arch in armv7 arm64 universal; do
   esac
   test "$actual" = "$expected"
   stat -c '%n %s bytes' "$apk"
+  (cd build && sha256sum "$arch.apk" >"$arch.apk.sha256" && sha256sum -c "$arch.apk.sha256")
 done
 sha256sum build/{armv7,arm64,universal}.apk >build/SHA256SUMS

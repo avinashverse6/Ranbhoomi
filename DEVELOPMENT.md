@@ -12,3 +12,7 @@ On Linux put godot on PATH, set JAVA_HOME to JDK 17 and ANDROID_HOME to the SDK 
 The script uses temporary editor settings and a disposable signing key. Presets alone export unsigned packages. Never commit keys. Check build/SHA256SUMS with sha256sum -c build/SHA256SUMS.
 
 For device QA install the matching test APK, enable airplane mode, launch from the home screen, move while rotating, push into each wall, resume after backgrounding and verify both controls reset. Record device, ABI, Android version, build SHA and any rendering glitches.
+
+The five bots use a one-metre AStarGrid2D map of static barricades and corner towers. Update game/survival.gd when moving cover. The ring holds for 12 seconds and then contracts over 78 seconds. Smoke tests use a dedicated user://test-matches.cfg. Normal matches use user://matches.cfg.
+
+Each CI APK archive contains a matching checksum. Run sha256sum -c armv7.apk.sha256 inside the extracted ARMv7 archive. For rendered desktop QA run mkdir -p build then xvfb-run -a godot --audio-driver Dummy --script tests/render.gd. Verify build/court.png visually.

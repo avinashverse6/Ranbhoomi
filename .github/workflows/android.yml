@@ -1,4 +1,4 @@
-name: Android training builds
+name: Android survival builds
 on:
   push:
   workflow_dispatch:
@@ -34,9 +34,35 @@ jobs:
       - run: bash scripts/android.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: Ranbhoomi-test
+          name: Ranbhoomi-armv7
           path: |
-            build/*.apk
-            build/SHA256SUMS
+            build/armv7.apk
+            build/armv7.apk.sha256
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ranbhoomi-arm64
+          path: |
+            build/arm64.apk
+            build/arm64.apk.sha256
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ranbhoomi-universal
+          path: |
+            build/universal.apk
+            build/universal.apk.sha256
+          if-no-files-found: error
+          retention-days: 14
+      - name: Render the main scene with software OpenGL
+        run: |
+          export LIBGL_ALWAYS_SOFTWARE=1
+          timeout 60 xvfb-run -a godot --audio-driver Dummy --rendering-method gl_compatibility --script tests/render.gd
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Desktop-smoke
+          path: build/court.png
           if-no-files-found: error
           retention-days: 14

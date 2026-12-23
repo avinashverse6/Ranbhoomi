@@ -199,6 +199,16 @@ func _physics_process(dt):
 	var motion := Vector3(axis.x,0,axis.y).rotated(Vector3.UP,pivot.rotation.y)
 	if battle.weapon != "Bow":
 		aiming = false
+	# Shift the spring-arm origin sideways while keeping the reticle clear of the hero.
+	var shoulder := Vector3.ZERO
+	if battle.weapon == "Bow":
+		shoulder = pivot.basis.x*0.90
+		var start := hero.position+Vector3.UP*pivot.position.y
+		var wall := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(start,start+shoulder,1,[hero.get_rid()]))
+		if not wall.is_empty():
+			shoulder = shoulder.limit_length(maxf(0,start.distance_to(wall.position)-0.15))
+	pivot.position.x = shoulder.x
+	pivot.position.z = shoulder.z
 	var cam := get_viewport().get_camera_3d()
 	if cam:
 		cam.fov = lerpf(cam.fov,48 if aiming else 75,dt*12)
@@ -329,6 +339,8 @@ func act(action):
 	if action == "Aim":
 		if battle.weapon == "Bow":
 			aiming = not aiming
+			if aiming and pivot.rotation.x < -0.18:
+				pivot.rotation.x = -0.035
 		return
 	if recovery > 0 or result != "":
 		return

@@ -23,6 +23,7 @@ func run():
 	current_scene.model.rotation.y = PI
 	current_scene.battle.pack = ["Talwar","Khanda","Bow","Gada","Katar","Axe","Spear","Dagger"]
 	current_scene.battle.equip("Bow",current_scene.sword)
+	current_scene.pivot.rotation.x = -0.12
 	current_scene.pivot.rotation.y = PI
 	for frame in 10:
 		await RenderingServer.frame_post_draw

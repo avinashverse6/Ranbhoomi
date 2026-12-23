@@ -3,6 +3,10 @@ extends Node3D
 const FortArt := preload("res://game/fort_art.gd")
 var menu := preload("res://game/menu.gd").new()
 var effects := preload("res://game/effects.gd").new()
+var armory := preload("res://game/armory.gd").new()
+var crouched := false
+var aiming := false
+var jump := false
 var tactics := preload("res://game/rivals.gd").new()
 var battle := preload("res://game/survival.gd").new()
 var hero := CharacterBody3D.new()
@@ -110,6 +114,7 @@ func _ready():
 	hud.resized.connect(hud.queue_redraw)
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	setup_match()
+	armory.prepare(self)
 	add_child(effects)
 	menu.restore(battle)
 
@@ -185,20 +190,34 @@ func _physics_process(dt):
 		int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
 	var axis := (keys+stick).limit_length()
 	var motion := Vector3(axis.x,0,axis.y).rotated(Vector3.UP,pivot.rotation.y)
+	if battle.weapon != "Bow":
+		aiming = false
+	var cam := get_viewport().get_camera_3d()
+	if cam:
+		cam.fov = lerpf(cam.fov,48 if aiming else 75,dt*12)
+	if crouched or aiming:
+		motion *= 0.55
 	if evasion > 0:
 		motion = dash * 2.5
 	elif guarding():
 		motion *= 0.42
 	if stamina >= 25:
 		exhausted = false
-	sprinting = (pushed_far or Input.is_key_pressed(KEY_SHIFT)) and motion.length_squared()>0.1 and not exhausted and not guarding() and recovery == 0
+	sprinting = not crouched and not aiming and (pushed_far or Input.is_key_pressed(KEY_SHIFT)) and motion.length_squared()>0.1 and not exhausted and not guarding() and recovery == 0
 	if sprinting:
 		stamina = maxf(0,stamina-14*dt)
 		exhausted = stamina <= 0
 		motion *= 1.5
-	hero.velocity = motion*5 + Vector3.UP*(minf(hero.velocity.y,0)-20*dt)
+	var vertical: float = hero.velocity.y-20*dt
+	if jump and hero.is_on_floor() and stamina>=15 and evasion<=0:
+		vertical = 5.8
+		stamina -= 15
+	jump = false
+	hero.velocity = motion*5 + Vector3.UP*vertical
 	hero.move_and_slide()
-	if swing == 0 and motion.length_squared() > 0.001:
+	if aiming:
+		model.rotation.y = pivot.rotation.y
+	elif swing == 0 and motion.length_squared() > 0.001:
 		model.rotation.y = lerp_angle(model.rotation.y,atan2(-motion.x,-motion.z),minf(1,dt*15))
 	phase += dt*hero.get_real_velocity().slide(Vector3.UP).length()*2.6
 	legs[0].rotation.x = sin(phase)*axis.length()*0.55
@@ -220,7 +239,7 @@ var sword := Node3D.new()
 var swing := 0.0
 var heavy := false
 var hurt := 0.0
-const BUTTONS := {"Cut":Vector2(100,115),"Heavy":Vector2(128,246),"Roll":Vector2(237,130),"Guard":Vector2(265,260)}
+const BUTTONS := {"Jump":Vector2(368,112),"Low":Vector2(397,238),"Aim":Vector2(114,381),"Cut":Vector2(100,115),"Heavy":Vector2(128,246),"Roll":Vector2(237,130),"Guard":Vector2(265,260)}
 
 func blade(parent):
 	box(parent,Vector3(0,0,-0.62),Vector3(0.09,0.15,1.24),"dceef0")
@@ -237,7 +256,9 @@ func setup_match():
 		enemy.collision_mask = 3
 		add_child(enemy)
 		ground_shadow(enemy)
-		enemy.add_child(hero_collider.duplicate())
+		var copy := hero_collider.duplicate() as CollisionShape3D
+		copy.shape = hero_collider.shape.duplicate()
+		enemy.add_child(copy)
 		var coat = FortArt.new().outfit(enemy,false)
 		var weapon := Node3D.new()
 		enemy.add_child(weapon)
@@ -253,7 +274,7 @@ func handle_action(event):
 		if result != "" and event.keycode == KEY_R:
 			get_tree().reload_current_scene()
 			return true
-		var action = {KEY_J:"Cut",KEY_K:"Heavy",KEY_SPACE:"Roll"}.get(event.keycode)
+		var action = {KEY_C:"Low",KEY_F:"Jump",KEY_E:"Aim",KEY_J:"Cut",KEY_K:"Heavy",KEY_SPACE:"Roll"}.get(event.keycode)
 		if action:
 			act(action)
 			return true
@@ -267,6 +288,8 @@ func handle_action(event):
 			return true
 		else:
 			for key in BUTTONS:
+				if key=="Aim" and battle.weapon!="Bow":
+					continue
 				if event.position.distance_to(hud.size-BUTTONS[key]) <= 57:
 					if key == "Guard":
 						guard_id = event.index
@@ -281,6 +304,22 @@ func clear_path(body):
 	return get_world_3d().direct_space_state.intersect_ray(ray).get("collider") == body
 
 func act(action):
+	if result != "":
+		return
+	if action == "Low":
+		crouched = not crouched
+		model.scale.y = 0.65 if crouched else 1.0
+		hero_collider.shape.height = 1.25 if crouched else 1.9
+		hero_collider.position.y = hero_collider.shape.height/2
+		pivot.position.y = 1.0 if crouched else 1.55
+		return
+	if action == "Jump":
+		jump = true
+		return
+	if action == "Aim":
+		if battle.weapon == "Bow":
+			aiming = not aiming
+		return
 	if recovery > 0 or result != "":
 		return
 	var cost := 34 if action == "Heavy" else 22
@@ -301,19 +340,27 @@ func act(action):
 	# Resolve hits on the physics tick where the blade reaches the target.
 	model.rotation.y = pivot.rotation.y
 
+func deal_hit(bot,damage):
+	bot.life -= damage
+	cue("hit")
+	bot.flash = 0.16
+	bot.wind = 0.0
+	bot.wait = 0.6
+	if bot.life <= 0:
+		remove_rival(bot,true)
+
 func strike():
+	if battle.weapon == "Bow":
+		armory.loose(self)
+		if bots.is_empty():
+			finish("VICTORY")
+		return
 	for bot in bots.duplicate():
 		var enemy = bot.body
 		var offset: Vector3 = enemy.position-hero.position
 		if offset.length() > battle.GEAR[battle.weapon][0] or offset.normalized().dot(-model.basis.z) < 0.18 or not clear_path(enemy):
 			continue
-		bot.life -= battle.GEAR[battle.weapon][2 if heavy else 1]
-		cue("hit")
-		bot.flash = 0.16
-		bot.wind = 0.0
-		bot.wait = 0.6
-		if bot.life <= 0:
-			remove_rival(bot,true)
+		deal_hit(bot,battle.GEAR[battle.weapon][2 if heavy else 1])
 	if bots.is_empty():
 		finish("VICTORY")
 
@@ -339,6 +386,7 @@ func update_match(dt):
 		hp = battle.collect(hero.position,sword,hp)
 	if before_pickup != battle.picked:
 		cue("pickup")
+	armory.refresh(self,dt)
 	if battle.advance(dt):
 		if battle.outside(hero.position):
 			hp = maxi(0,hp-8)
@@ -409,7 +457,7 @@ func update_match(dt):
 			if rival.life <= 0:
 				remove_rival(rival,false)
 	if hits.has(hero) and evasion == 0 and hurt == 0:
-		var cost := 10
+		var cost := 4 if battle.shield else 10
 		if guarding() and stamina >= cost:
 			cue("guard")
 			stamina -= cost
@@ -437,10 +485,16 @@ func draw_match():
 	hud.draw_string(font,Vector2(32,130),"%s    Armour %d" % [battle.weapon,battle.armour],HORIZONTAL_ALIGNMENT_LEFT,-1,22,Color("ffffff"))
 	if battle.outside(hero.position):
 		hud.draw_string(font,Vector2(0,100),"OUTSIDE RING  /  RETURN TO CENTRE",HORIZONTAL_ALIGNMENT_CENTER,hud.size.x,23,Color("bf2416"))
+	if battle.weapon == "Bow":
+		hud.draw_circle(hud.size/2,9,Color.WHITE,false,2)
+		hud.draw_circle(hud.size/2,2,Color("ff8541"))
 	for key in BUTTONS:
+		if key == "Aim" and battle.weapon != "Bow":
+			continue
 		var pos: Vector2 = hud.size-BUTTONS[key]
 		hud.draw_circle(pos,54,Color("1c3049cc") if key != "Guard" or not guarding() else Color("177775"))
-		hud.draw_string(font,pos+Vector2(-52,8),key,HORIZONTAL_ALIGNMENT_CENTER,104,22)
+		var caption = "Fire" if key=="Cut" and battle.weapon=="Bow" else ("Stand" if key=="Low" and crouched else key)
+		hud.draw_string(font,pos+Vector2(-52,8),caption,HORIZONTAL_ALIGNMENT_CENTER,104,22)
 	if result != "":
 		hud.draw_rect(Rect2(Vector2.ZERO,hud.size),Color("121932bc"))
 		hud.draw_string(font,Vector2(0,hud.size.y/2),result,HORIZONTAL_ALIGNMENT_CENTER,hud.size.x,56)

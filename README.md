@@ -1,6 +1,6 @@
 # Ranbhoomi
 
-Offline historical fantasy battle royale in development. Version 0.5.0-dev opens match setup for six warriors. Survive five rivals as the turquoise ring closes to a two-metre radius over 90 seconds. Move toward the centre to avoid eight damage each second outside the ring.
+Offline historical fantasy battle royale in development. Version 0.5.1-dev opens match setup for six warriors. Survive five rivals as the turquoise ring closes to a two-metre radius over 90 seconds. Move toward the centre to avoid eight damage each second outside the ring.
 
 Go through the north gate to explore grain fields, a footbridge, cottages and supply caches. The shrinking circle moves south toward the courtyard.
 
@@ -11,6 +11,8 @@ Choose Scout, Warrior or Veteran, set camera sensitivity and effects volume, the
 Open project.godot in Godot 4.8 stable and press F5. Use WASD and drag with the left mouse button to look. On Android hold the left half and slide to move, then drag the right half with another finger to orbit. Lift to stop.
 
 Face enemies with the camera. Use J for Cut, K for Heavy, hold L for Guard, and press Space to Roll. On touch use the four labeled buttons. Raised blades warn of incoming attacks. Guard consumes stamina on impact. Roll while moving to evade or stand still to roll backwards. The green bar shows health and amber shows stamina. Tap after the match or press R to restart.
+
+F jumps, C toggles crouch, E toggles zoom with a bow. Tap Jump, Low and Aim on mobile. Fire or Heavy shoots along the reticle with unlimited arrows. Shields reduce stamina spent guarding. Find a bow near the north gate or the stream. Other pickups include Gada, Katar, Axe and Dagger.
 
 Walk over diamonds to equip gear or loot fallen rivals. Gold equips a heavier Khanda, green equips a longer spear, blue grants 40 armour and red restores up to 30 health. Armour absorbs melee damage only. The match summary records survival time, eliminations and pickups. Total matches, wins and eliminations stay on your device.
 

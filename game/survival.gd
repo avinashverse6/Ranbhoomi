@@ -12,6 +12,7 @@ var elapsed := 0.0
 var radius := 35.0
 var ring := Node3D.new()
 var items: Array[Dictionary] = []
+var pack := ["Talwar"]
 var weapon := "Talwar"
 var armour := 0
 var eliminations := 0
@@ -113,10 +114,10 @@ func collect(pos: Vector3, sword: Node3D, health: int) -> int:
 					continue
 				armour = 40
 			_:
-				if weapon == entry.kind:
+				if entry.kind in pack:
 					continue
-				weapon = entry.kind
-				sword.scale = Vector3(1,2,0.85) if weapon == "Khanda" else Vector3(0.65,0.65,1.8)
+				pack.append(entry.kind)
+				equip(entry.kind,sword)
 		picked += 1
 		items.erase(entry)
 		entry.marker.queue_free()
@@ -168,3 +169,8 @@ func walkable(pos: Vector3) -> Vector2i:
 		if grid.is_in_boundsv(next) and not grid.is_point_solid(next):
 			return next
 	return start
+
+func equip(kind: String,sword: Node3D):
+	if kind in pack:
+		weapon = kind
+		sword.scale = {"Talwar":Vector3.ONE,"Khanda":Vector3(1,2,0.85),"Spear":Vector3(0.65,0.65,1.8)}[kind]

@@ -133,12 +133,21 @@ func _ready():
 	armory.prepare(self)
 	add_child(effects)
 	menu.restore(battle)
+	if not Engine.has_meta("shown_intro"):
+		Engine.set_meta("shown_intro",true)
+		menu.screen = "Splash"
+		menu.transition = 0.65
 	effects.soundtrack()
 	apply_options()
+
+func _process(dt):
+	menu.tick(hud,dt)
 
 func draw_controls():
 	if menu.screen != "":
 		menu.draw(hud,battle)
+		if menu.screen == "Layout":
+			draw_actions(true)
 		return
 	var center := origin if move_id >= 0 else Vector2(111,hud.size.y-104)
 	hud.draw_circle(center,68,Color("16233754"))
@@ -190,7 +199,10 @@ func _notification(what):
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		reset_controls()
 		effects.music.stream_paused = true
-		if menu.started and result == "":
+		menu.grabbed = ""
+		menu.finger = -1
+		if menu.started and result == "" and menu.screen != "Layout":
+			menu.transition = 0
 			menu.screen = "Pause"
 		hud.queue_redraw()
 
@@ -271,7 +283,7 @@ var sword := Node3D.new()
 var swing := 0.0
 var heavy := false
 var hurt := 0.0
-const BUTTONS := {"Jump":Vector2(368,112),"Low":Vector2(397,238),"Aim":Vector2(114,381),"Cut":Vector2(100,115),"Heavy":Vector2(128,246),"Roll":Vector2(237,130),"Guard":Vector2(265,260)}
+const BUTTONS = preload("res://game/menu.gd").BUTTONS
 
 func blade(parent):
 	box(parent,Vector3(0,0,-0.62),Vector3(0.09,0.15,1.24),"dceef0")
@@ -329,7 +341,7 @@ func handle_action(event):
 			for key in BUTTONS:
 				if key=="Aim" and battle.weapon!="Bow":
 					continue
-				if event.position.distance_to(hud.size-BUTTONS[key]) <= (45 if menu.compact else 57):
+				if event.position.distance_to(menu.center(hud.size,key,BUTTONS)) <= (45 if menu.compact else 57):
 					if key == "Guard":
 						guard_id = event.index
 					else:
@@ -479,7 +491,7 @@ func update_match(dt):
 					bot.wait = 2.1
 				elif not bot.escape and body.position.distance_to(bot.target.position)<2.45 and tactics.sight(body,bot.target):
 					hits[bot.target] = hits.get(bot.target,0)+1
-		elif bot.wait <= 0:
+		elif bot.wait <= 0 or bot.escape:
 			bot.firing = bot.archer and distance>=1.95 and distance<15
 			if bot.firing and not bot.escape and bot.salvage==null and tactics.sight(body,bot.target):
 				bot.wind = [1.27,1.04,0.83][menu.difficulty]
@@ -487,12 +499,16 @@ func update_match(dt):
 				bot.wind = [0.85,0.62,0.48][menu.difficulty]
 			else:
 				speed = 3.1 if bot.escape else [1.8,2.2,2.65][menu.difficulty]*bot.pace
-				direction = battle.steer(bot,goal,dt)
+				direction = tactics.separate(bot,bots,battle.steer(bot,goal,dt))
+				if direction.length_squared() > 0.01:
+					body.rotation.y = atan2(-direction.x,-direction.z)
 		var raised := clampf(bot.wind*5,0,1)
 		bot.blade.rotation.x = 0 if bot.archer else lerp_angle(bot.blade.rotation.x,raised*1.5-0.25,dt*16)
 		bot.blade.rotation.y = -0.5*raised+maxf(0,bot.wait-1.18)*3 if bot.wait<=1.4 else 0.0
 		body.velocity = direction*speed + Vector3.DOWN
 		body.move_and_slide()
+		if speed > 0 and body.get_real_velocity().slide(Vector3.UP).length_squared() < 0.04:
+			bot.route_time = minf(bot.route_time,0.08)
 		var stride := body.get_real_velocity().slide(Vector3.UP).length()
 		bot.phase += stride*dt*3.8
 		bot.rig.animate(bot.phase,minf(stride*0.4,1),raised,false,bot.archer,bot.blade)
@@ -550,19 +566,7 @@ func draw_match():
 	if battle.weapon == "Bow":
 		hud.draw_circle(hud.size/2,9,Color.WHITE,false,2)
 		hud.draw_circle(hud.size/2,2,Color("ff8541"))
-	for key in BUTTONS:
-		if key == "Aim" and battle.weapon != "Bow":
-			continue
-		var pos: Vector2 = hud.size-BUTTONS[key]
-		var radius := 30 if menu.compact else 37
-		var active: bool = (key=="Guard" and guarding()) or (key=="Aim" and aiming) or (key=="Low" and crouched)
-		hud.draw_circle(pos,radius,Color("10203488") if not active else Color("117069c8"))
-		hud.draw_arc(pos,radius,0,TAU,36,Color("fff1c7e0") if key=="Cut" else Color("ffffff98"),1.6,true)
-		if key=="Cut" and recovery>0:
-			hud.draw_arc(pos,radius+4,-PI/2,TAU*minf(1,recovery)-PI/2,24,Color("ffb944"),3,true)
-		var caption = "Fire" if key=="Cut" and battle.weapon=="Bow" else ("Stand" if key=="Low" and crouched else key)
-		draw_symbol(pos+Vector2(0,-9),key)
-		hud.draw_string(font,pos+Vector2(-52,17),caption,HORIZONTAL_ALIGNMENT_CENTER,104,14 if menu.compact else 16)
+	draw_actions(false)
 	if result != "":
 		hud.draw_rect(Rect2(Vector2.ZERO,hud.size),Color("121932bc"))
 		hud.draw_string(font,Vector2(0,hud.size.y/2),result,HORIZONTAL_ALIGNMENT_CENTER,hud.size.x,56)
@@ -637,3 +641,19 @@ func draw_symbol(p: Vector2,key: String):
 			hud.draw_line(p+Vector2(-8,-1),p+Vector2(1,8),ink,2,true)
 			if key=="Heavy":
 				hud.draw_line(p+Vector2(-8,-8),p+Vector2(8,8),ink,3,true)
+
+func draw_actions(editing):
+	var font := ThemeDB.fallback_font
+	for key in BUTTONS:
+		if not editing and key == "Aim" and battle.weapon != "Bow":
+			continue
+		var pos: Vector2 = menu.center(hud.size,key,BUTTONS)
+		var radius := 30 if menu.compact else 37
+		var active: bool = (key=="Guard" and guarding()) or (key=="Aim" and aiming) or (key=="Low" and crouched)
+		hud.draw_circle(pos,radius,Color("10203488") if not active else Color("117069c8"))
+		hud.draw_arc(pos,radius,0,TAU,36,Color("fff1c7e0") if key=="Cut" else Color("ffffff98"),1.6,true)
+		if key=="Cut" and recovery>0:
+			hud.draw_arc(pos,radius+4,-PI/2,TAU*minf(1,recovery)-PI/2,24,Color("ffb944"),3,true)
+		var caption = "Fire" if key=="Cut" and battle.weapon=="Bow" else ("Stand" if key=="Low" and crouched else key)
+		draw_symbol(pos+Vector2(0,-9),key)
+		hud.draw_string(font,pos+Vector2(-52,17),caption,HORIZONTAL_ALIGNMENT_CENTER,104,14 if menu.compact else 16)

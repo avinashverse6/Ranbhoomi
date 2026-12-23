@@ -28,7 +28,10 @@ func run():
 	await scene_changed
 	a = current_scene
 	a.menu.volume = 0
+	tap(Vector2(400,150))
 	button("Play")
+	while a.menu.screen=="Loading":
+		await process_frame
 	a.hero.position = Vector3.ZERO
 	for i in 5:
 		a.bots[i].body.position = Vector3(12,0,2*i)

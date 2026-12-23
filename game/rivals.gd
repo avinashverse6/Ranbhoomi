@@ -8,6 +8,10 @@ func decide(arena, bot, dt):
 	var escape: bool = battle.outside(pos) or (battle.radius>5 and pos.distance_to(battle.ring.position)>battle.radius-1.2)
 	bot.think -= dt
 	if bot.think <= 0 or not is_instance_valid(bot.target) or bot.target.is_queued_for_deletion() or escape != bot.escape:
+		if bot.escape != escape:
+			bot.route_time = 0.0
+			if escape:
+				bot.wind = 0.0
 		bot.escape = escape
 		bot.think = 0.55 if pos.distance_squared_to(arena.hero.position)>225 else 0.17
 		var nearest = arena.hero
@@ -55,3 +59,21 @@ func decide(arena, bot, dt):
 func sight(body,target) -> bool:
 	var query := PhysicsRayQueryParameters3D.create(body.position+Vector3.UP,target.position+Vector3.UP,3,[body.get_rid()])
 	return body.get_world_3d().direct_space_state.intersect_ray(query).get("collider") == target
+
+# Yield sideways in narrow passages. CharacterBody still resolves actual contacts.
+func separate(bot, crowd, heading: Vector3) -> Vector3:
+	var lateral := Vector3.UP.cross(heading)
+	var bias := 0.0
+	for peer in crowd:
+		if peer.body == bot.body:
+			continue
+		var delta: Vector3 = peer.body.position-bot.body.position
+		if delta.length_squared() > 2.25 or delta.dot(heading) < -0.2:
+			continue
+		var side := delta.dot(lateral)
+		var signum := signf(side) if absf(side)>0.04 else 1.0
+		bias -= signum*(1.5-delta.length())
+	var candidate := (heading+lateral*clampf(bias,-0.85,0.85)).normalized()
+	if bias != 0 and bot.body.test_move(bot.body.global_transform,candidate*0.32):
+		return heading
+	return candidate

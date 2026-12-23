@@ -27,10 +27,28 @@ func run():
 	Engine.set_meta("smoke_test",true)
 	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
 	await scene_changed
+	check(current_scene.menu.screen=="Splash","intro")
+	touch(0,Vector2(500,300),true)
+	touch(0,Vector2(500,300),false)
 	for i in 4:
 		await physics_frame
 	var a = current_scene
 	check(a.menu.screen == "Start" and a.battle.elapsed == 0,"setup holds match")
+	press_button("Diagnostics")
+	press_button("Layout")
+	var start = a.hud.size-a.BUTTONS.Jump
+	touch(4,start,true)
+	drag(4,start,Vector2(-95,0))
+	touch(4,start-Vector2(95,0),false)
+	press_button("Done")
+	var reloaded = preload("res://game/menu.gd").new()
+	reloaded.restore(a.battle)
+	check(reloaded.diagnostics and reloaded.center(a.hud.size,"Jump",a.BUTTONS)==start-Vector2(95,0),"layout restored")
+	press_button("Layout")
+	press_button("Reset")
+	press_button("Done")
+	press_button("Diagnostics")
+	check(a.menu.offsets.is_empty(),"reset")
 	for option in ["Difficulty","Look","Effects","Music","Hero","Map","HUD","Graphics"]:
 		press_button(option)
 	check(a.menu.difficulty == 2 and a.menu.sensitivity == 2 and a.menu.volume == 3,"options")
@@ -55,9 +73,14 @@ func run():
 	for i in 4:
 		press_button("Effects")
 	press_button("Play")
+	check(current_scene.menu.screen=="Loading" and current_scene.battle.elapsed==0,"entry holds match")
+	while current_scene.menu.screen == "Loading":
+		await process_frame
+	var at_pause = a.battle.elapsed
 	press_button("Pause")
-	await physics_frame
-	check(a.menu.screen == "Pause" and a.battle.elapsed == 0,"pause")
+	for i in 4:
+		await physics_frame
+	check(a.menu.screen == "Pause" and a.battle.elapsed == at_pause,"pause")
 	press_button("Resume")
 	check(a.effects.bank.size()==5 and a.effects.bank.hit.data.size()>100,"effect synthesis")
 	check(a.hero.position.length() > 10 and not a.battle.outside(a.hero.position),"safe random spawn")
@@ -161,6 +184,9 @@ func combat(a):
 	touch(5,Vector2(300,200),true)
 	await scene_changed
 	press_button("Play")
+	check(current_scene.menu.screen=="Loading" and current_scene.battle.elapsed==0,"entry holds match")
+	while current_scene.menu.screen == "Loading":
+		await process_frame
 	var fresh = current_scene
 	fresh.hero.position = Vector3.ZERO
 	fresh.pivot.rotation.y = 0
@@ -179,6 +205,9 @@ func combat(a):
 	touch(6,Vector2(300,200),true)
 	await scene_changed
 	press_button("Play")
+	check(current_scene.menu.screen=="Loading" and current_scene.battle.elapsed==0,"entry holds match")
+	while current_scene.menu.screen == "Loading":
+		await process_frame
 	await survival(current_scene)
 
 func survival(a):

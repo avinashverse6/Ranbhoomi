@@ -1,10 +1,12 @@
 # Ranbhoomi
 
-Offline historical fantasy battle royale in development. Version 0.6.0-dev opens match setup for six warriors. Survive five rivals as the turquoise ring closes to a two-metre radius over 90 seconds. Move toward the centre to avoid eight damage each second outside the ring.
+Offline historical fantasy battle royale in development. Version 0.6.1-dev opens match setup for six warriors. Survive five rivals as the turquoise ring closes to a two-metre radius over 90 seconds. Move toward the centre to avoid eight damage each second outside the ring.
 
 Go through the north gate to explore grain fields, a footbridge, cottages and supply caches. The shrinking circle moves south toward the courtyard.
 
 ## Play
+
+Open Layout from setup or Pause. Drag an action within the outlined area, avoiding other buttons. Done saves locally. Reset restores the defaults. FPS + ms enables a local timing display. See [offline phone checks](DEVICE_QA.md).
 
 Tap a setting to cycle its values. Arun, Tara and Veer have different colours and identical combat stats. The north-up map marks the safe circle in cyan, your view in white and rivals within 12 metres in red. Switch the map off or use smaller controls in Pause. Music and effects have independent levels.
 

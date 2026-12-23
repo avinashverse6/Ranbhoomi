@@ -1,3 +1,7 @@
+# 0.6.1-dev — Phone test controls
+
+Optional local frame timing, repositionable actions, reset, introductory and match entry screens, and sideways steering for nearby rivals. Rivals cancel attack preparation when fleeing the ring.
+
 # 0.6.0-dev — M02s test candidate
 
 Articulated warriors, textured ground and masonry, layered hills, fog, smaller controls and a directional ring warning. Two of five rivals use bows. Swept projectile collisions now apply to both sides. Local records include best eliminations, total survival seconds, pickups, matches and wins by difficulty.

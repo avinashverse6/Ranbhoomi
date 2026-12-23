@@ -4,8 +4,13 @@ func _initialize():
 	run.call_deferred()
 
 func run():
+	Engine.set_meta("smoke_test",true)
 	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
 	await scene_changed
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("res://build/intro.png")
+	while current_scene.menu.screen=="Splash":
+		await RenderingServer.frame_post_draw
 	for frame in 10:
 		await RenderingServer.frame_post_draw
 	var menu_image := root.get_texture().get_image()
@@ -16,6 +21,10 @@ func run():
 	key.keycode = KEY_ENTER
 	key.pressed = true
 	root.push_input(key,true)
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("res://build/entry.png")
+	while current_scene.menu.screen=="Loading":
+		await RenderingServer.frame_post_draw
 	if current_scene.menu.screen != "":
 		quit(4)
 		return
@@ -25,6 +34,10 @@ func run():
 	current_scene.battle.equip("Bow",current_scene.sword)
 	current_scene.pivot.rotation.x = -0.12
 	current_scene.pivot.rotation.y = PI
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("res://build/intro.png")
+	while current_scene.menu.screen=="Splash":
+		await RenderingServer.frame_post_draw
 	for frame in 10:
 		await RenderingServer.frame_post_draw
 	var image := root.get_texture().get_image()
@@ -79,6 +92,43 @@ func run():
 			if not Rect2(Vector2.ZERO,current_scene.hud.size).grow(-57).has_point(current_scene.hud.size-point):
 				quit(10)
 				return
+		# Use window pixels so the viewport must convert each touch back to HUD coordinates.
+		var a = current_scene
+		a.menu.diagnostics = true
+		tap_button("Pause")
+		if a.menu.screen != "Pause":
+			quit(12)
+			return
+		tap_button("Layout")
+		var old: Vector2 = a.hud.size-a.BUTTONS.Guard
+		var dest := old-Vector2(90,138)
+		touch(old,true)
+		var drag := InputEventScreenDrag.new()
+		drag.position = root.get_final_transform()*dest
+		root.push_input(drag,false)
+		touch(dest,false)
+		await RenderingServer.frame_post_draw
+		if a.menu.screen!="Layout" or a.menu.center(a.hud.size,"Guard",a.BUTTONS).distance_to(dest)>1:
+			quit(13)
+			return
+		if preset == 0:
+			root.get_texture().get_image().save_png("res://build/layout.png")
+		tap_button("Done")
+		tap_button("Resume")
+		touch(dest,true)
+		if a.guard_id != 0:
+			quit(14)
+			return
+		touch(dest,false)
+		tap_button("Pause")
+		tap_button("Layout")
+		tap_button("Reset")
+		tap_button("Done")
+		tap_button("Resume")
+		if a.guard_id != -1 or not a.menu.offsets.is_empty() or a.menu.screen != "":
+			quit(15)
+			return
+		print("Layout touch passed ",sizes[preset])
 	current_scene.pivot.rotation = Vector3(-0.075,0,0)
 	current_scene.hero.position = Vector3(0,0,-39)
 	current_scene.model.rotation.y = 0
@@ -119,3 +169,17 @@ func triangles(node: Node) -> int:
 	for child in node.get_children():
 		total += triangles(child)
 	return total
+
+func touch(pos,down):
+	var event := InputEventScreenTouch.new()
+	event.position = root.get_final_transform()*pos
+	event.pressed = down
+	root.push_input(event,false)
+
+func tap_button(key):
+	var a = current_scene
+	var buttons = a.menu.controls(a.hud.size,a.battle)
+	if buttons.has(key):
+		var pos = buttons[key].get_center()
+		touch(pos,true)
+		touch(pos,false)

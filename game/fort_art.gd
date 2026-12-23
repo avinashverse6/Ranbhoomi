@@ -91,9 +91,13 @@ func portal():
 		for y in [0.5,1.7]:
 			piece(cube,Vector3(side*0.94,y,-19.24),Vector3(1.7,0.14,0.1),"c5914e")
 
-func outfit(parent: Node3D, ally: bool):
-	var cloth := "155164" if ally else "852938"
-	var wrap := "f9691d" if ally else "38283a"
+func outfit(parent: Node3D, ally: bool, choice := 0):
+	var cloth: String = ["155164","514290","347047"][choice] if ally else "852938"
+	var wrap: String = ["f9691d","f6dfa3","e7493b"][choice] if ally else "38283a"
+	if ally and choice == 1:
+		piece(cube,Vector3(0,1.26,0.285),Vector3(0.65,0.65,0.12),"644295")
+	elif ally and choice == 2:
+		piece(drum,Vector3(0,1.87,0),Vector3(0.64,0.09,0.62),"e9ae50")
 	piece(drum,Vector3(0,1.1,0),Vector3(0.72,0.77,0.54),cloth)
 	piece(drum,Vector3(0,0.78,0),Vector3(0.82,0.35,0.62),cloth)
 	piece(drum,Vector3(0,0.63,0),Vector3(0.84,0.055,0.63),"efb451")

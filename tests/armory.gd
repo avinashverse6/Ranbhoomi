@@ -55,18 +55,20 @@ func run():
 	expect(a.aiming,"aim")
 	a.pivot.rotation = Vector3.ZERO
 	var target = a.bots[0]
-	target.body.position = Vector3(0,0,-9)
+	target.body.position = Vector3(0.9,0,-9)
 	for i in 4:
 		await physics_frame
+	expect(a.pivot.position.x>0.85,"shoulder clearance")
 	tap(a.hud.size-a.BUTTONS.Cut)
 	for i in 36:
 		await physics_frame
 	expect(target.life==35,"arrow hits")
 	target.wait = 120
 	a.hero.position = Vector3(-6,0,-3)
-	target.body.position = Vector3(-6,0,-10)
+	target.body.position = Vector3(-5.1,0,-10)
 	for i in 6:
 		await physics_frame
+	expect(a.pivot.position.x>0.85,"shoulder clearance")
 	tap(a.hud.size-a.BUTTONS.Cut)
 	for i in 40:
 		await physics_frame

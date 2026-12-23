@@ -31,11 +31,25 @@ func run():
 		await physics_frame
 	var a = current_scene
 	check(a.menu.screen == "Start" and a.battle.elapsed == 0,"setup holds match")
-	for option in ["Difficulty","Look","Effects"]:
+	for option in ["Difficulty","Look","Effects","Music","Hero","Map","HUD","Graphics"]:
 		press_button(option)
 	check(a.menu.difficulty == 2 and a.menu.sensitivity == 2 and a.menu.volume == 3,"options")
+	var saved := ConfigFile.new()
+	check(saved.load(a.battle.stats_path)==OK,"read saved options")
+	check(saved.get_value("options","music")==2 and saved.get_value("options","volume")==3 and saved.get_value("options","hero")==1 and saved.get_value("options","graphics")==2 and not saved.get_value("options","minimap"),"saved HUD, audio and character")
+	var restored = preload("res://game/menu.gd").new()
+	restored.restore(a.battle)
+	check(restored.compact and restored.warrior==1 and restored.music==2 and not restored.minimap,"restore changed settings")
+	check(a.effects.music.stream.data.size()==192000,"eight second music loop")
 	for i in 2:
+		press_button("Hero")
 		press_button("Difficulty")
+	press_button("Map")
+	press_button("HUD")
+	for i in 3:
+		press_button("Graphics")
+	for i in 4:
+		press_button("Music")
 	for i in 3:
 		press_button("Look")
 	for i in 4:

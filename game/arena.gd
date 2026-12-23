@@ -3,6 +3,7 @@ extends Node3D
 const FortArt := preload("res://game/fort_art.gd")
 var menu := preload("res://game/menu.gd").new()
 var effects := preload("res://game/effects.gd").new()
+var costume: MeshInstance3D
 var armory := preload("res://game/armory.gd").new()
 var crouched := false
 var aiming := false
@@ -94,7 +95,6 @@ func _ready():
 	hero.add_child(col)
 	col.position.y = 0.95
 	hero.add_child(model)
-	FortArt.new().outfit(model,true)
 	legs = make_legs(model)
 	hero.add_child(pivot)
 	pivot.position.y = 1.55
@@ -117,6 +117,8 @@ func _ready():
 	armory.prepare(self)
 	add_child(effects)
 	menu.restore(battle)
+	effects.soundtrack()
+	apply_options()
 
 func draw_controls():
 	if menu.screen != "":
@@ -127,6 +129,8 @@ func draw_controls():
 	hud.draw_circle(center+stick*62,32,Color("ffbb42") if sprinting else Color("ffdd99cf"))
 	hud.draw_rect(Rect2(16,18,324,125),Color("17263ee6"))
 	hud.draw_string(ThemeDB.fallback_font,Vector2(32,48),"RANBHOOMI   /   SURVIVAL",HORIZONTAL_ALIGNMENT_LEFT,-1,23,Color("ffdd99"))
+	if menu.minimap:
+		draw_map()
 	draw_match()
 	if result == "":
 		menu.draw(hud,battle)
@@ -165,8 +169,11 @@ func _input(event):
 		look(event.relative)
 
 func _notification(what):
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN and is_node_ready():
+		effects.music.stream_paused = false
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		reset_controls()
+		effects.music.stream_paused = true
 		if menu.started and result == "":
 			menu.screen = "Pause"
 		hud.queue_redraw()
@@ -249,7 +256,10 @@ func setup_match():
 	model.add_child(sword)
 	sword.position = Vector3(0.47,1.02,-0.2)
 	blade(sword)
-	for i in 5:
+	var count := 5
+	if OS.has_feature("editor") and Engine.has_meta("profile_count"):
+		count = clampi(Engine.get_meta("profile_count"),5,10)
+	for i in count:
 		var enemy := CharacterBody3D.new()
 		enemy.position = battle.slots.pop_back()
 		enemy.collision_layer = 2
@@ -290,7 +300,7 @@ func handle_action(event):
 			for key in BUTTONS:
 				if key=="Aim" and battle.weapon!="Bow":
 					continue
-				if event.position.distance_to(hud.size-BUTTONS[key]) <= 57:
+				if event.position.distance_to(hud.size-BUTTONS[key]) <= (45 if menu.compact else 57):
 					if key == "Guard":
 						guard_id = event.index
 					else:
@@ -375,6 +385,7 @@ func finish(outcome):
 	if result == "":
 		result = outcome
 		battle.save_result(result == "VICTORY")
+		effects.set_music(0)
 		hud.queue_redraw()
 
 func update_match(dt):
@@ -492,9 +503,9 @@ func draw_match():
 		if key == "Aim" and battle.weapon != "Bow":
 			continue
 		var pos: Vector2 = hud.size-BUTTONS[key]
-		hud.draw_circle(pos,54,Color("1c3049cc") if key != "Guard" or not guarding() else Color("177775"))
+		hud.draw_circle(pos,42 if menu.compact else 54,Color("1c3049cc") if key != "Guard" or not guarding() else Color("177775"))
 		var caption = "Fire" if key=="Cut" and battle.weapon=="Bow" else ("Stand" if key=="Low" and crouched else key)
-		hud.draw_string(font,pos+Vector2(-52,8),caption,HORIZONTAL_ALIGNMENT_CENTER,104,22)
+		hud.draw_string(font,pos+Vector2(-52,8),caption,HORIZONTAL_ALIGNMENT_CENTER,104,18 if menu.compact else 22)
 	if result != "":
 		hud.draw_rect(Rect2(Vector2.ZERO,hud.size),Color("121932bc"))
 		hud.draw_string(font,Vector2(0,hud.size.y/2),result,HORIZONTAL_ALIGNMENT_CENTER,hud.size.x,56)
@@ -529,3 +540,34 @@ func make_legs(parent):
 		box(hip,Vector3(0,-0.59,-0.055),Vector3(0.28,0.17,0.42),"663e31")
 		pair.append(hip)
 	return pair
+
+func apply_options():
+	# Resolution affects 3D only, leaving text at viewport resolution.
+	var viewport := get_viewport()
+	viewport.scaling_3d_scale = [0.6,0.75,0.9,1.0][menu.quality]
+	Engine.max_fps = [30,30,45,60][menu.quality]
+	effects.set_music(menu.VOLUME[menu.music])
+	if costume != null:
+		costume.hide()
+		costume.queue_free()
+	costume = FortArt.new().outfit(model,true,menu.warrior)
+
+func map_point(p: Vector3) -> Vector2:
+	return Vector2(116+p.x*2.15,249+(p.z+12)*2.15)
+
+func draw_map():
+	hud.draw_rect(Rect2(28,160,176,178),Color("0e2339dd"))
+	var center := map_point(hero.position)
+	hud.draw_rect(Rect2(map_point(Vector3(-19,0,-44)),Vector2(82,136)),Color("657454"))
+	hud.draw_rect(Rect2(map_point(Vector3(-19,0,-19)),Vector2(82,82)),Color("966341"))
+	hud.draw_line(map_point(Vector3(-18,0,-36)),map_point(Vector3(18,0,-36)),Color("53bebe"),3)
+	for side in [-1,1]:
+		hud.draw_line(map_point(Vector3(side*19,0,-20)),map_point(Vector3(side*3,0,-20)),Color("f6ce91"),3)
+	hud.draw_arc(map_point(battle.ring.position),battle.radius*2.15,0,TAU,48,Color("6cffff"),2)
+	for enemy in bots:
+		if enemy.body.position.distance_squared_to(hero.position)<144:
+			hud.draw_circle(map_point(enemy.body.position),3,Color("ff6347"))
+	var face := Vector2(-sin(pivot.rotation.y),-cos(pivot.rotation.y))
+	hud.draw_line(center,center+face*12,Color.WHITE,3)
+	hud.draw_circle(center,4,Color("fff7ce"))
+	hud.draw_string(ThemeDB.fallback_font,Vector2(36,184),"N",HORIZONTAL_ALIGNMENT_LEFT,-1,16)

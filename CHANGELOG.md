@@ -1,3 +1,7 @@
+# 0.5.2-dev — Field HUD
+
+Pick one of three cosmetic warriors, toggle the local minimap and button size, tune music separately from effects, and choose a graphics preset. Added headless scaling probe.
+
 # 0.5.1-dev — Rival clans
 
 Rivals fight each other, escape the ring and seek salves. Added jumping, crouching, shield, bow and four melee options.

@@ -20,12 +20,21 @@ func run():
 		quit(4)
 		return
 	current_scene.hero.position = Vector3(0,0,-40)
+	current_scene.model.rotation.y = PI
+	current_scene.battle.pack = ["Talwar","Khanda","Bow","Gada","Katar","Axe","Spear","Dagger"]
+	current_scene.battle.equip("Bow",current_scene.sword)
 	current_scene.pivot.rotation.y = PI
 	for frame in 10:
 		await RenderingServer.frame_post_draw
 	var image := root.get_texture().get_image()
 	if image == null or image.is_empty() or image.save_png("res://build/court.png") != OK:
 		quit(1)
+		return
+	current_scene.menu.choose("Pack",current_scene)
+	for frame in 3:
+		await RenderingServer.frame_post_draw
+	if root.get_texture().get_image().save_png("res://build/pack.png") != OK:
+		quit(5)
 		return
 	var colors := {}
 	var black := 0

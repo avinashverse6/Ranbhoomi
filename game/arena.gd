@@ -56,7 +56,12 @@ func _ready():
 		var side := Node3D.new()
 		add_child(side)
 		side.rotation.y = i * PI/2
-		box(side, Vector3(0,2,-20), Vector3(41,4,1), "ae543b", true)
+		if i == 0:
+			for sign_x in [-1,1]:
+				box(side,Vector3(sign_x*11.5,2,-20),Vector3(17,4,1),"ae543b",true)
+			box(side,Vector3(0,3.65,-20),Vector3(6,0.7,1),"bd6947",true)
+		else:
+			box(side, Vector3(0,2,-20), Vector3(41,4,1), "ae543b", true)
 		box(side, Vector3(0,3.8,-20), Vector3(41,0.3,1.2), "ffcf85")
 		for x in range(-18,19,3):
 			box(side, Vector3(x,4.4,-20), Vector3(1.4,1,1), "bd6947")
@@ -69,6 +74,7 @@ func _ready():
 	FortArt.new().fort(self)
 	add_child(battle)
 	battle.prepare()
+	FortArt.new().village(self,battle)
 	hero.position = battle.slots.pop_back()
 	add_child(hero)
 	ground_shadow(hero)
@@ -82,8 +88,7 @@ func _ready():
 	col.position.y = 0.95
 	hero.add_child(model)
 	FortArt.new().outfit(model,true)
-	for s in [-1,1]:
-		legs.append(box(model, Vector3(0.16*s,0.35,0), Vector3(0.26,0.7,0.32), "342842"))
+	legs = make_legs(model)
 	hero.add_child(pivot)
 	pivot.position.y = 1.55
 	pivot.rotation.x = -0.27
@@ -91,7 +96,8 @@ func _ready():
 	model.rotation.y = pivot.rotation.y
 	var boom := SpringArm3D.new()
 	boom.collision_mask = 1
-	boom.spring_length = 5
+	boom.spring_length = 4.7
+	boom.margin = 0.18
 	boom.add_excluded_object(hero.get_rid())
 	pivot.add_child(boom)
 	boom.add_child(Camera3D.new())
@@ -164,9 +170,10 @@ func _physics_process(dt):
 	hero.move_and_slide()
 	if swing == 0 and motion.length_squared() > 0.001:
 		model.rotation.y = lerp_angle(model.rotation.y,atan2(-motion.x,-motion.z),minf(1,dt*15))
-	phase += dt*12
+	phase += dt*hero.get_real_velocity().slide(Vector3.UP).length()*2.6
 	legs[0].rotation.x = sin(phase)*axis.length()*0.55
 	legs[1].rotation.x = -legs[0].rotation.x
+	model.rotation.z = sin(phase)*axis.length()*0.035 if swing<=0 else (swing-0.13)*0.9
 
 var bots: Array[Dictionary] = []
 var hp := 100
@@ -203,7 +210,7 @@ func setup_match():
 		enemy.add_child(weapon)
 		weapon.position = Vector3(0.46,1,-0.2)
 		blade(weapon)
-		bots.append({"route_time":0.0,"waypoint":enemy.position,"body":enemy,"coat":coat,"blade":weapon,"life":60,"wait":float(i)*1.8,"wind":0.0,"flash":0.0})
+		bots.append({"legs":make_legs(enemy),"phase":0.0,"route_time":0.0,"waypoint":enemy.position,"body":enemy,"coat":coat,"blade":weapon,"life":60,"wait":float(i)*1.8,"wind":0.0,"flash":0.0})
 
 func guarding():
 	return (guard_id >= 0 or Input.is_key_pressed(KEY_L)) and stamina > 0 and evasion <= 0 and swing <= 0
@@ -347,9 +354,16 @@ func update_match(dt):
 				speed = 2.2
 				var goal := Vector3.ZERO if battle.outside(body.position) else hero.position
 				direction = battle.steer(bot,goal,dt)
-		bot.blade.rotation.x = 1.25 if bot.wind > 0 else -0.25
+		var raised := clampf(bot.wind*5,0,1)
+		bot.blade.rotation.x = lerp_angle(bot.blade.rotation.x,raised*1.5-0.25,dt*16)
+		bot.blade.rotation.y = -0.5*raised+maxf(0,bot.wait-1.18)*3 if bot.wait<=1.4 else 0.0
 		body.velocity = direction*speed + Vector3.DOWN
 		body.move_and_slide()
+		var stride := body.get_real_velocity().slide(Vector3.UP).length()
+		bot.phase += stride*dt*3.8
+		bot.legs[0].rotation.x = sin(bot.phase)*minf(stride*0.25,0.54)
+		bot.legs[1].rotation.x = -bot.legs[0].rotation.x
+		bot.coat.position.y = absf(sin(bot.phase))*minf(stride*0.025,0.055)
 	hud.queue_redraw()
 
 func draw_match():
@@ -393,3 +407,14 @@ func ground_shadow(actor: Node3D):
 	spot.mesh = disk
 	spot.position.y = 0.033
 	actor.add_child(spot)
+
+func make_legs(parent):
+	var pair := []
+	for side in [-1,1]:
+		var hip := Node3D.new()
+		parent.add_child(hip)
+		hip.position = Vector3(0.17*side,0.68,0)
+		box(hip,Vector3(0,-0.3,0),Vector3(0.27,0.61,0.31),"342842")
+		box(hip,Vector3(0,-0.59,-0.055),Vector3(0.28,0.17,0.42),"663e31")
+		pair.append(hip)
+	return pair

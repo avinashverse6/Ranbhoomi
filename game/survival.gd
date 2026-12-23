@@ -9,7 +9,7 @@ const GEAR := {
 	"Salve":[0,0,0,0,"fc7272"]
 }
 var elapsed := 0.0
-var radius := 19.0
+var radius := 35.0
 var ring := Node3D.new()
 var items: Array[Dictionary] = []
 var weapon := "Talwar"
@@ -23,7 +23,7 @@ var totals := ""
 var stats_path := "user://matches.cfg"
 
 func prepare():
-	grid.region = Rect2i(-19,-19,39,39)
+	grid.region = Rect2i(-19,-44,39,64)
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.update()
 	for i in 4:
@@ -36,6 +36,10 @@ func prepare():
 				grid.set_point_solid(cell(Vector3(x,0,z).rotated(Vector3.UP,angle)))
 		for p in [Vector3(0,0,-14),Vector3(10,0,-11),Vector3(6,0,-10)]:
 			slots.append(p.rotated(Vector3.UP,angle))
+	for side in [-1,1]:
+		block(Vector3(11.5*side,0,-20),Vector3(17,4,1))
+		slots.append(Vector3(6*side,0,-30))
+		slots.append(Vector3(3*side,0,-41))
 	slots.shuffle()
 	add_child(ring)
 	var mesh := CylinderMesh.new()
@@ -54,7 +58,7 @@ func prepare():
 	var wall := MeshInstance3D.new()
 	wall.mesh = mesh
 	ring.add_child(wall)
-	ring.position.y = 0.75
+	ring.position = Vector3(0,0.75,-12)
 	ring.scale = Vector3(radius,1,radius)
 	for i in 4:
 		var point := Vector3(0,0,-4).rotated(Vector3.UP,i*PI/2)
@@ -65,14 +69,14 @@ func prepare():
 	record.load(stats_path)
 
 func cell(pos: Vector3) -> Vector2i:
-	return Vector2i(clampi(roundi(pos.x),-19,19),clampi(roundi(pos.z),-19,19))
+	return Vector2i(clampi(roundi(pos.x),-19,19),clampi(roundi(pos.z),-44,19))
 
 func steer(bot: Dictionary, target: Vector3, dt: float) -> Vector3:
 	var pos: Vector3 = bot.body.position
 	bot.route_time -= dt
 	if bot.route_time <= 0:
 		bot.route_time = 0.32
-		var path := grid.get_id_path(cell(pos),cell(target),true)
+		var path := grid.get_id_path(walkable(pos),walkable(target),true)
 		bot.waypoint = target
 		if path.size() > 2:
 			var next := path[1]
@@ -125,12 +129,14 @@ func damage(health: int, amount: int) -> int:
 	return maxi(0,health-amount+absorbed)
 
 func outside(pos: Vector3) -> bool:
-	return Vector2(pos.x,pos.z).length() > radius
+	return Vector2(pos.x,pos.z-ring.position.z).length() > radius
 
 func advance(dt: float) -> bool:
 	var previous := floori(elapsed)
 	elapsed += dt
-	radius = lerpf(19,2,clampf((elapsed-12)/(DURATION-12),0,1))
+	var progress := clampf((elapsed-12)/(DURATION-12),0,1)
+	radius = lerpf(35,2,progress)
+	ring.position.z = lerpf(-12,0,progress)
 	ring.scale = Vector3(radius,1,radius)
 	return floori(elapsed) > previous
 
@@ -144,3 +150,21 @@ func save_result(won: bool):
 	totals = "%d matches   /   %d wins   /   %d eliminations" % [matches,wins,kills]
 	if record.save(stats_path) != OK:
 		totals = "Stats could not be saved"
+
+func block(foot: Vector3,size: Vector3):
+	var x_limit := size.x/2+0.38
+	var z_limit := size.z/2+0.38
+	for x in range(ceili(foot.x-x_limit),floori(foot.x+x_limit)+1):
+		for z in range(ceili(foot.z-z_limit),floori(foot.z+z_limit)+1):
+			if grid.is_in_bounds(x,z):
+				grid.set_point_solid(Vector2i(x,z))
+
+func walkable(pos: Vector3) -> Vector2i:
+	var start := cell(pos)
+	if not grid.is_point_solid(start):
+		return start
+	for offset in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
+		var next: Vector2i = start+offset
+		if grid.is_in_boundsv(next) and not grid.is_point_solid(next):
+			return next
+	return start

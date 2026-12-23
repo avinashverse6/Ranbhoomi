@@ -8,6 +8,10 @@ func run():
 	await scene_changed
 	for frame in 10:
 		await RenderingServer.frame_post_draw
+	current_scene.hero.position = Vector3(0,0,-40)
+	current_scene.pivot.rotation.y = PI
+	for frame in 10:
+		await RenderingServer.frame_post_draw
 	var image := root.get_texture().get_image()
 	if image == null or image.is_empty() or image.save_png("res://build/court.png") != OK:
 		quit(1)

@@ -1,3 +1,7 @@
+# 0.4.0-dev — First fort art pass
+
+Added original vertex-coloured pavilions, gates, compass rose, distant tree and ridge silhouettes, turbans, sashes and shoulder guards. The wider landscape and character animation are still in development.
+
 # 0.3.0 — Survival circle
 
 Random spawns, equipment, loot drops, shrinking ring, navigation around cover, local records and individual APK downloads.

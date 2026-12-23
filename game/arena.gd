@@ -1,7 +1,9 @@
 extends Node3D
 
+const FortArt := preload("res://game/fort_art.gd")
 var battle := preload("res://game/survival.gd").new()
 var hero := CharacterBody3D.new()
+var hero_collider := CollisionShape3D.new()
 var pivot := Node3D.new()
 var model := Node3D.new()
 var stick := Vector2.ZERO
@@ -36,7 +38,17 @@ func box(parent, pos: Vector3, size: Vector3, tint: String, solid := false):
 	return item
 
 func _ready():
+	var world := WorldEnvironment.new()
+	var sky := Environment.new()
+	sky.background_mode = Environment.BG_COLOR
+	sky.background_color = Color("96d3e5")
+	sky.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	sky.ambient_light_color = Color("fff1df")
+	sky.ambient_light_energy = 0.58
+	world.environment = sky
+	add_child(world)
 	var sun := DirectionalLight3D.new()
+	sun.light_energy = 0.78
 	add_child(sun)
 	sun.rotation_degrees = Vector3(-48,-32,0)
 	box(self, Vector3(0,-0.25,0), Vector3(42,0.5,42), "deb678", true)
@@ -50,16 +62,18 @@ func _ready():
 			box(side, Vector3(x,4.4,-20), Vector3(1.4,1,1), "bd6947")
 		box(side, Vector3(17,3,-17), Vector3(5,6,5), "914430", true)
 		box(side, Vector3(17,6,-17), Vector3(6,0.5,6), "ffcf85")
-		box(side, Vector3(17,7.6,-17), Vector3(0.12,3,0.12), "523830")
-		box(side, Vector3(18,8.5,-17), Vector3(2,1,0.08), "ff620e")
+		box(side, Vector3(17,11,-17), Vector3(0.12,3,0.12), "523830")
+		box(side, Vector3(18,12,-17), Vector3(2,1,0.08), "ff620e")
 		box(side, Vector3(-6,0.8,-7), Vector3(4,1.6,2), "975338", true)
 		box(side, Vector3(0,0.01,-6), Vector3(12,0.02,0.24), "fff2bc")
+	FortArt.new().fort(self)
 	add_child(battle)
 	battle.prepare()
 	hero.position = battle.slots.pop_back()
 	add_child(hero)
+	ground_shadow(hero)
 	hero.collision_mask = 3
-	var col := CollisionShape3D.new()
+	var col := hero_collider
 	var capsule := CapsuleShape3D.new()
 	capsule.height = 1.9
 	capsule.radius = 0.38
@@ -67,13 +81,9 @@ func _ready():
 	hero.add_child(col)
 	col.position.y = 0.95
 	hero.add_child(model)
-	box(model, Vector3(0,1.07,0), Vector3(0.62,0.82,0.4), "205067")
-	box(model, Vector3(0,0.93,0), Vector3(0.66,0.13,0.44), "ffc14c")
-	box(model, Vector3(0,1.62,0), Vector3(0.4,0.4,0.4), "985534")
-	box(model, Vector3(0,1.84,0), Vector3(0.53,0.23,0.53), "f96216")
+	FortArt.new().outfit(model,true)
 	for s in [-1,1]:
 		legs.append(box(model, Vector3(0.16*s,0.35,0), Vector3(0.26,0.7,0.32), "342842"))
-		box(model, Vector3(0.42*s,1.15,0), Vector3(0.2,0.63,0.28), "985534")
 	hero.add_child(pivot)
 	pivot.position.y = 1.55
 	pivot.rotation.x = -0.27
@@ -96,7 +106,8 @@ func draw_controls():
 	var center := origin if move_id >= 0 else Vector2(135,hud.size.y-130)
 	hud.draw_circle(center,82,Color("17263e80"))
 	hud.draw_circle(center+stick*62,32,Color("ffdd99cf"))
-	hud.draw_string(ThemeDB.fallback_font,Vector2(32,48),"RANBHOOMI   /   SURVIVAL",HORIZONTAL_ALIGNMENT_LEFT,-1,23,Color("282335"))
+	hud.draw_rect(Rect2(16,18,324,125),Color("17263ee6"))
+	hud.draw_string(ThemeDB.fallback_font,Vector2(32,48),"RANBHOOMI   /   SURVIVAL",HORIZONTAL_ALIGNMENT_LEFT,-1,23,Color("ffdd99"))
 	draw_match()
 
 func look(delta: Vector2):
@@ -185,10 +196,9 @@ func setup_match():
 		enemy.collision_layer = 2
 		enemy.collision_mask = 3
 		add_child(enemy)
-		enemy.add_child(hero.get_child(0).duplicate())
-		var coat = box(enemy,Vector3(0,0.75,0),Vector3(0.68,1.5,0.48),"872835")
-		box(enemy,Vector3(0,1.64,0),Vector3(0.47,0.44,0.46),"723b2b")
-		box(enemy,Vector3(0,1.84,0),Vector3(0.54,0.18,0.54),"302135")
+		ground_shadow(enemy)
+		enemy.add_child(hero_collider.duplicate())
+		var coat = FortArt.new().outfit(enemy,false)
 		var weapon := Node3D.new()
 		enemy.add_child(weapon)
 		weapon.position = Vector3(0.46,1,-0.2)
@@ -353,7 +363,7 @@ func draw_match():
 	var info := "%d alive   /   %d eliminations   /   Ring %02d:%02d" % [bots.size()+int(hp>0),battle.eliminations,left/60,left%60]
 	hud.draw_rect(Rect2(hud.size.x/2-208,18,416,46),Color("17263edb"))
 	hud.draw_string(font,Vector2(0,49),info,HORIZONTAL_ALIGNMENT_CENTER,hud.size.x,21)
-	hud.draw_string(font,Vector2(32,130),"%s    Armour %d" % [battle.weapon,battle.armour],HORIZONTAL_ALIGNMENT_LEFT,-1,22,Color("262133"))
+	hud.draw_string(font,Vector2(32,130),"%s    Armour %d" % [battle.weapon,battle.armour],HORIZONTAL_ALIGNMENT_LEFT,-1,22,Color("ffffff"))
 	if battle.outside(hero.position):
 		hud.draw_string(font,Vector2(0,100),"OUTSIDE RING  /  RETURN TO CENTRE",HORIZONTAL_ALIGNMENT_CENTER,hud.size.x,23,Color("bf2416"))
 	for key in BUTTONS:
@@ -367,3 +377,19 @@ func draw_match():
 		var summary := "%ds survived    /    %d eliminations    /    %d pickups" % [int(battle.elapsed),battle.eliminations,battle.picked]
 		hud.draw_string(font,Vector2(0,hud.size.y/2+42),summary,HORIZONTAL_ALIGNMENT_CENTER,hud.size.x,23)
 		hud.draw_string(font,Vector2(0,hud.size.y/2+80),battle.totals,HORIZONTAL_ALIGNMENT_CENTER,hud.size.x,19)
+
+func ground_shadow(actor: Node3D):
+	var spot := MeshInstance3D.new()
+	var disk := CylinderMesh.new()
+	disk.top_radius = 0.46
+	disk.bottom_radius = 0.46
+	disk.height = 0.005
+	disk.radial_segments = 12
+	var shade := StandardMaterial3D.new()
+	shade.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	shade.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	shade.albedo_color = Color("39202b68")
+	disk.material = shade
+	spot.mesh = disk
+	spot.position.y = 0.033
+	actor.add_child(spot)

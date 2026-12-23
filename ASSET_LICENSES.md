@@ -1,5 +1,5 @@
 # Attribution and licensing
 
-All game geometry and colors are original procedural prototypes in game/arena.gd. No imported art, audio or fonts. The default font ships with Godot. Preserve [Godot MIT and third-party notices](https://godotengine.org/license/) in redistribution. Full engine notices are available through Engine.get_license_text() and Engine.get_copyright_info().
+All game geometry and colors are original procedural prototypes in game/arena.gd, game/survival.gd and game/fort_art.gd. The fort icon in game/icon.svg is original. No imported art, audio or fonts. The default font ships with Godot. Preserve [Godot MIT and third-party notices](https://godotengine.org/license/) in redistribution. Full engine notices are available through Engine.get_license_text() and Engine.get_copyright_info().
 
 The initial repository provided no license. MIT is proposed for original code and art pending owner approval. No license grant is made here.

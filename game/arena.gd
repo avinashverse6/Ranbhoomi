@@ -1,5 +1,6 @@
 extends Node3D
 
+const FortArt := preload("res://game/fort_art.gd")
 var battle := preload("res://game/survival.gd").new()
 var hero := CharacterBody3D.new()
 var pivot := Node3D.new()
@@ -50,10 +51,11 @@ func _ready():
 			box(side, Vector3(x,4.4,-20), Vector3(1.4,1,1), "bd6947")
 		box(side, Vector3(17,3,-17), Vector3(5,6,5), "914430", true)
 		box(side, Vector3(17,6,-17), Vector3(6,0.5,6), "ffcf85")
-		box(side, Vector3(17,7.6,-17), Vector3(0.12,3,0.12), "523830")
-		box(side, Vector3(18,8.5,-17), Vector3(2,1,0.08), "ff620e")
+		box(side, Vector3(17,11,-17), Vector3(0.12,3,0.12), "523830")
+		box(side, Vector3(18,12,-17), Vector3(2,1,0.08), "ff620e")
 		box(side, Vector3(-6,0.8,-7), Vector3(4,1.6,2), "975338", true)
 		box(side, Vector3(0,0.01,-6), Vector3(12,0.02,0.24), "fff2bc")
+	FortArt.new().fort(self)
 	add_child(battle)
 	battle.prepare()
 	hero.position = battle.slots.pop_back()
@@ -67,13 +69,9 @@ func _ready():
 	hero.add_child(col)
 	col.position.y = 0.95
 	hero.add_child(model)
-	box(model, Vector3(0,1.07,0), Vector3(0.62,0.82,0.4), "205067")
-	box(model, Vector3(0,0.93,0), Vector3(0.66,0.13,0.44), "ffc14c")
-	box(model, Vector3(0,1.62,0), Vector3(0.4,0.4,0.4), "985534")
-	box(model, Vector3(0,1.84,0), Vector3(0.53,0.23,0.53), "f96216")
+	FortArt.new().outfit(model,true)
 	for s in [-1,1]:
 		legs.append(box(model, Vector3(0.16*s,0.35,0), Vector3(0.26,0.7,0.32), "342842"))
-		box(model, Vector3(0.42*s,1.15,0), Vector3(0.2,0.63,0.28), "985534")
 	hero.add_child(pivot)
 	pivot.position.y = 1.55
 	pivot.rotation.x = -0.27
@@ -186,9 +184,7 @@ func setup_match():
 		enemy.collision_mask = 3
 		add_child(enemy)
 		enemy.add_child(hero.get_child(0).duplicate())
-		var coat = box(enemy,Vector3(0,0.75,0),Vector3(0.68,1.5,0.48),"872835")
-		box(enemy,Vector3(0,1.64,0),Vector3(0.47,0.44,0.46),"723b2b")
-		box(enemy,Vector3(0,1.84,0),Vector3(0.54,0.18,0.54),"302135")
+		var coat = FortArt.new().outfit(enemy,false)
 		var weapon := Node3D.new()
 		enemy.add_child(weapon)
 		weapon.position = Vector3(0.46,1,-0.2)

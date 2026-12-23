@@ -1,6 +1,6 @@
 # Ranbhoomi
 
-Offline historical fantasy battle royale in development. Version 0.3.0 starts a six-warrior survival match. Survive five rivals as the turquoise ring closes to a two-metre radius over 90 seconds. Move toward the centre to avoid eight damage each second outside the ring.
+Offline historical fantasy battle royale in development. Version 0.4.0-dev starts a six-warrior survival match. Survive five rivals as the turquoise ring closes to a two-metre radius over 90 seconds. Move toward the centre to avoid eight damage each second outside the ring.
 
 ## Play
 

@@ -1,0 +1,42 @@
+name: Android training builds
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install SDK and Godot 4.8 stable
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.1.0" "platform-tools" "platforms;android-36"
+          cd "$RUNNER_TEMP"
+          base=https://github.com/godotengine/godot-builds/releases/download/4.8-stable
+          for file in SHA512-SUMS.txt Godot_v4.8-stable_linux.x86_64.zip Godot_v4.8-stable_export_templates.tpz; do
+            curl -fsSLO --retry 3 "$base/$file"
+          done
+          sha512sum --check --ignore-missing SHA512-SUMS.txt
+          unzip -q '*linux.x86_64.zip'
+          install -m755 Godot_v4.8-stable_linux.x86_64 "$RUNNER_TEMP/godot"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+          dest="$HOME/.local/share/godot/export_templates/4.8.stable"
+          mkdir -p "$dest"
+          unzip -j Godot_v4.8-stable_export_templates.tpz 'templates/android*.apk' -d "$dest"
+      - run: bash scripts/android.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ranbhoomi-test
+          path: |
+            build/*.apk
+            build/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14

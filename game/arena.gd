@@ -3,6 +3,7 @@ extends Node3D
 const FortArt := preload("res://game/fort_art.gd")
 var menu := preload("res://game/menu.gd").new()
 var effects := preload("res://game/effects.gd").new()
+var tactics := preload("res://game/rivals.gd").new()
 var battle := preload("res://game/survival.gd").new()
 var hero := CharacterBody3D.new()
 var hero_collider := CollisionShape3D.new()
@@ -242,7 +243,7 @@ func setup_match():
 		enemy.add_child(weapon)
 		weapon.position = Vector3(0.46,1,-0.2)
 		blade(weapon)
-		bots.append({"legs":make_legs(enemy),"phase":0.0,"route_time":0.0,"waypoint":enemy.position,"body":enemy,"coat":coat,"blade":weapon,"life":60,"wait":float(i)*1.8,"wind":0.0,"flash":0.0})
+		bots.append({"target":hero,"think":0.0,"escape":false,"salvage":null,"legs":make_legs(enemy),"phase":0.0,"route_time":0.0,"waypoint":enemy.position,"body":enemy,"coat":coat,"blade":weapon,"life":60,"wait":float(i)*1.8,"wind":0.0,"flash":0.0})
 
 func guarding():
 	return (guard_id >= 0 or Input.is_key_pressed(KEY_L)) and stamina > 0 and evasion <= 0 and swing <= 0
@@ -366,9 +367,11 @@ func update_match(dt):
 	model.position.y = 0.95*(1-cos(model.rotation.x))
 	if recovery == 0 and not guarding() and not sprinting:
 		stamina = minf(100,stamina+dt*25)
+	var hits := {}
 	for bot in bots:
 		var body: CharacterBody3D = bot.body
-		var gap := hero.position-body.position
+		var goal: Vector3 = tactics.decide(self,bot,dt)
+		var gap := goal-body.position
 		var distance := gap.length()
 		var direction := gap.normalized()
 		body.rotation.y = atan2(-gap.x,-gap.z)
@@ -380,22 +383,13 @@ func update_match(dt):
 			bot.wind = maxf(0,bot.wind-dt)
 			if bot.wind == 0:
 				bot.wait = 1.4
-				if distance < 2.45 and evasion == 0 and hurt == 0 and clear_path(body):
-					if guarding() and stamina >= 10:
-						cue("guard")
-						stamina -= 10
-					else:
-						cue("hit")
-						hp = battle.damage(hp,[8,12,16][menu.difficulty])
-						hurt = 0.5
-						if hp == 0:
-							finish("DEFEAT")
+				if not bot.escape and body.position.distance_to(bot.target.position)<2.45 and tactics.sight(body,bot.target):
+					hits[bot.target] = hits.get(bot.target,0)+1
 		elif bot.wait <= 0:
-			if distance < 1.95 and clear_path(body):
+			if not bot.escape and bot.salvage == null and distance < 1.95 and tactics.sight(body,bot.target):
 				bot.wind = [0.85,0.62,0.48][menu.difficulty]
 			else:
-				speed = [1.8,2.2,2.65][menu.difficulty]
-				var goal := Vector3.ZERO if battle.outside(body.position) else hero.position
+				speed = 3.1 if bot.escape else [1.8,2.2,2.65][menu.difficulty]
 				direction = battle.steer(bot,goal,dt)
 		var raised := clampf(bot.wind*5,0,1)
 		bot.blade.rotation.x = lerp_angle(bot.blade.rotation.x,raised*1.5-0.25,dt*16)
@@ -407,6 +401,26 @@ func update_match(dt):
 		bot.legs[0].rotation.x = sin(bot.phase)*minf(stride*0.25,0.54)
 		bot.legs[1].rotation.x = -bot.legs[0].rotation.x
 		bot.coat.position.y = absf(sin(bot.phase))*minf(stride*0.025,0.055)
+	# Resolve the entire tick before removing anyone. A simultaneous trade is legal.
+	for rival in bots.duplicate():
+		if hits.has(rival.body):
+			rival.life -= hits[rival.body]*17
+			rival.flash = 0.16
+			if rival.life <= 0:
+				remove_rival(rival,false)
+	if hits.has(hero) and evasion == 0 and hurt == 0:
+		var cost := 10
+		if guarding() and stamina >= cost:
+			cue("guard")
+			stamina -= cost
+		else:
+			cue("hit")
+			hp = battle.damage(hp,[8,12,16][menu.difficulty])
+			hurt = 0.5
+	if hp == 0:
+		finish("DEFEAT")
+	elif bots.is_empty():
+		finish("VICTORY")
 	hud.queue_redraw()
 
 func draw_match():

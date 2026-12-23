@@ -108,6 +108,7 @@ func combat(a):
 	a.hero.position = Vector3.ZERO
 	var target = a.bots[0]
 	target.body.position = Vector3(0,0,-1.65)
+	target.target = a.hero
 	target.wind = 0.05
 	var guard = a.hud.size-a.BUTTONS.Guard
 	touch(2,guard,true)
@@ -136,6 +137,7 @@ func combat(a):
 	a.battle.armour = 0
 	a.hp = 1
 	a.bots[0].body.position = a.hero.position+Vector3.FORWARD*1.7
+	a.bots[0].target = a.hero
 	a.bots[0].wind = 0.05
 	for i in 8:
 		await physics_frame
@@ -208,6 +210,9 @@ func survival(a):
 	var runner = a.bots[0]
 	runner.body.position = Vector3(-6,0,-11)
 	runner.wait = 0
+	for i in range(1,a.bots.size()):
+		a.bots[i].body.position = Vector3(14,0,2*i)
+	runner.think = 0
 	for i in 410:
 		await physics_frame
 	check(runner.body.position.distance_to(a.hero.position)<2.5,"route around barricade")
@@ -219,6 +224,32 @@ func survival(a):
 	runner.route_time = 0
 	runner.wait = 0
 	runner.wind = 0
+	runner.think = 0
 	for i in 370:
 		await physics_frame
 	check(runner.body.position.distance_to(a.hero.position)<2.5,"gate traversal")
+
+	var duel = a.bots.slice(1,3)
+	for i in 2:
+		var r = duel[i]
+		r.body.position = Vector3(10+i*1.5,0,0)
+		r.life = 12
+		r.wind = 0
+		r.think = 0
+		r.wait = 0
+	a.bots[3].body.position = Vector3(0,0,12)
+	for i in 65:
+		await physics_frame
+	check(a.bots.size()==2 and b.eliminations==0,"simultaneous rival trade")
+	var healer = a.bots[1]
+	healer.life = 20
+	healer.think = 0
+	b.drop(healer.body.position,"Salve")
+	for i in 5:
+		await physics_frame
+	check(healer.life==44,"bot salve")
+	healer.wait = 0
+	b.elapsed = 84
+	for i in 40:
+		await physics_frame
+	check(healer.escape and healer.body.position.z<11,"zone escape")

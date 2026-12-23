@@ -85,9 +85,9 @@ func run():
 	# Inspect the face and cloth in a close three-quarter view.
 	var cam := Camera3D.new()
 	current_scene.add_child(cam)
-	cam.position = current_scene.hero.position+Vector3(0.75,1.51,-1.65)
+	cam.position = current_scene.hero.position+Vector3(-0.65,1.53,-1.69)
 	cam.look_at(current_scene.hero.position+Vector3.UP*1.29)
-	cam.fov = 51
+	cam.fov = 57
 	cam.current = true
 	current_scene.hud.hide()
 	for i in 5:

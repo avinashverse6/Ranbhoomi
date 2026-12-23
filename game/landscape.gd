@@ -26,7 +26,7 @@ func tile(kind: String):
 				elif y%16==1 or col%32==1:
 					v = 1.0
 			elif kind == "grass":
-				v += 0.1*sin(x*1.6+n)
+				v += 0.12*rock.get_noise_2d(x*3.2,y*3.2)+grain
 			elif absf(n)>0.56:
 				v -= 0.1
 			data.set_pixel(x,y,Color(v,v,v))
@@ -38,7 +38,7 @@ func surface(paint: StandardMaterial3D,tint: String):
 	var kind := ""
 	if tint in ["ae543b","914430","975338","99613c","a57248","ad784d","bd6947"]:
 		kind = "brick"
-	elif tint in ["deb678","ffd189","997146"]:
+	elif tint in ["deb678","ffd189","997146","dcb579"]:
 		kind = "earth"
 	elif tint=="a4ae5c":
 		kind = "grass"
@@ -53,6 +53,7 @@ func dressing(root):
 	var art = preload("res://game/fort_art.gd").new()
 	art.globe.radial_segments = 7
 	art.globe.rings = 2
+	art.peak.radial_segments = 4
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4251
 	# Broken ridgelines and sandstone ledges beyond the playable boundary.
@@ -79,7 +80,8 @@ func dressing(root):
 			if i%4==0:
 				art.piece(art.globe,p,Vector3(0.36,0.15,0.31),"ab865b")
 			else:
-				art.piece(art.peak,p,Vector3(0.16,rng.randf_range(0.18,0.53),0.16),"757e31",rng.randf_range(-0.5,0.5))
+				for stem in [-1,1]:
+					art.piece(art.peak,p,Vector3(0.10,rng.randf_range(0.21,0.57),0.08),"757e31" if stem>0 else "97a040",stem*rng.randf_range(0.1,0.65))
 		for i in 90:
 			var p := Vector3(s*rng.randf_range(5.3,17.4),0.39,rng.randf_range(-34.5,-27.5))
 			art.piece(art.peak,p,Vector3(0.19,0.53,0.19),"ebbc55",0.16)
@@ -88,3 +90,27 @@ func dressing(root):
 		if absf(pos.z+36)>1.25:
 			art.piece(art.cube,pos,Vector3(rng.randf_range(0.06,0.49),0.004,rng.randf_range(0.04,0.18)),["c6975e","edc98e","d5a369"][i%3])
 	art.bake(root)
+
+# Original collision shapes stay put. Only the box visuals are instanced.
+func batch(root: Node3D, groups: Dictionary):
+	for tint in groups:
+		var originals = groups[tint]
+		if originals.size()<3:
+			continue
+		var instances := MultiMesh.new()
+		instances.transform_format = MultiMesh.TRANSFORM_3D
+		var unit := BoxMesh.new()
+		unit.material = originals[0].material_override
+		instances.mesh = unit
+		instances.instance_count = originals.size()
+		for i in originals.size():
+			var visual = originals[i]
+			var pose: Transform3D = root.global_transform.affine_inverse()*visual.global_transform
+			pose.basis = pose.basis.scaled_local(visual.mesh.size)
+			instances.set_instance_transform(i,pose)
+			visual.hide()
+		var cluster := MultiMeshInstance3D.new()
+		cluster.multimesh = instances
+		cluster.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(cluster)
+	groups.clear()

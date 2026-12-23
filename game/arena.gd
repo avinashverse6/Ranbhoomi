@@ -23,6 +23,8 @@ const Rig := preload("res://game/pose.gd")
 var rig
 var phase := 0.0
 var paints := {}
+var static_boxes := {}
+var collecting := true
 var land := preload("res://game/landscape.gd").new()
 
 func box(parent, pos: Vector3, size: Vector3, tint: String, solid := false):
@@ -38,6 +40,10 @@ func box(parent, pos: Vector3, size: Vector3, tint: String, solid := false):
 	item.material_override = paints[tint]
 	parent.add_child(item)
 	item.position = pos
+	if collecting:
+		if not static_boxes.has(tint):
+			static_boxes[tint] = []
+		static_boxes[tint].append(item)
 	if solid:
 		var wall := StaticBody3D.new()
 		var collider := CollisionShape3D.new()
@@ -58,7 +64,7 @@ func _ready():
 	sky.ambient_light_energy = 0.58
 	sky.fog_enabled = true
 	sky.fog_light_color = Color("f5d9b6")
-	sky.fog_density = 0.009
+	sky.fog_density = 0.0065
 	sky.fog_sky_affect = 0.24
 	world.environment = sky
 	add_child(world)
@@ -91,6 +97,8 @@ func _ready():
 	battle.prepare()
 	FortArt.new().village(self,battle)
 	land.dressing(self)
+	collecting = false
+	land.batch(self,static_boxes)
 	hero.position = battle.slots.pop_back()
 	add_child(hero)
 	ground_shadow(hero)
@@ -553,7 +561,8 @@ func draw_match():
 		if key=="Cut" and recovery>0:
 			hud.draw_arc(pos,radius+4,-PI/2,TAU*minf(1,recovery)-PI/2,24,Color("ffb944"),3,true)
 		var caption = "Fire" if key=="Cut" and battle.weapon=="Bow" else ("Stand" if key=="Low" and crouched else key)
-		hud.draw_string(font,pos+Vector2(-52,6),caption,HORIZONTAL_ALIGNMENT_CENTER,104,15 if menu.compact else 18)
+		draw_symbol(pos+Vector2(0,-9),key)
+		hud.draw_string(font,pos+Vector2(-52,17),caption,HORIZONTAL_ALIGNMENT_CENTER,104,14 if menu.compact else 16)
 	if result != "":
 		hud.draw_rect(Rect2(Vector2.ZERO,hud.size),Color("121932bc"))
 		hud.draw_string(font,Vector2(0,hud.size.y/2),result,HORIZONTAL_ALIGNMENT_CENTER,hud.size.x,56)
@@ -608,3 +617,23 @@ func draw_map():
 	hud.draw_line(center,center+face*12,Color.WHITE,3)
 	hud.draw_circle(center,4,Color("fff7ce"))
 	hud.draw_string(ThemeDB.fallback_font,Vector2(29,140),"N",HORIZONTAL_ALIGNMENT_LEFT,-1,16)
+
+func draw_symbol(p: Vector2,key: String):
+	var ink := Color("fff3d0")
+	match key:
+		"Guard":
+			hud.draw_polyline(PackedVector2Array([p+Vector2(-8,-7),p+Vector2(8,-7),p+Vector2(6,3),p+Vector2(0,8),p+Vector2(-6,3),p+Vector2(-8,-7)]),ink,2,true)
+		"Aim":
+			hud.draw_circle(p,7,ink,false,2,true)
+			hud.draw_circle(p,1.8,ink)
+		"Roll":
+			hud.draw_arc(p,7,-0.65,4.6,20,ink,2,true)
+			hud.draw_line(p+Vector2(5,-5),p+Vector2(5,1),ink,2)
+		"Jump","Low":
+			var v := 1 if key=="Low" else -1
+			hud.draw_polyline(PackedVector2Array([p+Vector2(-8,-3*v),p+Vector2(0,5*v),p+Vector2(8,-3*v)]),ink,2.5,true)
+		_:
+			hud.draw_line(p+Vector2(-8,8),p+Vector2(8,-8),ink,3,true)
+			hud.draw_line(p+Vector2(-8,-1),p+Vector2(1,8),ink,2,true)
+			if key=="Heavy":
+				hud.draw_line(p+Vector2(-8,-8),p+Vector2(8,8),ink,3,true)

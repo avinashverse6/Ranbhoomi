@@ -130,7 +130,9 @@ func outfit(parent: Node3D, ally: bool, choice := 0):
 	for s in [-1,1]:
 		piece(globe,Vector3(s*0.13,1.665,-0.01),Vector3(0.045,0.09,0.055),skin)
 		piece(cube,Vector3(s*0.052,1.697,-0.146),Vector3(0.066,0.013,0.014),"382525",-0.16*s)
-		piece(cube,Vector3(s*0.05,1.67,-0.148),Vector3(0.039,0.017,0.012),"251d23")
+		piece(cube,Vector3(s*0.05,1.67,-0.148),Vector3(0.044,0.017,0.012),"f7e8d3")
+		piece(cube,Vector3(s*0.049,1.67,-0.155),Vector3(0.018,0.019,0.01),"251d23")
+		piece(globe,Vector3(s*0.139,1.626,-0.018),Vector3(0.021,0.045,0.026),"ffbc51")
 		if choice != 1:
 			piece(cube,Vector3(0.032*s,1.608,-0.142),Vector3(0.074,0.022,0.021),"352331",0.22*s)
 	piece(cube,Vector3(0,1.59,-0.131),Vector3(0.062,0.012,0.02),"602e2d")
@@ -176,11 +178,20 @@ func village(arena, battle):
 	for side in [-1,1]:
 		arena.box(arena,Vector3(20*side,1,-32),Vector3(1,2,25),"99613c",true)
 		piece(cube,Vector3(11.5*side,0.01,-31),Vector3(13,0.015,8),"98703e")
+		peak.radial_segments = 4
 		for row in 10:
-			piece(cube,Vector3((6+row*1.2)*side,0.18,-31),Vector3(0.68,0.35,7.4),"d5bd50" if row%2 else "b9c74e")
+			for stalk in 16:
+				var p := Vector3((6+row*1.2+0.09*sin(stalk))*side,0.19,-34.6+0.47*stalk)
+				piece(peak,p,Vector3(0.85,0.69+0.17*sin(row*3+stalk),0.76),"d5bd50" if (row+stalk)%3 else "a3b342",0.14*side)
 		for z in [-25,-39]:
 			var home := Vector3(11*side,0,z)
 			cover(arena,battle,home,Vector3(5,3,4),"ffd189")
+			for face in [-1,1]:
+				for pane in [-1,1]:
+					piece(cube,home+Vector3(pane*0.73,1.68,face*2.06),Vector3(0.12,1.26,0.1),"713a27")
+				piece(cube,home+Vector3(0,1.10,face*2.09),Vector3(1.72,0.14,0.24),"af5939")
+				piece(cube,home+Vector3(0,2.29,face*2.09),Vector3(1.78,0.13,0.27),"b4633a")
+				piece(cube,home+Vector3(0,1.67,face*2.06),Vector3(0.07,1.2,0.08),"bc884a")
 			for slope in [-1,1]:
 				piece(cube,home+Vector3(1.5*slope,3.5,0),Vector3(3.5,0.25,5),"ac472a",slope*0.45)
 			piece(cube,home+Vector3(-2.52*side,1,0),Vector3(0.1,2,1.45),"5d3d32")
@@ -195,7 +206,7 @@ func village(arena, battle):
 		cover(arena,battle,Vector3(5*side,0,-26),Vector3(2,1.8,2),"ad784d")
 		battle.drop(Vector3(3*side,0,-29),"Spear" if side>0 else "Armour")
 		battle.drop(Vector3(6*side,0,-39),"Khanda" if side>0 else "Salve")
-	piece(cube,Vector3(0,0.009,-32),Vector3(5,0.012,24),"dcb579")
+	arena.box(arena,Vector3(0,0.009,-32),Vector3(5,0.012,24),"dcb579")
 	piece(cube,Vector3(0,0.018,-36),Vector3(31,0.006,1.5),"4098a8")
 	for i in 8:
 		piece(cube,Vector3(0,0.024,-37.05+0.30*i),Vector3(4,0.006,0.27),"84593d")

@@ -54,6 +54,7 @@ func _ready():
 		box(side, Vector3(-6,0.8,-7), Vector3(4,1.6,2), "975338", true)
 		box(side, Vector3(0,0.01,-6), Vector3(12,0.02,0.24), "fff2bc")
 	add_child(hero)
+	hero.collision_mask = 3
 	var col := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
 	capsule.height = 1.9
@@ -73,6 +74,7 @@ func _ready():
 	pivot.position.y = 1.55
 	pivot.rotation.x = -0.27
 	var boom := SpringArm3D.new()
+	boom.collision_mask = 1
 	boom.spring_length = 5
 	boom.add_excluded_object(hero.get_rid())
 	pivot.add_child(boom)
@@ -82,19 +84,22 @@ func _ready():
 	hud.draw.connect(draw_controls)
 	hud.resized.connect(hud.queue_redraw)
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	setup_match()
 
 func draw_controls():
 	var center := origin if move_id >= 0 else Vector2(135,hud.size.y-130)
 	hud.draw_circle(center,82,Color("17263e80"))
 	hud.draw_circle(center+stick*62,32,Color("ffdd99cf"))
-	hud.draw_string(ThemeDB.fallback_font,Vector2(32,48),"RANBHOOMI   /   TRAINING COURT",HORIZONTAL_ALIGNMENT_LEFT,-1,23,Color("282335"))
-	hud.draw_string(ThemeDB.fallback_font,hud.size-Vector2(300,50),"SWIPE OR DRAG TO LOOK",HORIZONTAL_ALIGNMENT_LEFT,-1,19,Color("282335"))
+	hud.draw_string(ThemeDB.fallback_font,Vector2(32,48),"RANBHOOMI   /   SWORD COURT",HORIZONTAL_ALIGNMENT_LEFT,-1,23,Color("282335"))
+	draw_match()
 
 func look(delta: Vector2):
 	pivot.rotation.y -= delta.x*0.005
 	pivot.rotation.x = clampf(pivot.rotation.x-delta.y*0.005,-1.05,0.16)
 
 func _input(event):
+	if handle_action(event):
+		return
 	if event is InputEventScreenTouch:
 		if not event.pressed or event.canceled:
 			if event.index == move_id:
@@ -120,20 +125,202 @@ func _input(event):
 
 func _notification(what):
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		guard_id = -1
 		move_id = -1
 		look_id = -1
 		stick = Vector2.ZERO
 		hud.queue_redraw()
 
 func _physics_process(dt):
+	if result != "":
+		return
+	update_match(dt)
 	var keys := Vector2(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),
 		int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
 	var axis := (keys+stick).limit_length()
 	var motion := Vector3(axis.x,0,axis.y).rotated(Vector3.UP,pivot.rotation.y)
+	if evasion > 0:
+		motion = dash * 2.5
+	elif guarding():
+		motion *= 0.42
 	hero.velocity = motion*5 + Vector3.UP*(minf(hero.velocity.y,0)-20*dt)
 	hero.move_and_slide()
-	if motion.length_squared() > 0.001:
+	if swing == 0 and motion.length_squared() > 0.001:
 		model.rotation.y = lerp_angle(model.rotation.y,atan2(-motion.x,-motion.z),minf(1,dt*15))
 	phase += dt*12
 	legs[0].rotation.x = sin(phase)*axis.length()*0.55
 	legs[1].rotation.x = -legs[0].rotation.x
+
+var bots: Array[Dictionary] = []
+var hp := 100
+var stamina := 100.0
+var recovery := 0.0
+var evasion := 0.0
+var dash := Vector3.ZERO
+var guard_id := -1
+var result := ""
+var sword := Node3D.new()
+var swing := 0.0
+var heavy := false
+var hurt := 0.0
+const BUTTONS := {"Cut":Vector2(100,115),"Heavy":Vector2(128,246),"Roll":Vector2(237,130),"Guard":Vector2(265,260)}
+
+func blade(parent):
+	box(parent,Vector3(0,0,-0.62),Vector3(0.09,0.15,1.24),"dceef0")
+	box(parent,Vector3(0,0,-0.08),Vector3(0.12,0.46,0.1),"ffb433")
+
+func setup_match():
+	model.add_child(sword)
+	sword.position = Vector3(0.47,1.02,-0.2)
+	blade(sword)
+	for i in 5:
+		var enemy := CharacterBody3D.new()
+		enemy.position = Vector3(0,0,-10-i).rotated(Vector3.UP,TAU*i/5)
+		enemy.collision_layer = 2
+		enemy.collision_mask = 3
+		add_child(enemy)
+		enemy.add_child(hero.get_child(0).duplicate())
+		var coat = box(enemy,Vector3(0,0.75,0),Vector3(0.68,1.5,0.48),"872835")
+		box(enemy,Vector3(0,1.64,0),Vector3(0.47,0.44,0.46),"723b2b")
+		box(enemy,Vector3(0,1.84,0),Vector3(0.54,0.18,0.54),"302135")
+		var weapon := Node3D.new()
+		enemy.add_child(weapon)
+		weapon.position = Vector3(0.46,1,-0.2)
+		blade(weapon)
+		bots.append({"body":enemy,"coat":coat,"blade":weapon,"life":60,"wait":float(i)*1.8,"wind":0.0,"flash":0.0})
+
+func guarding():
+	return (guard_id >= 0 or Input.is_key_pressed(KEY_L)) and stamina > 0 and evasion <= 0 and swing <= 0
+
+func handle_action(event):
+	if event is InputEventKey and event.pressed and not event.echo:
+		if result != "" and event.keycode == KEY_R:
+			get_tree().reload_current_scene()
+			return true
+		var action = {KEY_J:"Cut",KEY_K:"Heavy",KEY_SPACE:"Roll"}.get(event.keycode)
+		if action:
+			act(action)
+			return true
+	if event is InputEventScreenTouch:
+		if not event.pressed or event.canceled:
+			if event.index == guard_id:
+				guard_id = -1
+				return true
+		elif result != "":
+			get_tree().reload_current_scene()
+			return true
+		else:
+			for key in BUTTONS:
+				if event.position.distance_to(hud.size-BUTTONS[key]) <= 57:
+					if key == "Guard":
+						guard_id = event.index
+					else:
+						act(key)
+					return true
+	return false
+
+func clear_path(body):
+	var offset := Vector3.UP
+	var ray := PhysicsRayQueryParameters3D.create(hero.position+offset,body.position+offset,3,[hero.get_rid()])
+	return get_world_3d().direct_space_state.intersect_ray(ray).get("collider") == body
+
+func act(action):
+	if recovery > 0 or result != "":
+		return
+	var cost := 34 if action == "Heavy" else 22
+	if stamina < cost:
+		return
+	stamina -= cost
+	if action == "Roll":
+		evasion = 0.29
+		recovery = 0.48
+		dash = Vector3(hero.velocity.x,0,hero.velocity.z).normalized()
+		if dash.is_zero_approx():
+			dash = pivot.basis.z.slide(Vector3.UP).normalized()
+		return
+	heavy = action == "Heavy"
+	recovery = 0.73 if heavy else 0.36
+	swing = 0.32 if heavy else 0.21
+	# Resolve hits on the physics tick where the blade reaches the target.
+	model.rotation.y = pivot.rotation.y
+
+func strike():
+	for bot in bots.duplicate():
+		var enemy = bot.body
+		var offset: Vector3 = enemy.position-hero.position
+		if offset.length() > 2.85 or offset.normalized().dot(-model.basis.z) < 0.18 or not clear_path(enemy):
+			continue
+		bot.life -= 44 if heavy else 21
+		bot.flash = 0.16
+		bot.wind = 0.0
+		bot.wait = 0.6
+		if bot.life <= 0:
+			bots.erase(bot)
+			enemy.queue_free()
+	if bots.is_empty():
+		result = "VICTORY"
+
+func update_match(dt):
+	recovery = maxf(recovery-dt,0)
+	evasion = maxf(evasion-dt,0)
+	hurt = maxf(hurt-dt,0)
+	if swing > 0:
+		var before := swing
+		swing = maxf(swing-dt,0)
+		if before > 0.13 and swing <= 0.13:
+			strike()
+	sword.rotation.y = (0.13-swing)*9 if swing > 0 else (1.25 if guarding() else -0.18)
+	model.rotation.x = -TAU*evasion/0.29
+	model.position.y = 0.95*(1-cos(model.rotation.x))
+	if recovery == 0 and not guarding():
+		stamina = minf(100,stamina+dt*25)
+	for bot in bots:
+		var body: CharacterBody3D = bot.body
+		var gap := hero.position-body.position
+		var distance := gap.length()
+		var direction := gap.normalized()
+		body.rotation.y = atan2(-gap.x,-gap.z)
+		bot.wait = maxf(0,bot.wait-dt)
+		bot.flash = maxf(0,bot.flash-dt)
+		bot.coat.scale.x = 1.4 if bot.flash > 0 else 1.0
+		var speed := 0.0
+		if bot.wind > 0:
+			bot.wind = maxf(0,bot.wind-dt)
+			if bot.wind == 0:
+				bot.wait = 1.4
+				if distance < 2.45 and evasion == 0 and hurt == 0 and clear_path(body):
+					if guarding() and stamina >= 10:
+						stamina -= 10
+					else:
+						hp = maxi(0,hp-12)
+						hurt = 0.5
+						if hp == 0:
+							result = "DEFEAT"
+		elif bot.wait <= 0:
+			if distance < 1.95 and clear_path(body):
+				bot.wind = 0.62
+			else:
+				speed = 2.2
+				if body.is_on_wall():
+					direction = direction.rotated(Vector3.UP,1.15)
+		bot.blade.rotation.x = 1.25 if bot.wind > 0 else -0.25
+		body.velocity = direction*speed + Vector3.DOWN
+		body.move_and_slide()
+	hud.queue_redraw()
+
+func draw_match():
+	var font := ThemeDB.fallback_font
+	if hurt > 0:
+		hud.draw_rect(Rect2(Vector2.ZERO,hud.size),Color(1,0,0,hurt*0.36))
+	for i in 2:
+		hud.draw_rect(Rect2(32,65+i*20,240,14),Color("262133"))
+		hud.draw_rect(Rect2(32,65+i*20,2.4*(hp if i==0 else stamina),14),Color("64cd88" if i==0 else "ffbd45"))
+	hud.draw_string(font,Vector2(300,90),"Rivals   %d" % bots.size(),HORIZONTAL_ALIGNMENT_LEFT,-1,24,Color("262133"))
+	for key in BUTTONS:
+		var pos: Vector2 = hud.size-BUTTONS[key]
+		hud.draw_circle(pos,54,Color("1c3049cc") if key != "Guard" or not guarding() else Color("177775"))
+		hud.draw_string(font,pos+Vector2(-52,8),key,HORIZONTAL_ALIGNMENT_CENTER,104,22)
+	if result != "":
+		hud.draw_rect(Rect2(Vector2.ZERO,hud.size),Color("121932bc"))
+		hud.draw_string(font,Vector2(0,hud.size.y/2),result,HORIZONTAL_ALIGNMENT_CENTER,hud.size.x,56)
+		hud.draw_string(font,Vector2(0,hud.size.y/2+60),"Tap or press R to restart",HORIZONTAL_ALIGNMENT_CENTER,hud.size.x,24)

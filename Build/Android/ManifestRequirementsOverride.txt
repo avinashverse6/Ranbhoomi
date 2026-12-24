@@ -1,0 +1,2 @@
+<uses-sdk android:minSdkVersion="24" android:targetSdkVersion="30" />
+<uses-feature android:glEsVersion="0x00030001" android:required="true" />

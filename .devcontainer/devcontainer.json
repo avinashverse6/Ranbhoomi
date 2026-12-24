@@ -1,0 +1,6 @@
+{
+  "name": "Ranbhoomi UE feasibility",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-22.04",
+  "remoteUser": "vscode",
+  "customizations": {"vscode":{"settings":{"remote.autoForwardPorts":false}}}
+}

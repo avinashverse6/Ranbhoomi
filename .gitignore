@@ -1,0 +1,15 @@
+/Binaries/
+/DerivedDataCache/
+/Intermediate/
+/Saved/
+/Content/
+/Engine/
+/UnrealEngine*/
+*.zip
+*.apk
+*.obb
+*.aab
+*.keystore
+*.jks
+*.p12
+*.log

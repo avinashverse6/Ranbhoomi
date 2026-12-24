@@ -1,0 +1,6 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "4.27",
+  "Modules": [{"Name":"RanProbe","Type":"Runtime","LoadingPhase":"Default"}],
+  "Plugins": [{"Name":"AndroidPermission","Enabled":false},{"Name":"OnlineSubsystemGooglePlay","Enabled":false}]
+}

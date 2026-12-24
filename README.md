@@ -1,32 +1,36 @@
-# Ranbhoomi | Monsoon Fort
+# Ranbhoomi • The Nine Valleys
 
-This offline Unity slice replaces Courtyard Relay. Survive five rival guards. Drag left to run, drag right to orbit and hold Strike near an opponent to attack the nearest visible rival. Desktop controls are WASD, mouse drag and Space. Cross a green remedy below 86 health to recover up to 32 points. Defeated guards drop remedies. Stay inside the shrinking turquoise ring. Last survivor wins.
+Unity 6000.3.22f1 Android source candidate 0.3.0. The earlier [relay](https://github.com/avinashverse6/Ranbhoomi/commit/f542037a463017334c17e7d09153b8868eb84090) and [fort](https://github.com/avinashverse6/Ranbhoomi/commit/91b668259cda412e3e07d9c84c82f78c521f2868) ran on the owner's Galaxy M02s. This expanded version still needs Unity compilation and a device test.
 
-Pause to cycle the frame cap. Default 30 FPS. Higher Android targets (60, 90, 120) require an evenly divisible active refresh, so some options may be absent. The setting is local and falls back to 30 if refresh changes. Tap the resolution to cycle 432p, 540p (default) or 720p. Caps are requests. Neither sustained frame rate nor the goals of less than 1 GB each for APK and runtime RAM have been measured.
+## Play
 
-## Retest on the Galaxy M02s
+Pick a spawn by tapping its name in camp. Settings starts at 15 rivals, with 5 for lower load and an experimental 30. New installs default to 540p and 30 FPS. Existing preferences carry over. Higher caps appear only for compatible refresh multiples. The FPS meter is optional and local.
 
-The owner installed and ran [the previous relay](https://github.com/avinashverse6/Ranbhoomi/commit/f542037a463017334c17e7d09153b8868eb84090) at 540p. Reuse that exact manual target after checking free allowance. Select the new branch tip and start one incremental build without clearing the cache. Keep the existing debug key and package guard. If Android reports a signature conflict, stop before deleting local data.
+* Left drag to move. Right drag to look. Toggle Sprint, Aim or Crouch. Jump animates a leap without vaulting cover. Hold Strike or Fire to repeat. Ranged targeting assists by horizontal angle and visibility, with immediate damage and a cosmetic trail.
+* Take the nearby bow or find supplies in town. Taking a third weapon drops the equipped one. Tap the weapon name or use Pack to switch. Rarity affects attack power. Armour, helmet and shield reduce damage passively. Carry up to three remedies. Healing takes 1.8 seconds.
+* On the north-up map, white dots mark caches, cyan marks the safe centre and boundary, amber marks a custom destination. Tap the minimap and choose a spot. Follow the turn guidance. Rivers slow movement away from bridges. The zone starts closing at 45 seconds. Be the last guard alive.
+* Desktop checks use WASD, mouse drag, Shift, Space, C, F, E, Q, H, M and Escape. Settings, match count, wins and best eliminations are device-local. In-progress rounds are not saved.
 
-With airplane mode enabled, verify movement, turning and striking simultaneously. Check the armour and terrain for gaps, cover collision, health loss, healing, rivals battling one another and zone damage. Test defeat, restart, victory, background/resume, saved resolution and cap after relaunch. Check heat after three matches. If reporting a problem, include the build number and a screenshot. The short match uses automatic targeting, instant hits, simple patrols and local obstacle avoidance. Crowding, camera clipping and clothing overlap during movement still need device review.
+## One owner-controlled Android check
 
-## Art and source
+After confirming sufficient free minutes in [Unity Cloud](https://cloud.unity.com/), reuse the existing manual target on feasibility/unity-armv7. Verify the intended commit, keep incremental cache and existing signing, and start one build only. Do not enable automatic triggers or billing. Stop at a payment or upgrade request. Check RAN_RELAY_APK in the build log. The unchanged guard requires ARMv7 IL2CPP, GLES3 and an offline manifest screen. Target SDK 35, minimum 25, package org.avinashverse.ranrelay. ARM64 would need separate guard and device verification. A different debug key may block upgrade. Uninstalling erases local preferences and statistics.
 
-All new art is original project code in Assets/Scripts/Carving.cs and Courtyard.cs plus Assets/Resources/Sandstone.shader. Profile rings form the guard, articulated limbs, fabric, jewellery and fictional sun sigil. The fort uses procedural masonry, vegetation, terrain, contact shading and a generated mipmapped grain texture. No imported models, music, recordings or third-party asset licenses. Unity and its built-in modules retain their applicable Unity terms.
+Install the resulting APK from your private build history. Test in airplane mode at 540p/30 with the FPS meter. Check camp, loading, three simultaneous touches, pickup, swap, combat, zone, map markers, pause/resume, death and restart. Cross a bridge and a tile boundary. Record APK bytes, frame drops and thermal behaviour over three matches. A profiler or Android memory report is needed to assess peak RAM. The goals are under 1 GB each for APK and peak runtime RAM. No padding was added to reach 300–500 MB.
 
-## One manual Android test from a phone
+## Reproduce checks from the repository root
 
-Use Chrome desktop site if the dashboard clips. Only the project owner should sign in. No Epic credentials, Buildkite or local editor needed.
+~~~sh
+python3 Tests/SourceCheck.py
+dotnet run --project Tests/Check.csproj
+dotnet run --project Tests/Host/Host.csproj
+blender -b -P Tools/GuardPreview.py
+blender -b -P Tools/FortPreview.py
+~~~
 
-1. Open [Unity Cloud](https://cloud.unity.com/), select your organization and create a project called RanRelay. Check [Personal eligibility](https://unity.com/legal/editor-terms-of-service/software) including the USD 200,000 trailing 12-month financial threshold and [Unity terms](https://unity.com/legal/terms-of-service). Use the official managed service manually. No automated editor activation, agent login or self-hosted Build Server license assumed.
-2. Under Development → Build Automation → Configurations choose Get started. Check [DevOps Free](https://docs.unity.com/en-us/devops/pricing/free-plan) and [current allowances](https://unity.com/products). Proceed only on nonmetered Free with at least 40 Windows Micro minutes left. Published allowances include 200 Windows Micro or 100 Linux Micro minutes subject to shared usage. Stop at any payment, card, trial, paid plan or overage prompt. Account availability is unverified.
-3. [Connect source](https://docs.unity.com/en-us/build-automation/get-started-with-build-automation/connect-your-version-control-system) manually as public Git using https://github.com/avinashverse6/Ranbhoomi.git without credentials. Select feasibility/unity-armv7 and leave project subfolder empty. Check the latest commit against GitHub before building.
-4. [Configure](https://docs.unity.com/en-us/build-automation/basic-build-configuration/overview) Android, [Windows 11 24H2](https://docs.unity.com/en-us/build-automation/reference/supported-platforms-on-each-builder-os), Micro, Unity [6000.3.22f1](https://unity.com/releases/editor/whats-new/6000.3.22f1), [SDK image 36](https://docs.unity.com/en-us/build-automation/reference/available-android-sdk-versions), APK, [auto-generated debug keystore](https://docs.unity.com/en-us/build-automation/sign-build-artifacts/sign-an-android-application). Keep project scenes, no AAB, asset packs, profiler, automatic triggers, schedules or retries. Stop if unavailable.
-5. Set timeout to 30 minutes if offered. Start one Build Now, monitor and cancel at 30 minutes if still running. This is a manual limit. Check build history for RAN_RELAY_APK and download the APK from that build only. If it fails, save the first sanitized error. Do not share credentials or full logs.
-6. Extract if zipped. In Files allow this install temporarily, then revoke permission. Debug keys can change. Uninstalling a previous org.avinashverse.ranrelay build erases its settings. In airplane mode test landscape launch, simultaneous movement and orbit, sliding along walls, all three resolution options, background/resume, defeat, retry and a win. Record clipping, stutter and heat after three runs.
+Use .NET 8 and Blender 4.3. The host harness runs the actual Courtyard methods with fake Unity device, timing, transform and draw APIs. Its temporary triangle dump feeds the fort preview. Both previews go into Builds. They use Blender lighting and simplified materials. Neither is a Unity screenshot. The host tests cannot validate Unity API availability, importing, shaders, actual skinning, touch latency, signing or Android performance.
 
-## Verification
+## Scope and limits
 
-[Unity 6.3 Android requirements](https://docs.unity3d.com/6000.3/Documentation/Manual/system-requirements.html) include ARMv7 NEON and GLES3. This probe targets only ARMv7 IL2CPP, minimum API 25, target 35, JDK 17, [NDK r27c and build tools 36](https://docs.unity3d.com/6000.3/Documentation/Manual/android-supported-dependency-versions.html). Android 12 is API 31. The 30 FPS cap is a target. Editor checks inspect architecture, renderer and the final package for unwanted permissions and native libraries.
-
-Run python3 Tests/SourceCheck.py and dotnet run --project Tests/Check.csproj with .NET 8. These check source wiring, C# syntax and standalone gameplay logic. Unity import, API compilation, Android packaging, actual image quality, frame rate and touch response still require verification.
+* 2,000 × 2,000 metres, 400 deterministic districts, nine named sites, five bridges, 536 starting caches, two possible shrinking-zone centres. The client recycles up to 25 district meshes and 32 visible loot displays. View distance 191 m. Each district fits 16-bit indices. AI decisions run less often than movement. Simulation supports 50 rivals for tests only.
+* [Character and surface sources](ASSET_LICENSES.md) include CC0 human topology, a custom rig and two mesh resolutions, and four CC0 photo surfaces with Android import settings. Animation is procedural. Buildings are exterior cover. Village layouts repeat, vegetation is stylized, and gear visuals are simplified. Watch for clothing seams, camera clipping, crowd overlap, navigation stalls and terrain intersections. No audio, network, ads, analytics or account dependency in gameplay.
+* Standalone flood test reached 157,825 samples with all 400 centres accessible. Tests cover pickups, healing, swap, jumping, game outcomes and seeded matches. Maximum generated district was 32,382 vertices. These are host checks, not measurements of mobile frame rate or RAM. This is an integration candidate, not a stable release.

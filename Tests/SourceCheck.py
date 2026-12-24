@@ -22,3 +22,18 @@ for line in ['AndroidTargetArchitectures: 1','AndroidMinSdkVersion: 25','Android
 assert all(k.startswith('com.unity.modules.') for k in json.loads(P('Packages/manifest.json').read_text())['dependencies'])
 assert all(not re.search('UnityWebRequest|HttpClient|AnalyticsService|Unity.Services|System.Net',p.read_text()) for p in P('Assets/Scripts').glob('*.cs'))
 print('PASS scene references, unique asset IDs, Android settings and package checks')
+import hashlib,struct
+credits=P('ASSET_LICENSES.md').read_text()
+for jpg in assets.glob('Resources/*.jpg'):
+    assert hashlib.sha256(jpg.read_bytes()).hexdigest() in credits
+for name in ['Guard','Scout']:
+    data=P(f'Assets/Resources/{name}.bytes').read_bytes()
+    n,t=struct.unpack_from('<ii',data)
+    assert 0<n<65535 and len(data)==8+22*n+6*t
+    for x,y,z,c,a,b,w in struct.iter_unpack('<fffIBBf',data[8:8+22*n]):
+        assert -1<x<1 and -0.1<y<2.1 and -1<z<1 and a<9 and b<9 and 0<=w<=1
+    assert max(i[0] for i in struct.iter_unpack('<H',data[8+22*n:]))<n
+    print(name,n,'vertices',t,'triangles')
+guard=P('Assets/Editor/AndroidGuard.cs').read_text()
+assert all(s in guard for s in ('lib/armeabi-v7a/libil2cpp.so','android.permission.INTERNET','BuildFailedException','android.permission.ACCESS_NETWORK_STATE'))
+print('PASS CC0 photo digests, joint weights, triangle bounds, guard presence')

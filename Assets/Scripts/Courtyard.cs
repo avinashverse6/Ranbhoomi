@@ -1,287 +1,438 @@
 using UnityEngine;
+using V=System.Numerics.Vector2;
+using System.Collections.Generic;
 
 public sealed class Courtyard : MonoBehaviour
 {
-    readonly Battle game=new Battle();
-    readonly Fingers hands=new Fingers();
-    readonly Transform[] actors=new Transform[6], drops=new Transform[10], ring=new Transform[48], shadows=new Transform[6];
-    readonly Transform[][] limbs=new Transform[6][];
-    Transform body=>actors[0];
-    int attack=-1,cap=30;
-    bool tapped;
-    double Refresh=>Screen.currentResolution.refreshRateRatio.value;
-    void Limit(int rate)
-    {
-        cap=Caps.Supports(rate,Refresh)?rate:30;
-        Application.targetFrameRate=cap;
-    }
-    Camera eye;
+    enum Page { Camp,Loading,Match,Pause,Result,Settings,Map,Pack }
+    Page page,back;
+    Battle game;
+    readonly Carving art=new Carving();
+    readonly Dictionary<int,Mesh> active=new Dictionary<int,Mesh>();
+    readonly Stack<Mesh> reserve=new Stack<Mesh>();
+    readonly List<int> recycle=new List<int>();
+    readonly Dictionary<Mesh,Transform> owners=new Dictionary<Mesh,Transform>();
+    readonly Mesh[] props=new Mesh[15];
+    readonly Carving.Guard[] people=new Carving.Guard[31];
+    readonly Transform[] drops=new Transform[32];
+    readonly MeshFilter[] models=new MeshFilter[32];
+    Mesh fine,coarse;
     Material mat;
-    Vector2 anchor,stick,previousMouse;
-    float yaw,pitch=14;
-    int quality=1;
-    bool paused;
-    readonly int[] heights={432,540,720};
-    readonly string[] labels={"432p","540p","720p"};
+    Camera eye;
+    Texture2D map;
+    Color32[] terrain,chart;
+    readonly Fingers hands=new Fingers();
+    readonly int[] heights={432,540,720},counts={5,15,30};
+    readonly string[] places=Valley.Names;
+    readonly Color[] rarity={Color.white,new Color(.3f,.82f,1),new Color(.86f,.48f,1),new Color(1,.72f,.24f)};
+    readonly Color ink=new Color(.038f,.079f,.093f,.86f),gold=new Color(.95f,.68f,.31f),teal=new Color(.1f,.5f,.45f,.87f);
+    Vector2 anchor,stick,mouse;
+    V momentum,marker;
+    float yaw,pitch=13,zoom,refresh,timer,sample,started;
+    int frames,fps,quality,rate,amount,site,attack=-1,sens,near=-1,played,wins,best,loadCount;
+    bool sprint,aim,tap,marked,diag;
+    string notice="";
+    float W=>Screen.width*540f/Screen.height;
+    float L=>Screen.safeArea.xMin*540/Screen.height+10;
+    float R=>Screen.safeArea.xMax*540/Screen.height-10;
+    float C=>W*.5f;
+    double Hertz=>Screen.currentResolution.refreshRateRatio.value;
+    static string Item(int k)=>k<0?"Empty":Battle.Items[k];
     void Start()
     {
-        Limit(PlayerPrefs.GetInt("cap",30));
-        QualitySettings.vSyncCount=0;
-        QualitySettings.antiAliasing=0;
-        QualitySettings.shadows=ShadowQuality.Disable;
-        Input.simulateMouseWithTouches=false;
-        Input.multiTouchEnabled=true;
-        eye=new GameObject("Chase").AddComponent<Camera>();
-        eye.clearFlags=CameraClearFlags.SolidColor;
-        eye.backgroundColor=new Color(.58f,.8f,.88f);
-        eye.nearClipPlane=.08f; eye.farClipPlane=75;
-        eye.allowHDR=false; eye.allowMSAA=false; eye.fieldOfView=60;
-        mat=new Material(Resources.Load<Shader>("Sandstone"));
-        var art=new Carving();
-        var grain=new Texture2D(256,256,TextureFormat.RGBA32,true);
-        var pixels=new Color32[65536];
-        var rng=new System.Random(92);
-        for(int k=0;k<pixels.Length;k++)
-        {
-            int x=k%256,y=k/256;
-            pixels[k]=new Color32((byte)rng.Next(256),(byte)(255*Mathf.Clamp01(Mathf.PerlinNoise(x*.16f,y*.16f))),
-                (byte)(255*Mathf.Clamp01(Mathf.PerlinNoise(x*.037f,y*.037f))),255);
-        }
-        grain.SetPixels32(pixels); grain.Apply(true,true);
-        mat.SetTexture("_Grain",grain);
-        var stone=new Material(mat); stone.SetFloat("_Kind",1);
-        var earth=new Material(mat); earth.SetFloat("_Kind",2);
-        art.Fort(transform,stone,earth);
-        for(int i=0;i<6;i++)
-        {
-            limbs[i]=new Transform[8];
-            actors[i]=art.Warrior(transform,mat,limbs[i],i);
-            art.Form(0,0,0,.92f,.01f,.61f,0x67462f,16);
-            shadows[i]=art.Finish(transform,mat,"Contact");
-        }
-        for(int i=0;i<drops.Length;i++)
-        {
-            art.Form(0,0,0,.34f,.31f,.34f,0x128478,10,.72f);
-            art.Form(0,.31f,0,.24f,.085f,.24f,0xffce6a);
-            art.Form(0,.51f,0,.073f,.33f,.07f,0xfaffcb,4);
-            art.Form(0,.64f,0,.31f,.072f,.071f,0xfaffcb,4);
-            drops[i]=art.Finish(transform,mat,"Remedy");
-        }
-        art.Form(0,-.3f,0,1,.52f,.045f,0x38dace,4);
-        ring[0]=art.Finish(transform,mat,"Boundary");
-        for(int i=1;i<ring.Length;i++) ring[i]=Instantiate(ring[0],transform);
+        QualitySettings.vSyncCount=0;QualitySettings.antiAliasing=0;QualitySettings.shadows=ShadowQuality.Disable;
+        Input.simulateMouseWithTouches=false;Input.multiTouchEnabled=true;
         quality=Mathf.Clamp(PlayerPrefs.GetInt("height",1),0,2);
-        ApplySize();
-        Place();
+        rate=PlayerPrefs.GetInt("cap",30);sens=Mathf.Clamp(PlayerPrefs.GetInt("look",2),1,4);
+        diag=PlayerPrefs.GetInt("diag",0)>0;amount=Mathf.Clamp(PlayerPrefs.GetInt("rivals",1),0,2);
+        played=PlayerPrefs.GetInt("runs");wins=PlayerPrefs.GetInt("wins");best=PlayerPrefs.GetInt("best");
+        Apply();
+        eye=new GameObject("Chase").AddComponent<Camera>();
+        eye.clearFlags=CameraClearFlags.SolidColor;eye.backgroundColor=new Color(.77f,.83f,.84f);
+        eye.nearClipPlane=.06f;eye.farClipPlane=191;eye.allowHDR=false;eye.allowMSAA=false;
+        mat=new Material(Resources.Load<Shader>("Sandstone"));
+        mat.SetTexture("_Land",Resources.Load<Texture2D>("grass_path_2"));
+        mat.SetTexture("_Leaf",Resources.Load<Texture2D>("brown_mud_leaves_01"));
+        mat.SetTexture("_Mason",Resources.Load<Texture2D>("sandstone_blocks_05"));
+        mat.SetTexture("_Wood",Resources.Load<Texture2D>("wood_table_001"));
+        for(int j=0;j<15;j++)props[j]=art.Relic(j);
+        var foe=new Material(mat);foe.SetColor("_Tint",new Color(1,.64f,.57f));
+        for(int j=0;j<people.Length;j++)
+        {
+            people[j]=new Carving.Guard(transform,j==0?mat:foe,art);Hide(j);
+        }
+        fine=Carving.Skin("Guard",people[0].bones);coarse=Carving.Skin("Scout",people[0].bones);
+        for(int j=0;j<drops.Length;j++)
+        {
+            drops[j]=Carving.Node(transform,"Cache");models[j]=drops[j].gameObject.AddComponent<MeshFilter>();
+            drops[j].gameObject.AddComponent<MeshRenderer>().sharedMaterial=mat;
+        }
+        BakeMap();Camp();
     }
-    void ApplySize()
+    void Apply()
     {
-        if(!Application.isMobilePlatform) return;
+        if(!Caps.Supports(rate,Hertz))rate=30;
+        Application.targetFrameRate=rate;
+        if(!Application.isMobilePlatform)return;
         int h=Mathf.Min(heights[quality],Mathf.Min(Display.main.systemWidth,Display.main.systemHeight));
-        if(h<240 || Screen.height<1) return;
-        Screen.SetResolution(Mathf.RoundToInt(h*(float)Screen.width/Screen.height),h,true);
+        if(h>239 && Screen.height>0)Screen.SetResolution(Mathf.RoundToInt(h*Screen.width/(float)Screen.height),h,true);
     }
-    void Clear() { attack=-1; tapped=false; hands.Clear(); stick=Vector2.zero; }
-    void OnApplicationPause(bool background) { if(background){ paused=true; Clear(); } }
-    void OnApplicationFocus(bool focused) { if(!focused){ paused=true; Clear(); } }
-    void Orbit(Vector2 delta)
+    void Save()
     {
-        yaw+=delta.x*175/Screen.width;
-        pitch=Mathf.Clamp(pitch-delta.y*105/Screen.height,8,54);
+        PlayerPrefs.SetInt("height",quality);PlayerPrefs.SetInt("cap",rate);PlayerPrefs.SetInt("look",sens);
+        PlayerPrefs.SetInt("diag",diag?1:0);PlayerPrefs.SetInt("rivals",amount);
+        PlayerPrefs.SetInt("wins",wins);PlayerPrefs.SetInt("runs",played);PlayerPrefs.SetInt("best",best);PlayerPrefs.Save();
     }
-    void Select(int action)
+    void Hide(int i)
     {
-        Clear();
-        if(action==0)
+        var a=people[i];a.Root.gameObject.SetActive(false);a.shadow.gameObject.SetActive(false);a.trace.gameObject.SetActive(false);
+    }
+    void Clear(){hands.Clear();attack=-1;stick=Vector2.zero;tap=false;momentum=V.Zero;}
+    void Show(Page next){Clear();page=next;}
+    void OnApplicationPause(bool asleep){if(asleep && page==Page.Match)Show(Page.Pause);}
+    void OnApplicationFocus(bool focus){OnApplicationPause(!focus);}
+    void Camp()
+    {
+        mat.SetVector("_Ring",new Vector4(0,0,5000,0));Show(Page.Camp);game=new Battle(1,0,5);
+        for(int j=1;j<people.Length;j++)Hide(j);
+        foreach(var t in drops)t.gameObject.SetActive(false);
+        var g=people[0];g.Root.gameObject.SetActive(true);g.shadow.gameObject.SetActive(true);
+        g.Pose(game.Hero,fine,props[0],.1f);g.skin.enabled=true;g.tool.gameObject.SetActive(true);g.Root.rotation=Quaternion.Euler(0,154,0);
+        Vector3 pos=g.Root.position;
+        eye.transform.position=pos+new Vector3(.59f,1.28f,3.1f);eye.transform.LookAt(pos+new Vector3(.59f,1,0));eye.fieldOfView=38;
+        Stream(game.Hero.p,1);
+    }
+    void Begin()
+    {
+        game=new Battle(System.Environment.TickCount,site,counts[amount]);
+        aim=sprint=marked=false;zoom=yaw=0;pitch=13;timer=refresh=0;loadCount=0;near=-1;
+        Show(Page.Loading);
+    }
+    bool Stream(V p,int budget)
+    {
+        int tile=Valley.Tile(p),x=tile%20,z=tile/20;
+        recycle.Clear();
+        foreach(int key in active.Keys)if(Mathf.Abs(key%20-x)>2 || Mathf.Abs(key/20-z)>2)recycle.Add(key);
+        foreach(int key in recycle)
         {
-            quality=(quality+1)%3;
-            PlayerPrefs.SetInt("height",quality); PlayerPrefs.Save(); ApplySize();
+            Mesh m=active[key];owners[m].gameObject.SetActive(false);reserve.Push(m);active.Remove(key);
         }
-        else if(action==3)
+        for(int r=0;r<=2;r++)for(int i=x-r;i<=x+r;i++)for(int j=z-r;j<=z+r;j++)
         {
-            int idx=System.Array.IndexOf(Caps.Rates,cap);
-            do { idx=(idx+1)%4; } while(!Caps.Supports(Caps.Rates[idx],Refresh));
-            Limit(Caps.Rates[idx]); PlayerPrefs.SetInt("cap",cap); PlayerPrefs.Save();
+            if(i<0 || j<0 || i>=20 || j>=20)continue;
+            int k=i+j*20;if(active.ContainsKey(k))continue;
+            if(budget--<=0)return false;
+            Mesh m;
+            if(reserve.Count>0){m=reserve.Pop();owners[m].gameObject.SetActive(true);}
+            else{var t=Carving.Node(transform,"District");m=Carving.Holder(t,mat);owners.Add(m,t);}
+            art.Build(k,m);active.Add(k,m);
         }
-        else if(action==2 && game.Over) Restart();
-        else paused=!paused;
+        return true;
     }
-    Rect Button(int action)
+    void BakeMap()
     {
-        float scale=Screen.height/540f;
-        float right=Screen.safeArea.xMax/scale-14;
-        if(action==4) return new Rect(right-134,354,116,105);
-        if(action==3) return new Rect(Screen.width/scale/2-105,343,210,54);
-        if(action==2) return new Rect(Screen.width/scale/2-105,270,210,62);
-        return new Rect(right-(action==0?198:98),15,action==0?92:98,52);
+        map=new Texture2D(256,256,TextureFormat.RGBA32,false);
+        terrain=new Color32[65536];chart=new Color32[65536];
+        for(int i=0;i<terrain.Length;i++)
+        {
+            V p=new V(i%256-128,i/256-128)*7.8125f;
+            float h=Valley.Ground(p);
+            int tile=Valley.Tile(p);
+            terrain[i]=Valley.Water(p)?new Color32(58,150,177,255):
+                Valley.Tiles[tile].Count>20?new Color32(41,84,62,255):
+                Color32.Lerp(new Color32(92,123,71,255),new Color32(192,155,102,255),h/51);
+        }
+        foreach(var p in Valley.Sites)for(int j=-3;j<=3;j++)for(int k=-3;k<=3;k++)
+            terrain[MapIndex(p)+j+k*256]=new Color32(241,194,115,255);
     }
-    void DrawButton(int action,string title)
+    static int MapIndex(V p)=>Mathf.Clamp(Mathf.RoundToInt(p.X*.128f)+128,0,255)+256*Mathf.Clamp(Mathf.RoundToInt(p.Y*.128f)+128,0,255);
+    void Chart()
     {
-        if(Application.isMobilePlatform) GUI.Box(Button(action),title);
-        else if(GUI.Button(Button(action),title)) Select(action);
+        System.Array.Copy(terrain,chart,terrain.Length);
+        for(int j=0;j<1000;j++)
+        {
+            V p=game.centre+Battle.Dir(j*.006283185f)*game.radius;
+            if(Mathf.Abs(p.X)<1000 && Mathf.Abs(p.Y)<1000)chart[MapIndex(p)]=Color.cyan;
+        }
+        foreach(var cache in game.loot)if(cache.live)chart[MapIndex(cache.p)]=Color.white;
+        foreach(var a in game.units)if(a!=game.Hero && a.hp>0 && V.Distance(a.p,game.Hero.p)<75 && a.trail>0)
+            chart[MapIndex(a.p)]=Color.red;
+        map.SetPixels32(chart);map.Apply(false);
+    }
+    void Scene(float dt)
+    {
+        var hero=game.Hero;
+        for(int i=0;i<people.Length;i++)
+        {
+            if(i>=game.units.Length || game.units[i].hp<=0 || V.Distance(hero.p,game.units[i].p)>138)
+            {if(people[i].Root.gameObject.activeSelf)Hide(i);continue;}
+            var g=people[i];var a=game.units[i];float distance=V.Distance(hero.p,a.p);
+            g.Root.gameObject.SetActive(true);g.shadow.gameObject.SetActive(distance<40);
+            g.Pose(a,i==0?fine:coarse,props[a.weapon],dt);
+        }
+        if(refresh<=0)
+        {
+            mat.SetVector("_Ring",new Vector4(game.centre.X,game.centre.Y,game.radius,0));Chart();near=game.Nearby(hero,2.6f);
+            int j=0;
+            foreach(var d in game.loot)
+            {
+                if(!d.live || V.Distance(hero.p,d.p)>59)continue;
+                var t=drops[j];t.gameObject.SetActive(true);
+                t.position=Carving.Pos(d.p)+Vector3.up*.58f;
+                t.localRotation=Quaternion.Euler(0,yaw,25);models[j].sharedMesh=props[d.id];
+                if(++j==drops.Length)break;
+            }
+            for(;j<drops.Length;j++)drops[j].gameObject.SetActive(false);
+            refresh=.16f;
+        }
+        zoom=Mathf.MoveTowards(zoom,aim?1:0,dt*6);
+        Quaternion rot=Quaternion.Euler(pitch,yaw,0);
+        Vector3 pivot=people[0].Root.position+Vector3.up*1.39f;
+        Vector3 offset=rot*new Vector3(.48f,0,-Mathf.Lerp(3.54f,1.85f,zoom));
+        Vector3 point=pivot;
+        for(int j=1;j<=16;j++)
+        {
+            var test=pivot+offset*(j/16f);V v=new V(test.x,test.z);
+            if(Valley.Block(v,.14f) || test.y<Valley.Ground(v)+.22f)break;
+            point=test;
+        }
+        eye.transform.SetPositionAndRotation(point,rot);eye.fieldOfView=59-24*zoom;
+        people[0].skin.enabled=(point-pivot).sqrMagnitude>.64f;
+        people[0].tool.gameObject.SetActive(people[0].skin.enabled);
+    }
+    void Look(Vector2 delta)
+    {
+        float factor=(aim?.47f:1)*(.5f+sens*.25f);
+        yaw+=delta.x*factor*194/Screen.width;
+        pitch=Mathf.Clamp(pitch-delta.y*factor*104/Screen.height,-12,51);
     }
     void Update()
     {
-        if(Time.frameCount%30==0 && !Caps.Supports(cap,Refresh)) Limit(30);
-        if(Input.GetKeyDown(KeyCode.Escape)){ paused=!paused; Clear(); }
-        // Handle the first UI contact directly, independent of mouse emulation.
-        for(int i=0;i<Input.touchCount;i++)
+        float dt=Time.deltaTime;
+        frames++;sample+=Time.unscaledDeltaTime;
+        if(sample>=1){fps=Mathf.RoundToInt(frames/sample);frames=0;sample=0;if(!Caps.Supports(rate,Hertz)){rate=30;Application.targetFrameRate=30;}}
+        if(page==Page.Loading)
         {
-            Touch down=Input.GetTouch(i);
-            if(down.phase!=TouchPhase.Began) continue;
-            Vector2 p=new Vector2(down.position.x,Screen.height-down.position.y)*(540f/Screen.height);
-            if(paused && Button(3).Contains(p)){ Select(3); return; }
-            if(Button(0).Contains(p)) { Select(0); return; }
-            if(!game.Over && Button(1).Contains(p)) { Select(1); return; }
-            if((game.Over || paused) && Button(2).Contains(p)) { Select(2); return; }
+            loadCount++;
+            if(Stream(game.Hero.p,2) && loadCount>3){Show(Page.Match);Scene(.1f);started=Time.frameCount;}
+            return;
         }
-        if(paused || game.Over) return;
+        if(Input.GetKeyDown(KeyCode.Escape))
+        {
+            if(page==Page.Match)Show(Page.Pause);
+            else if(page==Page.Settings)Show(back);
+            else if(page==Page.Map || page==Page.Pause || page==Page.Pack)Show(Page.Match);
+            return;
+        }
         for(int i=0;i<Input.touchCount;i++)
         {
-            Touch t=Input.GetTouch(i);
-            int id=t.fingerId;
-            if(t.phase==TouchPhase.Canceled || t.phase==TouchPhase.Ended)
-            {
-                if(attack==id) attack=-1;
-                if(hands.Move==id) stick=Vector2.zero;
-                hands.End(id);
-                continue;
-            }
+            var t=Input.GetTouch(i);int id=t.fingerId;
+            if(t.phase==TouchPhase.Ended || t.phase==TouchPhase.Canceled)
+            {if(id==attack)attack=-1;if(id==hands.Move)stick=Vector2.zero;hands.End(id);continue;}
             if(t.phase==TouchPhase.Began)
             {
-                if(Button(4).Contains(new Vector2(t.position.x,Screen.height-t.position.y)*(540f/Screen.height)))
-                { attack=id; tapped=true; continue; }
-                if(t.position.y>Screen.height*.82f) continue;
-                hands.Begin(id,t.position.x<Screen.width*.5f);
-                if(hands.Move==id) anchor=t.position;
+                var old=page;
+                if(Layout(new Vector2(t.position.x,Screen.height-t.position.y)*(540f/Screen.height),id))
+                {if(page!=old)return;continue;}
+                if(page!=Page.Match)continue;
+                hands.Begin(id,t.position.x<Screen.width*.49f);
+                if(hands.Move==id)anchor=t.position;
             }
-            if(id==hands.Move) stick=Vector2.ClampMagnitude((t.position-anchor)/(Screen.height*.14f),1);
-            if(id==hands.Look && t.phase==TouchPhase.Moved) Orbit(t.deltaPosition);
+            if(hands.Move==id)stick=Vector2.ClampMagnitude((t.position-anchor)/(Screen.height*.125f),1);
+            if(hands.Look==id && t.phase==TouchPhase.Moved)Look(t.deltaPosition);
         }
-        Vector2 mouse=Input.mousePosition;
-        if(!Application.isMobilePlatform && Input.GetMouseButton(0) && !Input.GetMouseButtonDown(0))
-            Orbit(mouse-previousMouse);
-        previousMouse=mouse;
-        float side=stick.x+(Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0);
-        float forward=stick.y+(Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0);
-        game.Tick(side,forward,yaw*Mathf.Deg2Rad,attack>=0 || tapped || Input.GetKey(KeyCode.Space),Time.deltaTime);
-        tapped=false;
-        Place();
-        if(game.Over) Clear();
+        Vector2 cursor=Input.mousePosition;
+        if(!Application.isMobilePlatform)
+        {
+            if(Input.GetMouseButtonDown(0) && Layout(new Vector2(cursor.x,Screen.height-cursor.y)*540/Screen.height,-2))return;
+            if(!Input.GetMouseButton(0) && attack==-2)attack=-1;
+            if(Input.GetMouseButton(0) && !Input.GetMouseButtonDown(0) && page==Page.Match && attack!=-2)Look(cursor-mouse);
+            mouse=cursor;
+        }
+        if(page==Page.Camp){Stream(game.Hero.p,1);return;}
+        if(page!=Page.Match || started==Time.frameCount)return;
+        if(Input.GetKeyDown(KeyCode.Space))game.Hero.Jump();
+        if(Input.GetKeyDown(KeyCode.E))Pickup();
+        if(Input.GetKeyDown(KeyCode.Q))game.Hero.Swap();
+        if(Input.GetKeyDown(KeyCode.C))game.Hero.low=!game.Hero.low;
+        if(Input.GetKeyDown(KeyCode.H))game.Hero.Heal();
+        if(Input.GetKeyDown(KeyCode.M)){Show(Page.Map);return;}
+        float x=stick.x+(Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0);
+        float z=stick.y+(Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0);
+        float heading=yaw*Mathf.Deg2Rad;
+        momentum=V.Lerp(momentum,Battle.Dir(heading)*z+Battle.Dir(heading+Mathf.PI*.5f)*x,1-Mathf.Exp(-17*dt));
+        game.Tick(momentum,heading,sprint || Input.GetKey(KeyCode.LeftShift),aim,tap || attack!=-1 || Input.GetKey(KeyCode.F),dt);
+        tap=false;timer-=dt;refresh-=dt;
+        Stream(game.Hero.p,1);Scene(dt);
+        if(game.Over)
+        {
+            played++;if(game.Won)wins++;best=Mathf.Max(best,game.Hero.kills);Save();Show(Page.Result);
+        }
     }
-    static Vector3 Land(float x,float z)=>new Vector3(x,Carving.Ground(x,z),z);
-    void Place()
+    void Pickup()
     {
-        for(int i=0;i<6;i++)
-        {
-            var a=game.units[i];
-            var actor=actors[i];
-            bool live=a.hp>0;
-            actor.gameObject.SetActive(live || i==0);
-            shadows[i].gameObject.SetActive(live);
-            if(!live && i!=0) continue;
-            Vector3 pos=Land(a.x,a.z);
-            shadows[i].position=pos+Vector3.up*.024f;
-            Vector3 diff=actor.position-pos;
-            diff.y=0;
-            float stride=game.time==0?0:Mathf.Clamp01(diff.magnitude/Mathf.Max(.001f,Time.deltaTime*2.6f));
-            float gait=Mathf.Sin(a.walk*3.4f)*32*stride;
-            float swing=Mathf.Sin(Mathf.Clamp01(((i==0?.61f:.94f)-a.delay)/.4f)*Mathf.PI);
-            actor.position=pos+Vector3.up*(.014f+Mathf.Abs(gait)*.001f);
-            actor.rotation=Quaternion.RotateTowards(actor.rotation,Quaternion.Euler(a.hit*43,a.angle*Mathf.Rad2Deg-24*swing,0),game.time==0?360:820*Time.deltaTime);
-            for(int j=0;j<4;j++)
-            {
-                float step=j%2==0?gait:-gait;
-                limbs[i][j].localRotation=Quaternion.Euler(j<2?step:-step-16-(j==3?70*swing:0),0,j==2?-9:j==3?9:0);
-                limbs[i][j+4].localRotation=Quaternion.Euler(j<2?Mathf.Max(0,step)*.85f:-47+(j==3?42*swing:0),0,0);
-            }
-        }
-        for(int i=0;i<drops.Length;i++)
-        {
-            var bag=game.loot[i];
-            drops[i].gameObject.SetActive(bag.live);
-            if(bag.live) drops[i].SetPositionAndRotation(Land(bag.x,bag.z),Quaternion.Euler(0,yaw,0));
-        }
-        for(int i=0;i<ring.Length;i++)
-        {
-            float angle=360f*i/ring.Length;
-            var q=Quaternion.Euler(0,angle,0);
-            Vector3 p=q*Vector3.forward*game.radius;
-            ring[i].SetPositionAndRotation(Land(p.x,p.z),q);
-            ring[i].localScale=new Vector3(game.radius*.132f,1,1);
-        }
-        Vector3 target=body.position+Vector3.up*1.33f;
-        Quaternion rot=Quaternion.Euler(pitch,yaw,0);
-        Vector3 back=rot*Vector3.back;
-        float distance=.45f;
-        for(float d=.55f;d<=3.85f;d+=.12f)
-        {
-            Vector3 p=target+back*d;
-            if(Battle.Blocked(p.x,p.z,.16f)) break;
-            distance=d;
-        }
-        eye.transform.SetPositionAndRotation(target+back*distance,rot);
-        body.gameObject.SetActive(distance>1.12f);
+        int index=game.Nearby(game.Hero,2.6f);
+        if(index<0)return;
+        var item=game.loot[index];
+        notice=game.Take(game.Hero,index)?"Taken   "+Item(item.id):"Cannot carry";
+        timer=1.45f;refresh=0;
     }
-    void Restart()
+    void Box(Rect r,Color c){GUI.color=c;GUI.DrawTexture(r,Texture2D.whiteTexture);GUI.color=Color.white;}
+    void Text(Rect r,string s,int size=17){GUI.skin.label.fontSize=size;GUI.Label(r,s);}
+    Vector2 Point(Rect rect,V p)=>new Vector2(rect.center.x+p.X*rect.width/2000,rect.center.y-p.Y*rect.height/2000);
+    void Map(Rect rect,bool large)
     {
-        game.Reset(); paused=false; Clear(); yaw=0; pitch=14;
-        body.rotation=Quaternion.identity; Place();
-    }
-    static void Panel(Rect rect,Color tint)
-    {
-        GUI.color=tint; GUI.DrawTexture(rect,Texture2D.whiteTexture); GUI.color=Color.white;
+        GUI.DrawTexture(rect,map);
+        foreach(var p in Valley.Sites)
+        {
+            var a=Point(rect,p);
+            if(large)Text(new Rect(a.x-48,a.y-11,96,22),places[System.Array.IndexOf(Valley.Sites,p)],12);
+        }
+        var dest=Point(rect,marked?marker:game.centre);
+        Box(new Rect(dest.x-4,dest.y-4,8,8),marked?gold:Color.cyan);
+        var player=Point(rect,game.Hero.p);var m=GUI.matrix;
+        GUIUtility.RotateAroundPivot(yaw,player);
+        Box(new Rect(player.x-2,player.y-11,4,14),Color.white);
+        Box(new Rect(player.x-5,player.y-3,10,7),Color.black);
+        Box(new Rect(player.x-3,player.y-2,6,5),Color.white);
+        GUI.matrix=m;
     }
     void OnGUI()
     {
-        if(eye==null) return;
-        float scale=Screen.height/540f, w=Screen.width/scale;
+        if(game==null || Event.current.type!=EventType.Repaint)return;
+        float scale=Screen.height/540f;
         GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
-        Rect safe=Screen.safeArea;
-        float x=safe.xMin/scale+14;
-        GUI.skin.label.fontSize=20; GUI.skin.button.fontSize=19; GUI.skin.box.fontSize=19; GUI.skin.box.alignment=TextAnchor.MiddleCenter;
-        GUI.skin.label.alignment=TextAnchor.MiddleCenter;
-        var navy=new Color(.04f,.11f,.18f,.89f);
-        Panel(new Rect(x,15,231,52),navy);
-        var hero=game.Hero;
-        GUI.Label(new Rect(x,12,231,43),game.alive+" alive    "+hero.kills+" defeated");
-        Panel(new Rect(x+9,53,213,8),Color.black);
-        Panel(new Rect(x+9,53,2.13f*hero.hp,8),hero.hp<32?Color.red:Color.green);
-        bool danger=hero.Range(0,0)>game.radius;
-        Panel(new Rect(w/2-100,15,200,45),danger?new Color(.7f,.12f,.05f):navy);
-        GUI.Label(new Rect(w/2-100,15,200,45),danger?"Return to centre":"Zone   "+Mathf.CeilToInt(game.radius)+" m");
-        DrawButton(0,labels[quality]);
-        if(!game.Over) DrawButton(1,paused?"Resume":"Pause");
-        if(paused || game.Over)
+        GUI.skin.label.alignment=TextAnchor.MiddleCenter;Layout(Vector2.zero,-3);
+    }
+    bool Layout(Vector2 pt,int finger)
+    {
+        bool draw=finger==-3;
+        bool Button(float x,float y,float w,float h,string label,bool activeState=false)
         {
-            Panel(new Rect(w/2-200,175,400,240),navy);
-            GUI.Label(new Rect(w/2-190,192,380,64),game.Won?"VICTORY":game.Over?"DEFEATED":"PAUSED");
-            if(paused) DrawButton(3,cap+" FPS cap");
-            DrawButton(2,game.Over?"Run again":"Continue");
-            return;
+            Rect r=new Rect(x,y,w,h);
+            if(draw){Box(r,activeState?teal:ink);Text(r,label,w<80?14:17);}
+            return !draw && r.Contains(pt);
         }
-        Vector2 center=hands.Move<0 ? new Vector2(x+96,425) : new Vector2(anchor.x/scale,540-anchor.y/scale);
-        Panel(new Rect(center.x-62,center.y-62,124,124),new Color(0,.12f,.19f,.29f));
-        Panel(new Rect(center.x-20+stick.x*48,center.y-20-stick.y*48,40,40),new Color(1,.83f,.34f,.84f));
-        Rect hit=Button(4);
-        Panel(hit,attack>=0?new Color(.88f,.36f,.13f):navy);
-        GUI.Label(hit,"STRIKE");
-        Panel(new Rect(hit.x,hit.yMax-7,hit.width*(1-hero.delay/.61f),6),Color.yellow);
-        for(int i=1;i<6;i++)
+        bool Row(int n,string label)=>Button(C-155,142+57*n,310,49,label,n==0);
+        var a=game.Hero;
+        if(page==Page.Camp)
         {
-            var enemy=game.units[i];
-            if(enemy.hp<=0 || !Battle.Visible(hero,enemy)) continue;
-            Vector3 pt=eye.WorldToScreenPoint(actors[i].position+Vector3.up*2);
-            if(pt.z<=0) continue;
-            Rect bar=new Rect(pt.x/scale-24,540-pt.y/scale,48,5);
-            Panel(bar,Color.black); bar.width*=enemy.hp*.01f; Panel(bar,Color.red);
+            if(draw)
+            {
+                Box(new Rect(0,0,W*.43f,540),ink);
+                Text(new Rect(L,60,W*.4f,64),"RANBHOOMI",34);
+                Text(new Rect(L,118,W*.4f,35),"THE NINE VALLEYS",18);
+                Text(new Rect(L,423,W*.4f,58),played+" matches   /   "+wins+" wins   /   Best "+best);
+            }
+            float w=W*.34f;
+            if(Button(L+18,192,w,58,"Enter battle",true)){Begin();return true;}
+            if(Button(L+18,261,w,56,"Spawn  /  "+places[site])){site=(site+1)%places.Length;return true;}
+            if(Button(L+18,328,w,56,"Settings")){back=page;Show(Page.Settings);return true;}
+            return false;
         }
-        if(hero.hit>0) Panel(new Rect(0,0,w,540),new Color(1,0,0,hero.hit*.55f));
-        if(danger || game.time<7)
+        if(page==Page.Loading)
         {
-            Panel(new Rect(w/2-196,463,392,47),navy);
-            float turn=Mathf.DeltaAngle(yaw,Mathf.Atan2(-hero.x,-hero.z)*Mathf.Rad2Deg);
-            GUI.Label(new Rect(w/2-196,463,392,47),danger?(Mathf.Abs(turn)<25?"Run forward":turn>0?"Turn right":"Turn left"):"Hold Strike nearby   /   + heals");
+            if(draw){Box(new Rect(0,0,W,540),ink);Text(new Rect(C-250,201,500,90),"Entering "+places[site],27);}
+            return false;
         }
+        if(page==Page.Map)
+        {
+            var rect=new Rect(C-231,12,462,462);
+            if(draw){Box(new Rect(0,0,W,540),ink);Map(rect,true);}
+            if(!draw && rect.Contains(pt))
+            {
+                marker=new V(pt.x-C,rect.center.y-pt.y)*(2000/462f);marked=true;Show(Page.Match);return true;
+            }
+            if(Button(C-166,480,332,52,"Clear marker   /   Return")){marked=false;Show(Page.Match);return true;}
+            return false;
+        }
+        if(page!=Page.Match)
+        {
+            if(draw)
+            {
+                Box(new Rect(C-211,29,422,482),ink);
+                string heading=page==Page.Settings?"SETTINGS":page==Page.Pack?"INVENTORY":page==Page.Pause?"PAUSED":game.Won?"VICTORY":"DEFEAT";
+                Text(new Rect(C-190,50,380,46),heading,27);
+                if(page==Page.Result)Text(new Rect(C-196,95,392,36),"Rank "+(game.Won?1:game.alive+1)+"   /   "+a.kills+" defeated   /   "+(int)game.time+" s");
+            }
+            if(page==Page.Settings)
+            {
+                if(Row(0,heights[quality]+"p resolution")){quality=(quality+1)%3;Apply();return true;}
+                if(Row(1,rate+" FPS cap"))
+                {
+                    int idx=System.Array.IndexOf(Caps.Rates,rate);
+                    do{idx=(idx+1)%4;}while(!Caps.Supports(Caps.Rates[idx],Hertz));
+                    rate=Caps.Rates[idx];Apply();return true;
+                }
+                if(Row(2,"Look sensitivity   "+sens)){sens=sens%4+1;return true;}
+                if(Row(3,counts[amount]+(amount==2?" rivals (experimental)":" rivals next match"))){amount=(amount+1)%3;return true;}
+                if(Row(4,"FPS meter   "+(diag?"On":"Off"))){diag=!diag;return true;}
+                if(Row(5,"Save & return")){Save();Show(back);return true;}
+            }
+            else if(page==Page.Pack)
+            {
+                if(Row(0,Battle.Tiers[a.tier]+"   "+Item(a.weapon)) || Row(1,"Swap   /   "+Item(a.spare))){a.Swap();Show(Page.Match);return true;}
+                if(Row(2,"Use remedy   × "+a.meds)){a.Heal();Show(Page.Match);return true;}
+                if(draw)Text(new Rect(C-189,325,378,51),Item(a.armour)+(a.helm?"   Helm":"")+(a.shield?"   Shield":""));
+                if(Row(5,"Return")){Show(Page.Match);return true;}
+            }
+            else
+            {
+                if(Row(0,page==Page.Result?"Play again":"Resume")){if(page==Page.Result)Begin();else Show(Page.Match);return true;}
+                if(Row(1,"Settings")){back=page;Show(Page.Settings);return true;}
+                if(Row(2,"Back to camp")){Camp();return true;}
+            }
+            return false;
+        }
+        var mini=new Rect(L,10,138,138);
+        if(!draw && mini.Contains(pt)){Show(Page.Map);return true;}
+        if(Button(R-68,10,68,49,"Pause")){Show(Page.Pause);return true;}
+        if(Button(R-145,10,70,49,"Pack")){Show(Page.Pack);return true;}
+        if(Button(R-119,315,107,99,a.weapon<6?"STRIKE":"FIRE",attack!=-1)){attack=finger;tap=true;return true;}
+        if(Button(R-100,236,85,65,"Aim",aim)){aim=!aim;return true;}
+        if(Button(R-201,352,73,64,"Jump")){a.Jump();return true;}
+        if(Button(R-176,431,82,66,"Crouch",a.low)){a.low=!a.low;sprint=false;return true;}
+        if(Button(R-87,431,77,66,"Heal "+a.meds,a.heal>0)){a.Heal();return true;}
+        if(Button(L+12,231,96,57,"Sprint",sprint)){sprint=!sprint;a.low=false;return true;}
+        if(Button(C-100,461,200,54,Item(a.weapon)+"   /   Swap")){a.Swap();return true;}
+        if(near>=0 && game.loot[near].live)
+        {
+            var drop=game.loot[near];
+            if(Button(R-224,155,205,61,"Take   "+Item(drop.id),true)){Pickup();return true;}
+            if(draw)Box(new Rect(R-224,212,205,4),rarity[drop.tier]);
+        }
+        if(!draw)return false;
+        Map(mini,false);
+        Box(new Rect(C-155,10,310,60),ink);
+        Text(new Rect(C-155,11,310,29),game.alive+" alive    "+a.kills+" defeated    "+(int)game.time+" s");
+        bool outZone=V.Distance(a.p,game.centre)>game.radius;
+        V target=marked && !outZone?marker:game.centre;
+        float turn=Mathf.DeltaAngle(yaw,Battle.Bearing(target-a.p)*Mathf.Rad2Deg);
+        string guide=Mathf.Abs(turn)<18?"Ahead":turn>0?"Right":"Left";
+        GUI.color=outZone?new Color(1,.45f,.29f):Color.white;
+        Text(new Rect(C-155,39,310,27),(outZone?"Danger":marked?"Marker":"Centre")+"   "+guide+" "+(int)V.Distance(a.p,target)+"m   R "+(int)game.radius,15);GUI.color=Color.white;
+        if(diag)Text(new Rect(L,149,138,28),fps+" FPS");
+        Box(new Rect(R-119,407,107*Mathf.Clamp01(1-a.delay/Battle.Cadence[a.weapon]),6),gold);
+        if(a.confirm>0)Text(new Rect(C-21,247,42,46),"×",32);
+        if(game.time<45)Text(new Rect(C-145,72,290,29),"Zone closes in "+Mathf.CeilToInt(45-game.time)+" s",15);
+        Box(new Rect(C-110,423,220,28),ink);
+        Box(new Rect(C-106,427,a.hp*2.12f,10),a.hp<30?Color.red:teal);
+        Box(new Rect(C-106,441,a.energy*2.12f,5),gold);
+        Box(new Rect(C-100,511,200,4),rarity[a.tier]);
+        Vector2 stickCentre=hands.Move==-1?new Vector2(L+111,406):new Vector2(anchor.x,Screen.height-anchor.y)*540/Screen.height;
+        Box(new Rect(stickCentre.x-53,stickCentre.y-53,106,106),new Color(.04f,.09f,.11f,.32f));
+        Box(new Rect(stickCentre.x-16+stick.x*49,stickCentre.y-16-stick.y*49,32,32),gold);
+        Box(new Rect(C-7,269,14,2),Color.white);Box(new Rect(C-1,263,2,14),Color.white);
+        if(game.time<9 && timer<=0 && a.heal<=0)Text(new Rect(C-194,365,388,54),"Tap Take for loot    /    Tap map to mark",16);
+        if(timer>0 || a.heal>0)Text(new Rect(C-140,373,280,42),a.heal>0?"Healing":notice);
+        if(a.hit>0 || outZone)Box(new Rect(0,0,W,540),new Color(1,.09f,0,a.hit*.5f+(outZone?.06f:0)));
+        for(int i=1;i<game.units.Length;i++)
+        {
+            var b=game.units[i];
+            if(b.hp<=0 || V.Distance(a.p,b.p)>48 || !Valley.Sight(a.p,b.p))continue;
+            Vector3 t=eye.WorldToScreenPoint(people[i].Root.position+Vector3.up*2.1f);
+            if(t.z>0)Box(new Rect(t.x*540/Screen.height-21,540-t.y*540/Screen.height,42*b.hp*.01f,4),Color.red);
+        }
+        return false;
     }
 }

@@ -1,3 +1,5 @@
+using V=System.Numerics.Vector2;
+using System.IO;
 using UnityEngine;
 using System.Collections.Generic;
 
@@ -16,7 +18,7 @@ public sealed class Carving
     public void Form(float x,float y,float z,float width,float height,float depth,int rgb,
                      int sides=8,float taper=1)
     {
-        var tint=new Color32((byte)(rgb>>16),(byte)(rgb>>8),(byte)rgb,255);
+        var tint=new Color32((byte)(rgb>>16),(byte)(rgb>>8),(byte)rgb,surface);
         var low=new Vector3(x,y,z);
         var high=low+Vector3.up*height;
         float step=2*Mathf.PI/sides;
@@ -32,176 +34,245 @@ public sealed class Carving
             Tri(low,low+v,low+u,tint);
         }
     }
-    public Transform Finish(Transform parent,Material mat,string title)
+    byte surface=255;
+    Color32 Dye(int c)=>new Color32((byte)(c>>16),(byte)(c>>8),(byte)c,surface);
+    public static Transform Node(Transform root,string name)
     {
-        var obj=new GameObject(title);
-        obj.transform.SetParent(parent,false);
-        var mesh=new Mesh {name=title,indexFormat=points.Count>65534?UnityEngine.Rendering.IndexFormat.UInt32:UnityEngine.Rendering.IndexFormat.UInt16};
-        mesh.SetVertices(points); mesh.SetColors(paint); mesh.SetTriangles(faces,0);
-        mesh.RecalculateNormals();
-        obj.AddComponent<MeshFilter>().sharedMesh=mesh;
-        obj.AddComponent<MeshRenderer>().sharedMaterial=mat;
-        points.Clear(); paint.Clear(); faces.Clear();
-        return obj.transform;
+        Transform t=new GameObject(name).transform;t.SetParent(root,false);return t;
     }
-    // A profile is a sequence of (height, half-width, half-depth) rings.
-    void Loft(int color,float x,float z,float tilt,params float[] rings)
+    public static Mesh Holder(Transform root,Material mat)
     {
-        int start=points.Count;
-        for(int k=0;k<rings.Length;k+=3)
-        for(int j=0;j<16;j++)
+        var m=new Mesh();
+        root.gameObject.AddComponent<MeshFilter>().sharedMesh=m;
+        root.gameObject.AddComponent<MeshRenderer>().sharedMaterial=mat;
+        return m;
+    }
+    public void Flush(Mesh m)
+    {
+        m.Clear();
+        m.SetVertices(points);m.SetColors(paint);m.SetTriangles(faces,0);m.RecalculateNormals();
+        points.Clear();paint.Clear();faces.Clear();surface=255;
+    }
+    public static Vector3 Pos(V p)=>new Vector3(p.X,Valley.Ground(p),p.Y);
+    static Vector3 Land(float x,float z)=>new Vector3(x,Valley.Height(x,z),z);
+    void Grove(float x,float y,float z,System.Random rng)
+    {
+        surface=170;Form(x,y-1,z,.91f,7,.84f,0xb39069,7,.32f);
+        surface=255;
+        for(int i=0;i<7;i++)
         {
-            float a=j*Mathf.PI/8;
-            float u=rings[k+1]*Mathf.Sin(a);
-            points.Add(new Vector3(x+u,rings[k]+tilt*u,z+rings[k+2]*Mathf.Cos(a)));
-            paint.Add(new Color32((byte)(color>>16),(byte)(color>>8),(byte)color,255));
-            if(k==0) continue;
-            int i=start+k/3*16+j,b=i+(j==15?-15:1);
-            faces.Add(i-16); faces.Add(b-16); faces.Add(i);
-            faces.Add(b-16); faces.Add(b); faces.Add(i);
+            float a=i*2.4f,bx=x+Mathf.Cos(a)*2,bz=z+Mathf.Sin(a)*2;
+            float h=y+4+rng.Next(4);
+            var stem=new Vector3(x,y+2,z);var tip=new Vector3(bx,h,bz);
+            Tri(stem+Vector3.left*.22f,stem+Vector3.right*.22f,tip,Dye(0x543726));
+            Tri(stem+Vector3.forward*.22f,stem-Vector3.forward*.22f,tip,Dye(0x473521));
+            Form(bx,h-.5f,bz,3.9f,1.65f,3.7f,i%2==0?0x5b702c:0x455c31,7,.45f);
+            for(int j=0;j<10;j++)
+            {
+                Vector3 leaf=tip+new Vector3(rng.Next(-19,20)*.1f,rng.Next(-9,9)*.1f,rng.Next(-19,20)*.1f);
+                Tri(leaf,leaf+Vector3.up*.74f,leaf+new Vector3(Mathf.Sin(j),-.56f,Mathf.Cos(j)),Dye(j%2==0?0x819143:0x495724));
+            }
         }
     }
-    void Oval(int c,float x,float y,float z,float w,float h,float d,float tilt=0)
+    void House(Valley.Prop o,float y)
     {
-        Loft(c,x,z,tilt,y-h,0,0,y-h*.72f,w*.73f,d*.73f,y,w,d,
-             y+h*.72f,w*.73f,d*.73f,y+h,0,0);
+        float x=o.p.X,z=o.p.Y,w=o.half.X*2,d=o.half.Y*2;
+        bool tower=o.kind==3;
+        int style=(int)Mathf.Abs(x*3+z*7)%5;
+        float h=o.kind==4?3.3f:tower?13:o.kind==2?8:3.6f+style*.46f;
+        surface=85;
+        Form(x,y-4,z,w,h+4,d,o.kind==1?0xffd4a0:0xd79b78,tower?12:4);
+        surface=255;
+        Form(x,y+h,z,w+.53f,.31f,d+.53f,0xc9915a,tower?12:4);
+        if(o.kind==4)
+        {
+            int n=(int)Mathf.Max(w,d);
+            for(int j=0;j<n;j+=2)
+                Form(x+(w>d?j-w*.5f+.5f:0),y+h+.29f,z+(w>d?0:j-d*.5f+.5f),1,.82f,1,0xd79662,4,.78f);
+            return;
+        }
+        if(tower)
+        {
+            for(int j=0;j<8;j++)
+                Form(x+Mathf.Sin(j*.7854f)*3,y+h,z+Mathf.Cos(j*.7854f)*3,.48f,3.6f,.48f,0xd8a26d);
+            Form(x,y+h+3.6f,z,9,.42f,9,0xf1cd8a,12);
+            Form(x,y+h+4,z,8,2.2f,8,0xa14829,12,.72f);
+            Form(x,y+h+6.2f,z,5.8f,2,5.8f,0xc76738,12,.09f);
+            return;
+        }
+        surface=170;
+        Form(x,y+h+.32f,z,w+1,o.kind==2?.6f:1.9f,d+1,style%2==0?0xc07650:0xe3bd85,4,.42f);
+        if(o.kind==2)
+        {
+            surface=255;
+            Form(x,y+h+.83f,z,5,1,5,0xe9b076,12,.93f);
+            Form(x,y+h+1.82f,z,4.7f,1.4f,4.7f,0xd98b58,12,.36f);
+            Form(x,y+h+3.21f,z,1.81f,1.3f,1.81f,0xfbc679,10,.08f);
+            for(int j=-4;j<=4;j+=2)
+            {
+                Form(x+j,y+4.66f,z-d*.5f,1.28f,1.7f,.17f,0x38201b,4);
+                Form(x+j,y+4.51f,z-d*.5f,1.67f,.21f,.7f,0xfbd396,4);
+                Form(x+j,y+6.39f,z-d*.5f,1.7f,.19f,.97f,0xfbd396,4);
+            }
+        }
+        if(o.kind==6 || style%2==0)
+        {
+            surface=255;
+            for(int j=0;j<9;j++)
+                Form(x-4+j,y+2.88f,z-d*.5f-1,1,.15f,2.15f,j%2==0?0xd76235:0xffc47e,4);
+        }
+        for(int side=-1;side<=1;side+=2)
+        {
+            float front=z+side*(d*.5f+.04f);
+            Form(x,y-1,front,1.8f,4,.13f,0x553527,4);
+            Form(x,y+3,front,5,.16f,1.35f,0xa5633c,4);
+            for(int j=-1;j<=1;j+=2)
+            {
+                Form(x+j*w*.31f,y+1,front,1.32f,1.54f,.16f,0x342826,4);
+                Form(x+j*w*.31f,y+.91f,front,1.55f,.13f,.5f,0xe9ad76,4);
+                Form(x+side*(w*.5f+.04f),y+1,z+j*2,.16f,1.54f,1.32f,0x352724,4);
+            }
+        }
     }
-    public Transform Warrior(Transform root,Material mat,Transform[] bones,int id)
+    public void Build(int index,Mesh m)
     {
-        int cloth=new[]{0x174656,0x713632,0x473657,0x5e602b,0x763f28,0x40364d}[id];
-        int gold=0xe8b864,skin=0x995639,hide=0x4a2921,dark=0x231a1c,wrap=id==0?0xcf4d22:0xdec49c;
-        Loft(cloth,0,0,0,.59f,.251f,.188f,.72f,.235f,.17f,.96f,.156f,.113f,
-            1.09f,.148f,.11f,1.26f,.208f,.138f,1.37f,.222f,.125f,1.43f,.107f,.089f,1.45f,0,0);
-        Loft(gold,0,0,0,.59f,.253f,.19f,.609f,.251f,.188f);
-        Loft(hide,0,0,-.1f,.943f,.17f,.125f,1.035f,.162f,.124f);
-        for(int j=0;j<3;j++)
-            Loft(0x394048,0,0,0,1.06f+j*.056f,.169f+j*.017f,.126f+j*.009f,
-                1.112f+j*.056f,.175f+j*.017f,.126f+j*.009f);
-        for(int j=-1;j<=1;j+=2)
+        var c=Valley.Centre(index);var rng=new System.Random(137+index);
+        surface=0;
+        for(int i=-50;i<50;i+=5)for(int j=-50;j<50;j+=5)
         {
-            Oval(hide,.077f*j,1.28f,-.128f,.042f,.174f,.019f,j*.65f);
-            Oval(gold,.077f*j,1.34f,-.148f,.021f,.021f,.009f);
-            Oval(skin,.099f*j,1.568f,0,.022f,.037f,.024f);
-            Oval(gold,.108f*j,1.526f,0,.011f,.019f,.009f);
-            Oval(dark,.041f*j,1.593f,.102f,.026f,.008f,.009f);
-            Oval(dark,.034f*j,1.53f,.106f,.042f,.012f,.014f,-.3f*j);
+            float x=c.X+i,z=c.Y+j;
+            bool road=(i==0 || j==0) && (index%4==0 || Valley.Tiles[index].Count>=16);
+            var tint=Dye(road?0xffd49b:0xd4dfae);
+            Tri(Land(x,z),Land(x,z+5),Land(x+5,z),tint);
+            Tri(Land(x+5,z),Land(x,z+5),Land(x+5,z+5),tint);
         }
-        Oval(skin,0,1.46f,0,.076f,.118f,.076f);
-        Oval(skin,0,1.59f,.004f,.103f,.139f,.112f);
-        Oval(skin,0,1.563f,.115f,.019f,.036f,.019f);
-        Oval(dark,0,1.51f,.052f,.087f,.065f,.064f);
-        Oval(dark,0,1.604f,-.042f,.11f,.111f,.087f);
-        for(int j=0;j<4;j++)
-            Oval(j==2?0xac4826:wrap,0,1.66f+.027f*j,0,.148f-j*.005f,.046f,.151f,j%2==0?.21f:-.21f);
-        Oval(gold,0,1.683f,.151f,.022f,.032f,.009f);
-        Oval(wrap,0,1.419f,0,.167f,.052f,.15f,-.17f);
-        Oval(wrap,-.125f,1.226f,-.159f,.051f,.222f,.024f,.32f);
-        Oval(gold,-.125f,1.063f,-.181f,.039f,.007f,.005f,.32f);
-        Transform body=Finish(root,mat,"Monsoon guard");
-        for(int i=0;i<4;i++)
+        if(c.X==150 || c.X==250)
         {
-            bool arm=i>=2;
-            int side=i%2==0?-1:1;
-            if(arm)
+            surface=255;
+            Form(c.X==150?192.5f:207.5f,-1.25f,c.Y,15,.05f,100,0x42838a,4);
+            if(c.X==250 && Valley.Bridge(c.Y-50))
             {
-                Oval(cloth,0,-.128f,0,.082f,.202f,.087f);
-                Oval(0x41424a,0,0,0,.101f,.083f,.106f);
-                Oval(gold,0,-.036f,0,.104f,.016f,.105f);
-                Oval(skin,0,-.26f,0,.063f,.092f,.062f);
+                surface=170;Form(200,-.38f,c.Y-50,40,.6f,10,0xc98852,4);
+                for(int j=-18;j<20;j+=3)for(int k=-1;k<=1;k+=2)
+                    Form(200+j,-1.7f,c.Y-50+k*4.8f,.4f,2.65f,.4f,0x89553a,6);
             }
-            else Oval(0xe1c297,0,-.18f,0,.09f,.253f,.091f);
-            bones[i]=Finish(body,mat,arm?"Shoulder":"Hip");
-            bones[i].localPosition=new Vector3(side*(arm?.237f:.103f),arm?1.343f:.86f,0);
-            if(arm)
-            {
-                Oval(skin,0,-.114f,0,.061f,.169f,.058f);
-                Loft(hide,0,0,0,-.247f,.047f,.046f,-.106f,.065f,.062f);
-                for(int j=0;j<3;j++) Oval(gold,0,-.218f+j*.045f,0,.056f+j*.005f,.009f,.056f+j*.005f);
-                Oval(skin,0,-.306f,0,.048f,.074f,.059f);
-                if(i==3)
-                {
-                    // Sun sigil carried on the knuckles.
-                    for(int j=0;j<8;j++)
-                        Oval(gold,.055f,-.3f+.086f*Mathf.Sin(j*.7854f),.086f*Mathf.Cos(j*.7854f),.018f,.039f,.039f);
-                    Oval(0x36ccb6,.064f,-.30f,0,.024f,.067f,.067f);
-                }
-            }
-            else
-            {
-                Oval(0xe1c297,0,-.072f,0,.079f,.15f,.079f);
-                Loft(hide,0,0,0,-.36f,.06f,.068f,-.28f,.057f,.059f,-.17f,.079f,.08f,-.145f,.08f,.08f);
-                Oval(0x936139,0,-.156f,0,.084f,.021f,.085f);
-                Oval(hide,0,-.394f,.043f,.073f,.065f,.142f);
-            }
-            bones[i+4]=Finish(bones[i],mat,arm?"Fist":"Boot");
-            bones[i+4].localPosition=Vector3.down*(arm?.305f:.404f);
         }
-        return body;
+        foreach(var o in Valley.Tiles[index])
+        {
+            float y=Valley.Ground(o.p);
+            if(o.kind==0)Grove(o.p.X,y,o.p.Y,rng);
+            else if(o.kind==5){surface=85;Form(o.p.X,y-1,o.p.Y,3.4f,3,3.4f,0xab9b86,7,.59f);}
+            else House(o,y);
+        }
+        surface=255;
+        bool farm=index%4==0;
+        for(int k=0;k<(farm?580:160);k++)
+        {
+            V p=c+(farm?new V(k%29*1.2f-34,k/29-27):new V(rng.Next(-47,48),rng.Next(-47,48)));
+            if(Valley.Water(p) || Valley.Block(p))continue;
+            Vector3 a=Pos(p);
+            for(int j=0;j<3;j++)
+                Tri(a,a+new Vector3(.11f*j,.41f+j*.15f,-.18f),a+new Vector3(.2f-j*.12f,0,.16f),Dye(farm?0xc19e43:0x77823e));
+        }
+        Flush(m);
     }
-    public static float Ground(float x,float z) =>
-        .19f*Mathf.Sin(x*.58f)*Mathf.Sin(z*.4f)+.11f*Mathf.Cos(z*.7f+x*.3f);
-    static Vector3 Land(float x,float z)=>new Vector3(x,Ground(x,z),z);
-    public void Fort(Transform parent,Material mat,Material earth)
+    public static Mesh Skin(string name,Transform[] bones)
     {
-        var rand=new System.Random(1729);
-        float R()=> (float)rand.NextDouble();
-        for(int i=-28;i<28;i++) for(int j=-28;j<28;j++)
+        using var reader=new BinaryReader(new MemoryStream(Resources.Load<TextAsset>(name).bytes));
+        int n=reader.ReadInt32(),count=reader.ReadInt32()*3;
+        var verts=new Vector3[n];var colors=new Color32[n];var weights=new BoneWeight[n];
+        var bind=new Matrix4x4[9];var indices=new int[count];
+        for(int i=0;i<9;i++)bind[i]=bones[i].worldToLocalMatrix*bones[0].localToWorldMatrix;
+        for(int i=0;i<n;i++)
         {
-            float x=i*.5f,z=j*.5f;
-            Color32 c=Mathf.Abs(x)+R()<2 || Mathf.Abs(z)+R()<2 ?
-                new Color32(222,184,130,255):new Color32(174,135,88,255);
-            Tri(Land(x,z),Land(x,z+.5f),Land(x+.5f,z),c);
-            Tri(Land(x+.5f,z),Land(x,z+.5f),Land(x+.5f,z+.5f),c);
+            verts[i]=new Vector3(reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle());
+            int c=reader.ReadInt32();colors[i]=new Color32((byte)(c>>16),(byte)(c>>8),(byte)c,255);
+            int a=reader.ReadByte(),b=reader.ReadByte();float w=reader.ReadSingle();
+            weights[i]=new BoneWeight{boneIndex0=w>=.5f?a:b,boneIndex1=w>=.5f?b:a,weight0=Mathf.Max(w,1-w),weight1=Mathf.Min(w,1-w)};
         }
-        for(int k=0;k<520;k++)
+        for(int j=0;j<count;j++)indices[j]=reader.ReadUInt16();
+        var mesh=new Mesh{name=name,vertices=verts,colors32=colors,triangles=indices,bindposes=bind,boneWeights=weights};
+        mesh.RecalculateNormals();return mesh;
+    }
+    public class Guard
+    {
+        public readonly Transform[] bones=new Transform[9];
+        public Transform Root=>bones[0];
+        public SkinnedMeshRenderer skin;
+        public Transform tool,shadow,trace;
+        public MeshFilter held;
+        public float last,blend,duck;
+        public Guard(Transform parent,Material mat,Carving art)
         {
-            float x=R()*27-13.5f,z=R()*27-13.5f;
-            if(Mathf.Abs(x)<2 || Mathf.Abs(z)<2 || Ground(x,z)<.06f) continue;
-            for(int j=0;j<7;j++)
+            bones[0]=Node(parent,"Rider");
+            for(int i=1;i<=8;i++)
             {
-                var p=Land(x+R()*.32f,z+R()*.32f);
-                Tri(p,p+new Vector3(R()*.17f,.08f+R()*.31f,R()*.13f),p+new Vector3(.07f,0,.041f),
-                    new Color32(124,(byte)(116+R()*37),61,255));
+                int s=i%2==1?-1:1;
+                bones[i]=Node(i<5?Root:bones[i-4],"Joint");
+                bones[i].position=i<=2?new Vector3(s*.118f,.932f,-.014f):i<=4?new Vector3(s*.18f,1.44f,-.011f):
+                    i<=6?new Vector3(s*.169f,.485f,.007f):new Vector3(s*.335f,1.25f,-.013f);
+            }
+            skin=Root.gameObject.AddComponent<SkinnedMeshRenderer>();
+            skin.bones=bones;skin.rootBone=Root;skin.sharedMaterial=mat;
+            tool=Node(bones[8],"Equipped");tool.localPosition=new Vector3(.15f,-.2f,.22f);
+            held=tool.gameObject.AddComponent<MeshFilter>();tool.gameObject.AddComponent<MeshRenderer>().sharedMaterial=mat;
+            shadow=Node(parent,"Shade");art.Form(0,0,0,.92f,.012f,.55f,0x463e2c,12);art.Flush(Holder(shadow,mat));
+            trace=Node(parent,"Trail");art.Form(0,0,0,.042f,1,.042f,0xffdd71,5);art.Flush(Holder(trace,mat));
+        }
+        public void Pose(Battle.Agent a,Mesh lod,Mesh prop,float dt)
+        {
+            if(skin.sharedMesh!=lod){skin.sharedMesh=lod;skin.localBounds=new Bounds(Vector3.up,Vector3.one*3);}
+            held.sharedMesh=prop;
+            float smooth=1-Mathf.Exp(-14*dt);
+            blend=Mathf.Lerp(blend,Mathf.Clamp01((a.step-last)/Mathf.Max(.001f,dt*4)),smooth);last=a.step;
+            duck=Mathf.Lerp(duck,a.low?1:0,smooth);
+            float phase=a.step*2.35f,stride=Mathf.Sin(phase)*blend;
+            float swing=Mathf.Sin(Mathf.PI*Mathf.Clamp01((Battle.Cadence[a.weapon]-a.delay)/.32f));
+            Vector3 p=Pos(a.p);
+            shadow.position=p+Vector3.up*.03f;
+            Root.position=p+Vector3.up*(.025f+a.jump-.32f*duck+.045f*Mathf.Abs(stride));
+            Root.rotation=Quaternion.Slerp(Root.rotation,Quaternion.Euler(6*blend+duck*12-a.hit*40,a.angle*Mathf.Rad2Deg-25*swing,0),smooth);
+            for(int i=1;i<=4;i++)
+            {
+                int s=i%2==1?-1:1;
+                float walk=stride*s*34;
+                float bend=i<3?walk-46*duck-24*a.jump:-walk*.7f-(i==4?64*swing:0)-(a.weapon>=6?44:7);
+                bones[i].localRotation=Quaternion.Euler(bend,0,s*(i<=2?-6:-28));
+                bones[i+4].localRotation=Quaternion.Euler(i<=2?Mathf.Max(0,walk)*.86f+duck*82+44*a.jump:-19-14*blend,0,0);
+            }
+            trace.gameObject.SetActive(a.trail>0);
+            if(a.trail>0)
+            {
+                Vector3 from=tool.position,to=Pos(a.shot)+Vector3.up;
+                Vector3 d=to-from;trace.position=from+d*(1-a.trail/.18f);
+                trace.up=d.normalized;trace.localScale=new Vector3(1,Mathf.Min(1.4f,d.magnitude*.4f),1);
             }
         }
-        Finish(parent,earth,"Worn paths");
-        for(int i=0;i<4;i++)
+    }
+    public Mesh Relic(int i)
+    {
+        var mesh=new Mesh();
+        if(i<6 || i==9)
         {
-            float x=Battle.Cover[i,0],z=Battle.Cover[i,1];
-            Form(x,-.4f,z,3.26f,1.6f,2,0xa86242,4);
-            Form(x,1.2f,z,3.3f,.12f,2.1f,0xe4b778,4);
-            Form(x,1.3f,z,.42f,2.8f,.43f,0x593525,8,.42f);
-            for(int j=0;j<26;j++)
-                Oval(j%2==0?0x647638:0x465a35,x+R()*3-1.5f,3.5f+R()*1.7f,z+R()*2-1,1,.65f,.94f);
-            Finish(parent,mat,"Neem terrace");
+            Form(0,-.1f,0,.06f,.47f,.06f,0x703b27);
+            Form(0,.3f,0,.24f,.05f,.082f,0xe3b751);
+            Form(0,.35f,0,i==4?.27f:i==5?.33f:.12f,i==2?.22f:i==4?.24f:i==3?1.23f:.61f,.078f,0xbed6da,6,i==1?1.17f:.23f);
         }
-        for(int k=0;k<4;k++)
+        else if(i<10)
         {
-            Form(0,-.48f,14.5f,29,3.32f,1,0xad6345,4);
-            Form(0,2.84f,14.5f,29,.18f,1.32f,0xe0aa76,4);
-            for(int j=-12;j<=12;j++)
-                Form(j,3,14.5f,.63f,.57f,.87f,0xc58051,4,.84f);
-            for(int j=-1;j<=1;j++)
+            for(int k=0;k<22;k++)
             {
-                float x=j*8;
-                Form(x,2.9f,17,5,1.6f+R(),5,0xe3af79,4);
-                Form(x,5.55f,17,5.6f,.25f,5.6f,0x874531,4);
-                Form(x,4.35f,17,5,1.2f,5,0xd59964,4);
-                for(int m=-1;m<=1;m++)
-                {
-                    Form(x+m*1.4f,3.6f,14.45f,.78f,1,.2f,0x412c29,4);
-                    Oval(0x412c29,x+m*1.4f,4.6f,14.45f,.39f,.39f,.12f);
-                }
+                float a=k*Mathf.PI/11;
+                if(i!=8 && k>11)continue;
+                Form(.27f*Mathf.Sin(a),.48f*Mathf.Cos(a),0,.095f,.152f,.06f,0xe4ad58);
             }
-            Form(14,-.4f,14,3,6,3,0x9a5034,12);
-            Form(14,5.6f,14,3.6f,.32f,3.6f,0xeabe83,12);
-            for(int j=0;j<8;j++) Form(14+Mathf.Sin(j*.7854f)*1.24f,5.9f,14+Mathf.Cos(j*.7854f)*1.24f,.24f,1.68f,.24f,0xf1ce97);
-            Form(14,7.52f,14,3.8f,.18f,3.8f,0xa25b36,12);
-            Oval(0xeab97e,14,7.71f,14,1.53f,1.48f,1.53f);
-            Form(14,9,14,.4f,1,.4f,0xdf9e3c,8,.07f);
-            for(int j=-4;j<=4;j++)
-                Form(j*6,-2,36+R()*6,17,12+R()*11,18,0x586d72,7,.09f+R()*.29f);
-            Finish(parent,mat,"Rampart").localRotation=Quaternion.Euler(0,k*90,0);
+            if(i==7)Form(0,-.4f,0,.075f,.8f,.07f,0x7e4228);
         }
+        else
+        {
+            Form(0,0,0,.44f,.38f,.42f,i==14?0x25987d:0x674c37,8,.72f);
+            Form(0,.39f,0,.36f,.066f,.34f,0xf7cd6a);
+        }
+        Flush(mesh);return mesh;
     }
 }

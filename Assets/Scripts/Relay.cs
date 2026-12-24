@@ -1,149 +1,335 @@
 using System;
+using System.Collections.Generic;
+using V=System.Numerics.Vector2;
+using static System.MathF;
 
-// Metres in the horizontal plane. No Unity dependencies in the simulation.
-public sealed class Battle
+public static class Valley
 {
-    public sealed class Fighter
+    public const int Edge=1000, Size=100, Count=20;
+    public static readonly string[] Names={"Kesar Fort","Lotus Ford","Ochre Gate","Neem Bazaar","Copper Hill","Lake Farms","East Watch","Mango Grove","Dawn Court"};
+    public static readonly V[] Sites={new V(-50,-50),new V(350,50),new V(-650,-650),new V(-450,350),new V(-750,750),new V(650,-550),new V(750,650),new V(-250,-550),new V(50,550)};
+    public struct Prop
     {
-        public float x,z,hp=100,walk,delay,hit,angle;
-        public int kills;
-        public float Range(float a,float b) => (float)Math.Sqrt((a-x)*(a-x)+(b-z)*(b-z));
+        public V p,half;
+        public int kind;
+        public Prop(V pos,int type,float x,float z){p=pos;kind=type;half=new V(x,z);}
     }
-    public sealed class Cache { public float x,z; public bool live; }
-    public readonly Fighter[] units=new Fighter[6];
-    public readonly Cache[] loot=new Cache[10];
-    public static readonly int[,] Cover={{-5,-5},{5,-5},{-5,5},{5,5}};
-    public Fighter Hero=>units[0];
-    public float time,radius;
-    public int alive;
-    public bool Won=>alive==1 && Hero.hp>0;
-    public bool Over=>alive<=1 || Hero.hp<=0;
-    public Battle(){ Reset(); }
-    public void Reset()
+    public static readonly List<Prop>[] Tiles=new List<Prop>[400];
+    public static V Centre(int i)=>new V(i%20*100-950,i/20*100-950);
+    public static int Tile(V p)=>Math.Clamp((int)((p.X+1000)/100),0,19)+20*Math.Clamp((int)((p.Y+1000)/100),0,19);
+    public static bool Bridge(float z)=>Abs(z-400*Round(z/400))<=5;
+    public static bool Water(V p)=>Abs(p.X-200)<15 && !Bridge(p.Y);
+    public static float Height(float x,float z)
     {
-        time=0; radius=14; alive=6;
-        for(int i=0;i<6;i++)
+        float bank=Abs(x-200);
+        float h=17*Sin(x*.009f)*Cos(z*.008f)+8*Sin((x+z)*.017f)+2*Sin(z*.038f)*Cos(x*.037f);
+        return (h+28)*Math.Clamp((bank-20)/150,0,1)-Math.Clamp((20-bank)*.32f,0,3);
+    }
+    public static float Ground(V p)
+    {
+        if(Abs(p.X-200)<20 && Bridge(p.Y)) return .22f;
+        // Same diagonal and spacing as the terrain triangles.
+        float x=Floor(p.X/5)*5,z=Floor(p.Y/5)*5,u=(p.X-x)/5,v=(p.Y-z)/5;
+        float h=Height(x+5,z)*u+Height(x,z+5)*v;
+        if(u+v<=1) h+=Height(x,z)*(1-u-v);
+        else h=Height(x+5,z)*(1-v)+Height(x,z+5)*(1-u)+Height(x+5,z+5)*(u+v-1);
+        return Max(h,-1.45f);
+    }
+    static Valley()
+    {
+        var rng=new Random(848);
+        for(int i=0;i<400;i++)
         {
-            double a=i*Math.PI/3;
-            units[i]=new Fighter{x=10*(float)Math.Sin(a),z=-10*(float)Math.Cos(a)};
-            loot[i]=new Cache();
+            var list=Tiles[i]=new List<Prop>();
+            var c=Centre(i);
+            int town=Array.IndexOf(Sites,c);
+            if(town>=0)
+            {
+                foreach(int x in new[]{-1,1}) foreach(int z in new[]{-1,1})
+                {
+                    list.Add(new Prop(c+new V(x*21,z*20),town==0?2:town==3 || town==7?6:1,6,5));
+                    list.Add(new Prop(c+new V(x*36,z*34),town==0 || (town%2==0 && x==1 && z==1)?3:1,5,5));
+                    list.Add(new Prop(c+new V(x*9,z*33),4,3,1));
+                    list.Add(new Prop(c+new V(x*11,z*14),0,.48f,.48f));
+                    list.Add(new Prop(c+new V(x*33,z*9),0,.48f,.48f));
+                    if(town==0)list.Add(new Prop(c+new V(x*40,z*19),4,1,12));
+                    if(town==0) list.Add(new Prop(c+new V(x*22,z*39),4,12,1));
+                }
+            }
+            else
+            {
+                bool forest=i%5==1 || i%7==0;
+                for(int j=0;j<(forest?33:9);j++)
+                {
+                    V p=c+new V(rng.Next(-43,44),rng.Next(-43,44));
+                    if(Abs(p.X-200)<25 || Abs(p.X-c.X)<5 || Abs(p.Y-c.Y)<5) continue;
+                    if(j==0 && i%3==0) list.Add(new Prop(p,1,5,4));
+                    else if(j%6==1) list.Add(new Prop(p,5,1.6f,1.6f));
+                    else list.Add(new Prop(p,0,.48f,.48f));
+                }
+            }
         }
-        for(int i=6;i<10;i++)
-            loot[i]=new Cache{live=true,x=i%2==0?-3:3,z=i<8?-8:8};
     }
-    public static bool Blocked(float x,float z,float r)
+    public static bool Block(V p,float pad=.38f)
     {
-        if(Math.Abs(x)>14-r || Math.Abs(z)>14-r || (Math.Abs(x)>12.5f-r && Math.Abs(z)>12.5f-r)) return true;
-        for(int i=0;i<4;i++)
-            if(Math.Abs(x-Cover[i,0])<1.65f+r && Math.Abs(z-Cover[i,1])<1.05f+r) return true;
+        if(Abs(p.X)>Edge-pad || Abs(p.Y)>Edge-pad) return true;
+        foreach(var o in Tiles[Tile(p)])
+            if(Abs(p.X-o.p.X)<o.half.X+pad && Abs(p.Y-o.p.Y)<o.half.Y+pad) return true;
         return false;
     }
-    public static bool Visible(Fighter a,Fighter b)
+    public static bool Sight(V a,V b)
     {
-        for(int j=1;j<12;j++)
-            if(Blocked(a.x+(b.x-a.x)*j/12,a.z+(b.z-a.z)*j/12,.05f)) return false;
-        return true;
-    }
-    bool Free(Fighter a,float x,float z)
-    {
-        if(Blocked(x,z,.34f)) return false;
-        foreach(var b in units) if(a!=b && b.hp>0 && b.Range(x,z)<.74f) return false;
-        return true;
-    }
-    void Move(Fighter a,float dx,float dz,float step)
-    {
-        float s=step/Math.Max(1,(float)Math.Sqrt(dx*dx+dz*dz));
-        float x=a.x,z=a.z;
-        if(Free(a,x+s*dx,z)) a.x+=s*dx;
-        if(Free(a,a.x,z+s*dz)) a.z+=s*dz;
-        float moved=a.Range(x,z);
-        if(moved>.0001f && a.delay<.43f) a.angle=(float)Math.Atan2(a.x-x,a.z-z);
-        a.walk+=moved;
-    }
-    void Damage(int index,float amount,Fighter attacker)
-    {
-        var b=units[index];
-        b.hp=Math.Max(0,b.hp-amount);
-        if(attacker!=null) b.hit=.24f;
-        if(b.hp>0) return;
-        alive--;
-        if(attacker!=null) attacker.kills++;
-        loot[index]=new Cache{x=b.x,z=b.z,live=true};
-    }
-    public void Tick(float side,float forward,float yaw,bool strike,float dt)
-    {
-        if(Over || dt<=0) return;
-        dt=Math.Min(dt,.075f);
-        time+=dt; radius=Math.Max(0,14-Math.Max(0,time-4)*.32f);
-        for(int i=0;i<6 && !Over;i++)
+        float d=V.Distance(a,b);
+        float y=Ground(a)+1.6f,t=Ground(b)+1.4f;
+        for(float j=.65f;j<d;j+=.72f)
         {
-            var a=units[i];
-            if(a.hp<=0) continue;
-            a.delay=Math.Max(0,a.delay-dt); a.hit=Math.Max(0,a.hit-dt);
-            if(a.Range(0,0)>radius || radius==0) Damage(i,dt*(radius==0?25:9),null);
-            if(a.hp<=0) continue;
-            foreach(var bag in loot)
-                if(bag.live && a.hp<=85 && a.Range(bag.x,bag.z)<1)
-                { bag.live=false; a.hp=Math.Min(100,a.hp+32); break; }
+            var p=V.Lerp(a,b,j/d);
+            if(Block(p,.12f) || Ground(p)>y+(t-y)*j/d) return false;
+        }
+        return true;
+    }
+}
+
+public sealed class Battle
+{
+    public static readonly string[] Items={"Sun talwar","Khanda","Katar","Bhala","Gada","Axe","Rain bow","Star crossbow","Chakram","Cloud javelin","Shield","Leather","Mail","Helm","Remedy"};
+    public static readonly string[] Tiers={"Common","Rare","Epic","Legendary"};
+    public static readonly float[] Reach={2.6f,2.9f,2,3.8f,2.5f,2.7f,69,82,38,51};
+    static readonly float[] Power={24,33,16,25,44,36,23,39,19,32};
+    public static readonly float[] Cadence={.56f,.76f,.34f,.66f,1.12f,.88f,.82f,1.45f,.59f,1.07f};
+    public static V Dir(float ang)=>new V(Sin(ang),Cos(ang));
+    public static float Bearing(V d)=>Atan2(d.X,d.Y);
+    public class Agent
+    {
+        public V p,goal,shot;
+        public float confirm;
+        public float hp=100,energy=100,delay,angle,step,hit,jump,vy,decide,heal,trail,guard,stuck;
+        public int attempts,weapon,spare=-1,tier,otherTier,kills,meds=1,target=-1,seek=-1,armour=-1;
+        public bool helm,shield,low,running;
+        public void Swap()
+        {
+            if(spare<0) return;
+            (weapon,spare)=(spare,weapon); (tier,otherTier)=(otherTier,tier);
+            delay=Max(.25f,delay);
+        }
+        public void Heal(){ if(hp<100 && meds>0 && heal<=0) heal=1.8f; }
+        public void Jump(){ if(jump<=0 && energy>=18 && !low){vy=5.7f;energy-=18;} }
+    }
+    public class Drop
+    {
+        public V p;
+        public int id,tier;
+        public bool live=true;
+        public Drop(V point,int kind,int grade=0){p=point;id=kind;tier=grade;}
+    }
+    public readonly List<Drop> loot=new List<Drop>();
+    public readonly Agent[] units;
+    public Agent Hero=>units[0];
+    public int alive;
+    public float time,radius=1600;
+    public V centre;
+    public bool Over=>Hero.hp<=0 || alive==1;
+    public bool Won=>Hero.hp>0 && alive==1;
+    readonly Random rng;
+    public Battle(int seed,int site,int rivals=15)
+    {
+        rng=new Random(seed);
+        centre=Valley.Sites[rng.Next(2)];
+        units=new Agent[alive=1+Math.Clamp(rivals,1,50)];
+        for(int i=0;i<units.Length;i++)
+        {
+            var loc=Valley.Sites[(site+i)%Valley.Sites.Length];
+            V p=loc+new V(0,i==0?-9:i<9?8:34);
+            if(i==1)p=Valley.Sites[site]+new V(0,100);
+            if(i>=9)
+            {
+                int tile=(i*37)%400;
+                while(Array.IndexOf(Valley.Sites,Valley.Centre(tile))>=0)tile=(tile+1)%400;
+                p=Valley.Centre(tile);
+            }
+            units[i]=new Agent{p=p,goal=p,weapon=i%6,decide=i*.019f};
+        }
+        for(int i=0;i<400;i++)
+        {
+            V p=Valley.Centre(i);
+            loot.Add(new Drop(p,rng.Next(15),Grade()));
+            if(Array.IndexOf(Valley.Sites,p)>=0)
+                for(int k=0;k<15;k++) loot.Add(new Drop(p+new V((k%3-1)*6,(k/3-2)*6),k,Grade()));
+        }
+        loot.Add(new Drop(Hero.p+new V(0,1),6,1));
+    }
+    int Grade(){int n=rng.Next(100);return n<55?0:n<84?1:n<97?2:3;}
+    public int Nearby(Agent a,float range)
+    {
+        int found=-1;
+        float best=range*range;
+        for(int i=0;i<loot.Count;i++)
+        {
+            var d=loot[i]; if(!d.live) continue;
+            float score=V.DistanceSquared(a.p,d.p);
+            if(score>=best) continue;
+            if(a!=Hero && ((a.spare>=0 && d.id<10) || d.id==a.weapon || d.id==a.spare || (d.id==14 && a.meds>=3) ||
+               (d.id==13 && a.helm) || (d.id==10 && a.shield) || (d.id==11 && a.armour>=11) || (d.id==12 && a.armour==12))) continue;
+            found=i;best=score;
+        }
+        return found;
+    }
+    public bool Take(Agent a,int n)
+    {
+        if(n<0 || n>=loot.Count) return false;
+        var d=loot[n];
+        if(!d.live || V.Distance(a.p,d.p)>2.6f || !Valley.Sight(a.p,d.p)) return false;
+        if(d.id<10)
+        {
+            if(a.spare<0){a.spare=a.weapon;a.otherTier=a.tier;}
+            else loot.Add(new Drop(a.p,a.weapon,a.tier));
+            a.weapon=d.id;a.tier=d.tier;
+        }
+        else if(d.id==14){ if(a.meds>=3)return false; a.meds++; }
+        else if(d.id==10) a.shield=true;
+        else if(d.id==13) a.helm=true;
+        else a.armour=d.id;
+        d.live=false;return true;
+    }
+    void Damage(Agent b,float amount,Agent source)
+    {
+        if(b.hp<=0)return;
+        if(source!=null)
+        {
+            amount*=1-(b.shield?.09f:0)-(b.helm?.07f:0)-(b.armour==12?.23f:b.armour==11?.13f:0);
+            b.hit=.26f;
+        }
+        b.hp=Max(0,b.hp-amount);
+        if(b.hp>0)return;
+        alive--;
+        if(source!=null)source.kills++;
+        loot.Add(new Drop(b.p,b.weapon,b.tier));
+        loot.Add(new Drop(b.p+new V(0,.5f),14));
+    }
+    void Attack(Agent a,float heading,bool aim)
+    {
+        if(a.delay>0 || a.heal>0)return;
+        int w=a.weapon;
+        float range=Reach[w],best=range+1;
+        Agent victim=null;
+        foreach(var b in units)
+        {
+            if(b==a || b.hp<=0)continue;
+            var delta=b.p-a.p;float d=delta.Length();
+            if(d>range || d>=best)continue;
+            float facing=V.Dot(delta,Dir(heading))/Max(.01f,d);
+            if(facing<(w<6?-.32f:aim?.993f:.959f) || !Valley.Sight(a.p,b.p))continue;
+            best=d;victim=b;
+        }
+        a.delay=Cadence[w]*(a==Hero?1:1.32f);
+        a.angle=victim==null?heading:Bearing(victim.p-a.p);
+        // Give ranged rivals a visible miss cycle. Sprinting increases evasion.
+        if(victim!=null && a!=Hero && w>=6)
+        {
+            a.attempts++;
+            if(a.attempts%3==1 || (victim.running && a.attempts%2==0))
+            {
+                victim=null;
+                a.angle+=.14f;
+                heading=a.angle;
+            }
+        }
+        a.shot=victim==null?a.p+Dir(heading)*range:victim.p;
+        a.trail=.18f;
+        if(victim!=null)
+        {
+            a.confirm=.22f;
+            Damage(victim,Power[w]*(1+.12f*a.tier)*(a==Hero?1:.76f),a);
+        }
+    }
+    void Decide(int i,Agent a)
+    {
+        a.decide=.25f+(i%4)*.055f;
+        float near=112;
+        a.target=-1;
+        for(int k=0;k<units.Length;k++)
+        {
+            var b=units[k]; if(k==i || b.hp<=0)continue;
+            if(k==0 && time<16 && a.hp==100 && V.Distance(a.p,b.p)>20)continue;
+            float d=V.Distance(a.p,b.p);
+            if(d<near && (!b.low || d<43) && Valley.Sight(a.p,b.p)){near=d;a.target=k;}
+        }
+        a.seek=-1;
+        float centreDist=V.Distance(a.p,centre);
+        if(a.hp<55 && near>10)a.Heal();
+        if(near<2 && a.weapon>=6 && a.spare>=0 && a.spare<6)a.Swap();
+        if(centreDist>radius-35 || (centreDist>130 && time>34 && near>55))
+            a.goal=centre;
+        else if(a.target>=0)
+        {
+            if(a.spare>=0 && ((near>7 && a.weapon<6 && a.spare>=6) || (near<3 && a.weapon>=6 && a.spare<6))) a.Swap();
+            a.goal=units[a.target].p;
+        }
+        else
+        {
+            if(time<38 && (a.spare<0 || a.armour<0))a.seek=Nearby(a,62);
+            a.goal=a.seek>=0?loot[a.seek].p:centre+Dir(i*2.4f+time*.02f)*Min(90,radius*.4f);
+        }
+    }
+    void Walk(Agent a,V input,float dt,bool sprint)
+    {
+        float length=input.Length(); if(length>1)input/=length;
+        a.running=sprint && length>.1f && !a.low && a.energy>1 && a.heal<=0;
+        a.energy=Math.Clamp(a.energy+dt*(a.running?-8:6),0,100);
+        float speed=(a.running?8.5f:a.low?2.3f:5.4f)*(Valley.Water(a.p)?.53f:1);
+        V move=input*(speed*dt),old=a.p;
+        if(!Valley.Block(old+move))a.p+=move;
+        else if(a!=Hero)
+        {
+            float angle=Bearing(move);
+            int sign=((int)(a.stuck/3)%2==0?1:-1);
+            for(int k=1;k<=5;k++)
+            {
+                V q=old+Dir(angle+k*.44f*sign)*speed*dt;
+                if(!Valley.Block(q)){a.p=q;break;}
+            }
+            a.stuck+=dt;
+        }
+        else
+        {
+            if(!Valley.Block(a.p+new V(move.X,0)))a.p.X+=move.X;
+            if(!Valley.Block(a.p+new V(0,move.Y)))a.p.Y+=move.Y;
+        }
+        a.step+=V.Distance(old,a.p);
+        if(old!=a.p && a.trail<=0)a.angle=Bearing(a.p-old);
+    }
+    float ai;
+    public void Tick(V input,float heading,bool sprint,bool aim,bool attack,float dt)
+    {
+        if(Over || dt<=0)return;
+        dt=Min(.08f,dt);time+=dt;ai+=dt;
+        radius=time<45?1600:time<245?1600-(time-45)*7.2f:Max(0,160-(time-245)*2);
+        for(int i=0;i<units.Length && !Over;i++)
+        {
+            var a=units[i];if(a.hp<=0)continue;
+            a.confirm=Max(0,a.confirm-dt);a.delay=Max(0,a.delay-dt);a.hit=Max(0,a.hit-dt);a.trail=Max(0,a.trail-dt);
+            if(a.heal>0 && (a.heal-=dt)<=0){a.hp=Min(100,a.hp+45);a.meds--;}
+            if(V.Distance(a.p,centre)>radius || radius==0)Damage(a,dt*(radius==0?25:time<245?1.6f:6),null);
+            if(a.hp<=0)continue;
             if(i==0)
             {
-                float c=(float)Math.Cos(yaw),s=(float)Math.Sin(yaw);
-                Move(a,side*c+forward*s,forward*c-side*s,dt*4.6f);
+                a.vy-=15*dt;a.jump=Max(0,a.jump+a.vy*dt);
+                if(a.jump==0)a.vy=0;
+                Walk(a,input,dt,sprint);
+                if(aim)a.angle=heading;
+                if(attack)Attack(a,heading,aim);
+                continue;
             }
-            int target=-1;
-            float near=100;
-            for(int j=0;j<6;j++)
-            {
-                var b=units[j];
-                if(i==j || b.hp<=0) continue;
-                float d=a.Range(b.x,b.z);
-                if(d<near && (d>2.3f || Visible(a,b))) { near=d; target=j; }
-            }
-            if(target<0) continue;
-            var enemy=units[target];
-            if(i!=0)
-            {
-                float x=enemy.x,z=enemy.z;
-                if(a.Range(0,0)>radius-.6f){ x=0; z=0; }
-                else if(near>5 && time<9+i*1.6f)
-                {
-                    double patrol=i*Math.PI/3+time*.105;
-                    x=9*(float)Math.Sin(patrol); z=-9*(float)Math.Cos(patrol);
-                }
-                else if(near<2.2f && a.delay>.51f)
-                {
-                    x=a.x+(a.z-enemy.z)*.62f+(a.x-enemy.x)*.7f;
-                    z=a.z-(a.x-enemy.x)*.62f+(a.z-enemy.z)*.7f;
-                }
-                else if(near<1.48f){ x=a.x; z=a.z; }
-                else if(a.hp<55)
-                    foreach(var bag in loot)
-                        if(bag.live && a.Range(bag.x,bag.z)<4 && near>2){ x=bag.x; z=bag.z; break; }
-                // Route around the first obstructing rectangle using its near corner.
-                for(int k=0;k<4;k++)
-                {
-                    float cx=Cover[k,0],cz=Cover[k,1];
-                    for(int n=1;n<=32;n++)
-                    {
-                        float px=a.x+(x-a.x)*n/32,pz=a.z+(z-a.z)*n/32;
-                        if(Math.Abs(px-cx)>=2 || Math.Abs(pz-cz)>=1.4f) continue;
-                        if(Math.Abs(a.x-cx)>=2)
-                        { x=cx+Math.Sign(a.x-cx)*2.25f; z=cz+(a.z+z>=2*cz?1.7f:-1.7f); }
-                        else
-                        { z=cz+Math.Sign(a.z-cz)*1.7f; x=cx+(a.x+x>=2*cx?2.25f:-2.25f); }
-                        break;
-                    }
-                }
-                Move(a,x-a.x,z-a.z,dt*(2.05f+i*.11f));
-            }
-            if((i!=0 || strike) && a.delay<=0 && a.Range(enemy.x,enemy.z)<=(i==0?2.25f:1.8f) && Visible(a,enemy))
-            {
-                a.angle=(float)Math.Atan2(enemy.x-a.x,enemy.z-a.z);
-                a.delay=i==0?.61f:.94f;
-                Damage(target,i==0?23:11,a);
-            }
-            else if(i==0 && strike && a.delay<=0){ a.angle=yaw; a.delay=.61f; }
+            if(ai<.08f)continue;
+            a.decide-=ai;if(a.decide<=0)Decide(i,a);
+            if(a.seek>=0 && Take(a,a.seek)){a.seek=-1;a.decide=0;}
+            var b=a.target>=0?units[a.target]:null;
+            bool close=b!=null && b.hp>0 && V.Distance(a.p,b.p)<Reach[a.weapon]*.92f && Valley.Sight(a.p,b.p);
+            if(close)Attack(a,Bearing(b.p-a.p),false);
+            if(!close || V.Distance(a.p,centre)>radius)
+                Walk(a,a.goal-a.p,ai,V.Distance(a.p,a.goal)>30);
         }
+        if(ai>=.08f)ai=0;
     }
 }
 public sealed class Fingers

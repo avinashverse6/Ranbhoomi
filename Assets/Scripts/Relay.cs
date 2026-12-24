@@ -1,135 +1,162 @@
 using System;
+using System.IO;
+using System.IO.Compression;
 using System.Collections.Generic;
 using V=System.Numerics.Vector2;
 using static System.MathF;
 
+// The 20x20 store is a streaming index. Actual shore, elevation, roads,
+// architecture and plants come from the same metre-scale Blender export.
 public static class Valley
 {
-    public const int Edge=1000, Size=100, Count=20;
-    public static readonly string[] Names={"Kesar Fort","Lotus Ford","Ochre Gate","Neem Bazaar","Copper Hill","Lake Farms","East Watch","Mango Grove","Dawn Court"};
-    public static readonly V[] Sites={new V(-50,-50),new V(350,50),new V(-650,-650),new V(-450,350),new V(-750,750),new V(650,-550),new V(750,650),new V(-250,-550),new V(50,550)};
+    public const int Edge=1000,Size=100,Count=20;
+    public static readonly string[] Names={"Dyers Lane","Bastion","Orchards","Ox Road","Mill","Fishers","Quarry","Pass","Watch"};
+    public static readonly V[] Sites={new V(-350,-186),new V(-543,421),new V(425,196),new V(352,-500),new V(-468,-605),new V(-339,683),new V(648,-127),new V(371,653),new V(-780,7)};
+    public static readonly V[] Bridges={new V(33,-645),new V(-63,-82),new V(-52,404)};
     public struct Prop
     {
         public V p,half;
         public int kind;
-        public Prop(V pos,int type,float x,float z){p=pos;kind=type;half=new V(x,z);}
+        public float angle,z,height;
+        public V axis;
+        public V Local(V p0)
+        {
+            V v=p0-p;
+            return new V(v.X*axis.X+v.Y*axis.Y,v.Y*axis.X-v.X*axis.Y);
+        }
     }
     public static readonly List<Prop>[] Tiles=new List<Prop>[400];
+    static readonly List<Prop>[] obstacles=new List<Prop>[10000];
     public static V Centre(int i)=>new V(i%20*100-950,i/20*100-950);
     public static int Tile(V p)=>Math.Clamp((int)((p.X+1000)/100),0,19)+20*Math.Clamp((int)((p.Y+1000)/100),0,19);
-    public static bool Bridge(float z)=>Abs(z-400*Round(z/400))<=5;
-    public static bool Ghat(V p)
-    {
-        float z=p.Y-400*Round(p.Y/400);
-        return p.X>=173.15f && p.X<=190.15f && z>=12.5f && z<=35.5f;
-    }
-    public static bool Water(V p)=>Abs(p.X-200)<15 && !Bridge(p.Y);
-    public static readonly V Well=new V(-780,750);
-    public static float WellDistance(V p)=>Max(Abs(p.X-Well.X),Abs(p.Y-Well.Y));
-    public static float Height(float x,float z)
-    {
-        float d=WellDistance(new V(x,z));
-        if(d<=20)return Raw(Well.X,Well.Y)-Max(0,15-d)*.32f;
-        return Raw(x,z);
-    }
-    static float Raw(float x,float z)
-    {
-        float bank=Abs(x-200);
-        float h=17*Sin(x*.009f)*Cos(z*.008f)+8*Sin((x+z)*.017f)+2*Sin(z*.038f)*Cos(x*.037f);
-        return (h+28)*Math.Clamp((bank-20)/150,0,1)-Math.Clamp((20-bank)*.32f,0,3);
-    }
-    public static float Ground(V p)
-    {
-        if(Abs(p.X-200)<20 && Bridge(p.Y)) return .25f;
-        if(Ghat(p))return Height(174+Floor((p.X-173.15f)/1.7f)*1.7f,400*Round(p.Y/400)+24)+.06f;
-        float wd=WellDistance(p);
-        if(wd<15)return Raw(Well.X,Well.Y)-MathF.Floor((15-wd)/1.5f)*.48f;
-        // Same diagonal and spacing as the terrain triangles.
-        float x=Floor(p.X/5)*5,z=Floor(p.Y/5)*5,u=(p.X-x)/5,v=(p.Y-z)/5;
-        float h=Height(x+5,z)*u+Height(x,z+5)*v;
-        if(u+v<=1) h+=Height(x,z)*(1-u-v);
-        else h=Height(x+5,z)*(1-v)+Height(x,z+5)*(1-u)+Height(x+5,z+5)*(u+v-1);
-        return Max(h,-1.45f);
-    }
+    static int Sector(float x)=>Math.Clamp((int)((x+1000)/20),0,99);
+    static List<Prop> Local(V p)=>obstacles[Sector(p.X)+100*Sector(p.Y)];
+    static readonly byte[] grid;
+    public static readonly byte[] Furniture;
+    public static readonly int[] Counts=new int[400];
+    static readonly byte[][] chunks=new byte[400][];
+    static BinaryReader Decode(byte[] data)=>new BinaryReader(new DeflateStream(new MemoryStream(data),CompressionMode.Decompress));
+    public static BinaryReader Chunk(int i)=>Decode(chunks[i]);
     static Valley()
     {
-        var rng=new Random(848);
-        for(int i=0;i<400;i++)
+#if UNITY_5_3_OR_NEWER
+        byte[] bytes=UnityEngine.Resources.Load<UnityEngine.TextAsset>("Dhara").bytes;
+#else
+        byte[] bytes=File.ReadAllBytes("Assets/Resources/Dhara.bytes");
+#endif
+        using var r=Decode(bytes);
+        if(r.ReadUInt32()!=0x32524844)throw new InvalidDataException("Dhara format");
+        grid=r.ReadBytes(501*501*7);
+        for(int i=0;i<Tiles.Length;i++)Tiles[i]=new List<Prop>();
+        for(int i=0;i<obstacles.Length;i++)obstacles[i]=new List<Prop>();
+        int count=r.ReadInt32();
+        for(int i=0;i<count;i++)
         {
-            var list=Tiles[i]=new List<Prop>();
-            var c=Centre(i);
-            int town=Array.IndexOf(Sites,c);
-            if(town>=0)
-            {
-                // 6 open hall, 7 camp, 8 broken arch, 9 stepwell, 10 riverside terrace.
-                void Add(float x,float z,int k,float w,float d)=>list.Add(new Prop(c+new V(x,z),k,w,d));
-                if(town==4)Add(-30,0,9,15,15);
-                foreach(int x in new[]{-1,1}) foreach(int z in new[]{-1,1})
-                {
-                    switch(town)
-                    {
-                        case 0:
-                            Add(x*21,z*20,x==z?2:6,6,5); Add(x*36,z*34,3,5,5);
-                            Add(x*40,z*19,4,1,12);Add(x*22,z*39,4,12,1);
-                            break;
-                        case 1:
-                            Add(x*25,z*11,6,8,4);Add(x*34,z*34,1,5,5);
-                            Add(x*11,z*23,7,4,4);break;
-                        case 2:
-                            Add(x*18,z*19,8,7,2);Add(x*33,z*29,8,5,2);
-                            Add(x*23,z*36,5,2,2);break;
-                        case 3:
-                            Add(x*17,z*14,6,6,5);Add(x*17,z*29,6,6,5);
-                            Add(x*36,z*22,1,6,8);break;
-                        case 4:
-                            if(x>0){Add(24,z*20,3,4,4);Add(37,z*9,7,4,4);}
-                            Add(x*25,z*35,8,7,2);break;
-                        case 5:
-                            Add(x*37,z*29,1,5,5);Add(x*23,z*13,7,4,4);
-                            Add(x*34,z*15,5,2,2);break;
-                        case 6:
-                            Add(x*25,z*25,3,4,4);Add(x*31,z*6,7,4,4);
-                            Add(x*14,z*19,7,4,4);break;
-                        case 7:
-                            for(int j=0;j<4;j++)Add(x*(18+6*j),z*(12+j*6),0,.48f,.48f);
-                            Add(x*18,z*31,6,6,4);break;
-                        default:
-                            Add(x*28,z*22,2,7,6);Add(x*15,z*12,8,5,2);
-                            Add(x*13,z*35,3,4,4);break;
-                    }
-                    if(town!=4)Add(x*12,z*39,0,.48f,.48f);
-                    if(town==0 || town==5 || town==1)Add(x*11,z*14,0,.48f,.48f);
-                    if(town==0 || town==2)Add(x*33,z*9,0,.48f,.48f);
-                }
-            }
-            else
-            {
-                if(c.X==150 && Bridge(c.Y-50))list.Add(new Prop(c+new V(32,-26),10,9,12));
-                bool forest=i%5==1 || i%7==0;
-                for(int j=0;j<(forest?33:9);j++)
-                {
-                    V p=c+new V(rng.Next(-43,44),rng.Next(-43,44));
-                    if(Abs(p.X-200)<30 || Abs(p.X-c.X)<5 || Abs(p.Y-c.Y)<5) continue;
-                    if(j==0 && i%3==0) list.Add(new Prop(p,1,5,4));
-                    else if(j%6==1) list.Add(new Prop(p,5,1.6f,1.6f));
-                    else list.Add(new Prop(p,0,.48f,.48f));
-                }
-            }
+            var o=new Prop{kind=r.ReadByte(),p=new V(r.ReadSingle(),r.ReadSingle()),z=r.ReadSingle(),
+                half=new V(r.ReadSingle(),r.ReadSingle()),angle=r.ReadSingle(),height=r.ReadSingle()};
+            o.axis=new V(Cos(o.angle),Sin(o.angle));
+            Tiles[Tile(o.p)].Add(o);
+            if(o.kind==2||o.kind==3||o.kind==4||o.kind==10)continue;
+            float w=o.kind==0?2:o.half.Length()+2;
+            Register(o,w);
         }
+        Furniture=r.ReadBytes(r.ReadInt32()*21);
+        for(int i=0;i<400;i++){
+            Counts[i]=r.ReadInt32();chunks[i]=r.ReadBytes(r.ReadInt32());
+        }
+        // Ring segments, bastions and court piers mirror the approved model.
+        var fort=Sites[1];
+        for(int j=0;j<36;j++)
+        {
+            if(j==5||j==6||j==25||j==26||j==32||j==33)continue;
+            float a=j*PI/18;V dir=new V(Cos(a),Sin(a));
+            V p=fort+dir*64;
+            Register(new Prop{p=p,axis=dir,half=new V(2,6.15f),kind=20},9);
+            if(j==0||j==4||j==7||j==12||j==18||j==24||j==27||j==31||j==34)
+                Register(new Prop{p=p,kind=21},10);
+        }
+        foreach(int angle in new[]{55,255,325}){
+            float a=angle*PI/180;
+            V dir=new V(Cos(a),Sin(a));
+            for(int sign=-1;sign<=1;sign+=2)
+                Register(new Prop{p=fort+dir*64+new V(-dir.Y,dir.X)*(sign*8.9f),axis=dir,half=new V(2.55f,2.8f),kind=20},6);
+        }
+        for(int j=-3;j<=3;j++)for(int sign=-1;sign<=1;sign+=2)
+            Register(new Prop{p=new V(-588+sign*4.95f,421+j*5.3f),axis=V.UnitX,half=new V(.53f),kind=20},3);
+        Register(new Prop{p=new V(-586.8f,412),axis=V.UnitX,half=new V(1.2f,4.4f),kind=20},7);
+    }
+    static void Register(Prop o,float w)
+    {
+        for(int j=Sector(o.p.Y-w);j<=Sector(o.p.Y+w);j++)
+        for(int i=Sector(o.p.X-w);i<=Sector(o.p.X+w);i++)obstacles[j*100+i].Add(o);
+    }
+    static int Index(float x,float y)=>7*(Math.Clamp((int)((x+1002)*.25f),0,500)+501*Math.Clamp((int)((y+1002)*.25f),0,500));
+    static float H(int i)=>unchecked((short)(grid[i]|grid[i+1]<<8))*.01f;
+    public static int Tint(float x,float y){
+        int i=Index(x,y);return grid[i+2]<<16|grid[i+3]<<8|grid[i+4];
+    }
+    public static int Zone(V p)=>grid[Index(p.X,p.Y)+5];
+    static float Sample(float x,float y,bool limit)
+    {
+        x=Math.Clamp((x+1000)*.25f,0,499.9999f);y=Math.Clamp((y+1000)*.25f,0,499.9999f);
+        int i=7*((int)x+501*(int)y);
+        x-=(int)x;y-=(int)y;
+        int j=x+y<=1?i:i+3514;
+        int dx=j==i?7:-7,dy=j==i?3507:-3507;
+        if(j!=i){x=1-x;y=1-y;}
+        float a=limit?grid[j+6]-100:H(j),b=limit?grid[j+dx+6]-100:H(j+dx),c=limit?grid[j+dy+6]-100:H(j+dy);
+        return a+(b-a)*x+(c-a)*y;
+    }
+    public static float Height(float x,float y)=>Sample(x,y,false);
+    public static bool Inside(V p,float pad=0)=>Abs(p.X)<999 && Abs(p.Y)<999 && Sample(p.X,p.Y,true)>5+pad;
+    public static bool Bridge(V p){
+        foreach(var b in Bridges)if(Abs(p.X-b.X)<=57 && Abs(p.Y-b.Y)<=3.94f)return true;
+        return false;
+    }
+    public static bool Jetty(V p)=>p.X>=-107 && p.X<=-90.6f && Abs(p.Y+101)<1.55f;
+    public static bool Water(V p)=>!Bridge(p)&&!Jetty(p)&&Height(p.X,p.Y)<0;
+    public static float Ground(V p)
+    {
+        if(Bridge(p))return 2.58f;
+        float h=Max(-.64f,Height(p.X,p.Y));
+        if(Jetty(p))return Max(h,.88f);
+        if(Abs(p.X+588)<6 && Abs(p.Y-421)<17.5f)h=78.29f;
+        foreach(var o in Local(p))if(o.kind==6)
+        {
+            V q=o.Local(p);
+            if(Abs(q.X)<o.half.X+.14f && Abs(q.Y)<o.half.Y+.15f)return o.z+.31f;
+            if(Abs(q.X)<1.4f && Abs(q.Y)<o.half.Y+1.1f)h=Max(h,o.z+.15f);
+        }
+        return h;
     }
     public static bool Block(V p,float pad=.38f)
     {
-        if(Abs(p.X)>Edge-pad || Abs(p.Y)>Edge-pad) return true;
-        foreach(var o in Tiles[Tile(p)])
-            {
-                float x=Abs(p.X-o.p.X),z=Abs(p.Y-o.p.Y);
-                if(o.kind==9 && Abs(x-13.7f)<.77f+pad && Abs(z-13.7f)<.77f+pad)return true;
-                if(x>=o.half.X+pad || z>=o.half.Y+pad || o.kind>=9)continue;
-                if(o.kind==6 && x<o.half.X-.55f-pad && (z<o.half.Y-.48f-pad || x<1.65f-pad))continue;
-                if(o.kind==8 && x<o.half.X-1.55f-pad)continue;
-                return true;
+        if(!Inside(p,pad))return true;
+        foreach(var b in Bridges)if(Abs(p.X-b.X)<54 && Abs(Abs(p.Y-b.Y)-3.78f)<.13f+pad)return true;
+        foreach(var o in Local(p))
+        {
+            if(o.kind==11)continue;
+            if(o.kind==0 || o.kind==21){
+                float r=(o.kind==0?.35f:7.57f)+pad;
+                if(V.DistanceSquared(p,o.p)<r*r)return true;
+                continue;
             }
+            V q=o.Local(p);float x=Abs(q.X),z=Abs(q.Y);
+            if(x>=o.half.X+pad+.18f||z>=o.half.Y+pad+.18f)continue;
+            if(o.kind==6 && x<o.half.X-.18f-pad && (z<o.half.Y-.18f-pad || x<.76f-pad))continue;
+            return true;
+        }
         return false;
+    }
+    public static V Clear(V p)
+    {
+        if(!Block(p,.7f)&&!Water(p))return p;
+        for(int r=1;r<=640;r+=r>40?10:2)for(int k=0;k<24;k++)
+        {
+            V q=p+Battle.Dir(k*(PI/12))*r;
+            if(!Block(q,.7f)&&!Water(q))return q;
+        }
+        return Sites[0];
     }
     public static bool Sight(V a,V b)
     {
@@ -188,31 +215,42 @@ public sealed class Battle
     public Battle(int seed,int site,int rivals=15)
     {
         rng=new Random(seed);
-        centre=Valley.Sites[rng.Next(2)];
+        centre=Valley.Clear(Valley.Sites[rng.Next(2)*2]);
         units=new Agent[alive=1+Math.Clamp(rivals,1,50)];
         for(int i=0;i<units.Length;i++)
         {
-            var loc=Valley.Sites[(site+i)%Valley.Sites.Length];
-            V p=loc+new V(0,i==0?-9:i<9?8:34);
-            if(i==1)p=Valley.Sites[site]+new V(0,100);
-            if(i>=9)
-            {
-                int tile=(i*37)%400;
-                while(Array.IndexOf(Valley.Sites,Valley.Centre(tile))>=0)tile=(tile+1)%400;
-                p=Valley.Centre(tile);
-            }
+            V loc=Valley.Sites[(site+i)%9];
+            if(i==1)loc=Valley.Sites[site]+new V(0,96);
+            if(i>=9)loc+=Dir(i*2.4f)*(48+i*2);
+            V p=Valley.Clear(loc);
             units[i]=new Agent{p=p,goal=p,weapon=i%6,decide=i*.019f};
         }
-        for(int i=0;i<400;i++)
-        {
-            V p=Valley.Centre(i);
-            loot.Add(new Drop(p,rng.Next(15),Grade()));
-            if(Array.IndexOf(Valley.Sites,p)>=0)
-                for(int k=0;k<15;k++) loot.Add(new Drop(p+new V((k%3-1)*6,(k/3-2)*6),k,Grade()));
+        loot.Add(new Drop(Hero.p,6,1));
+        for(int i=0;i<400;i++){
+            V p=Valley.Centre(i)+new V(rng.Next(-25,26),rng.Next(-25,26));
+            if(Valley.Inside(p))loot.Add(new Drop(Valley.Clear(p),rng.Next(15),Grade()));
         }
+        foreach(var p in Valley.Sites)for(int k=0;k<15;k++)
+            loot.Add(new Drop(Valley.Clear(p+new V((k%3-1)*8,(k/3-2)*8)),k,Grade()));
         foreach(var tile in Valley.Tiles)foreach(var o in tile)
-            if(o.kind==6 || o.kind==8 || o.kind==9)loot.Add(new Drop(o.p,rng.Next(6,15),2));
-        loot.Add(new Drop(Hero.p+new V(0,1),6,1));
+            if(o.kind==6)loot.Add(new Drop(Valley.Clear(o.p),rng.Next(6,15),2));
+    }
+    // Select a crossing by total approach length, then commit through its rails.
+    public V Route(V p,V target)
+    {
+        foreach(var bridge in Valley.Bridges)
+            if(Abs(p.Y-bridge.Y)<3.3f && Abs(p.X-bridge.X)<59 && Abs(target.X-bridge.X)>62)
+                return bridge+new V(Sign(target.X-bridge.X)*64,0);
+        if(p.X*target.X>=0 || Abs(p.X-target.X)<150)return target;
+        float best=float.MaxValue;V gate=target;
+        foreach(var b in Valley.Bridges){
+            float cost=V.Distance(p,b)+V.Distance(target,b);
+            if(cost<best){best=cost;gate=b;}
+        }
+        float side=Sign(target.X);
+        if((p.X-gate.X)*side>57)return target;
+        if(Abs(p.Y-gate.Y)<2.5f && Abs(p.X-gate.X)<67)return gate+new V(side*64,0);
+        return gate-new V(side*60,0);
     }
     int Grade(){int n=rng.Next(100);return n<55?0:n<84?1:n<97?2:3;}
     public int Nearby(Agent a,float range)
@@ -315,7 +353,7 @@ public sealed class Battle
         if(a.hp<55 && near>10)a.Heal();
         if(near<2 && a.weapon>=6 && a.spare>=0 && a.spare<6)a.Swap();
         if(centreDist>radius-35 || (centreDist>130 && time>34 && near>55))
-            a.goal=centre;
+            a.goal=Route(a.p,centre);
         else if(a.target>=0)
         {
             if(a.spare>=0 && ((near>7 && a.weapon<6 && a.spare>=6) || (near<3 && a.weapon>=6 && a.spare<6))) a.Swap();
@@ -324,7 +362,7 @@ public sealed class Battle
         else
         {
             if(time<38 && (a.spare<0 || a.armour<0))a.seek=Nearby(a,62);
-            a.goal=a.seek>=0?loot[a.seek].p:centre+Dir(i*2.4f+time*.02f)*Min(90,radius*.4f);
+            a.goal=a.seek>=0?loot[a.seek].p:Route(a.p,centre+Dir(i*2.4f+time*.02f)*Min(90,radius*.4f));
         }
     }
     void Walk(Agent a,V input,float dt,bool sprint)
@@ -334,7 +372,7 @@ public sealed class Battle
         a.energy=Math.Clamp(a.energy+dt*(a.running?-8:6),0,100);
         float speed=(a.running?8.5f:a.low?2.3f:5.4f)*(Valley.Water(a.p)?.53f:1);
         V move=input*(speed*dt),old=a.p;
-        if(!Valley.Block(old+move))a.p+=move;
+        if(!Valley.Block(old+move) && !Valley.Block(old+move*.5f))a.p+=move;
         else if(a!=Hero)
         {
             float angle=Bearing(move);
@@ -342,7 +380,7 @@ public sealed class Battle
             for(int k=1;k<=5;k++)
             {
                 V q=old+Dir(angle+k*.44f*sign)*speed*dt;
-                if(!Valley.Block(q)){a.p=q;break;}
+                if(!Valley.Block(q) && !Valley.Block((old+q)*.5f)){a.p=q;break;}
             }
             a.stuck+=dt;
         }

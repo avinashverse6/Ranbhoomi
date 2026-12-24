@@ -179,18 +179,13 @@ public sealed class Courtyard : MonoBehaviour
         for(int i=0;i<terrain.Length;i++)
         {
             V p=new V(i%256-128,i/256-128)*7.8125f;
-            float h=Valley.Ground(p);
-            int tile=Valley.Tile(p);
-            terrain[i]=Valley.Water(p)?new Color32(58,150,177,255):
-                Valley.Tiles[tile].Count>20?new Color32(41,84,62,255):
-                Color32.Lerp(new Color32(92,123,71,255),new Color32(192,155,102,255),h/51);
+            int c=Valley.Tint(p.X,p.Y);
+            terrain[i]=!Valley.Inside(p)?new Color32(28,75,91,255):Valley.Water(p)?new Color32(58,150,177,255):
+                new Color32((byte)(c>>16),(byte)(c>>8),(byte)c,255);
         }
-        for(int i=0;i<400;i++)foreach(var o in Valley.Tiles[i])
-        {
-            if(o.kind==0 || o.kind==5)continue;
-            terrain[MapIndex(o.p)]=new Color32(95,62,36,255);
-        }
-        for(int i=-2;i<=2;i++)for(int j=-3;j<=3;j++)terrain[MapIndex(new V(200,i*400))+j]=new Color32(241,194,115,255);
+        foreach(var tile in Valley.Tiles)foreach(var o in tile)
+            if(o.kind==6)terrain[MapIndex(o.p)]=new Color32(95,62,36,255);
+        foreach(var b in Valley.Bridges)for(int j=-7;j<=7;j++)terrain[MapIndex(b)+j]=new Color32(241,194,115,255);
         foreach(var p in Valley.Sites)for(int j=-3;j<=3;j++)for(int k=-3;k<=3;k++)
             terrain[MapIndex(p)+j+k*256]=new Color32(241,194,115,255);
     }
@@ -402,7 +397,7 @@ public sealed class Courtyard : MonoBehaviour
                 Box(new Rect(L+W*.1f,56,W*.2f,2),gold);
                 Text(new Rect(L,60,W*.4f,64),"RANBHOOMI",34);
                 GUI.color=gold;
-                Text(new Rect(L,118,W*.4f,35),"THE NINE VALLEYS",18);GUI.color=Color.white;
+                Text(new Rect(L,118,W*.4f,35),"DHARA VALLEY",18);GUI.color=Color.white;
                 Text(new Rect(L,423,W*.4f,58),played+" matches   /   "+wins+" wins   /   Best "+best);
             }
             float w=W*.34f;
@@ -440,7 +435,7 @@ public sealed class Courtyard : MonoBehaviour
             }
             if(!draw && rect.Contains(pt))
             {
-                marker=new V(pt.x-C,rect.center.y-pt.y)*(2000/462f);marked=true;Show(Page.Match);return true;
+                marker=Valley.Clear(new V(pt.x-C,rect.center.y-pt.y)*(2000/462f));marked=true;Show(Page.Match);return true;
             }
             if(Button(C-166,480,332,52,"Clear marker   /   Return")){marked=false;Show(Page.Match);return true;}
             return false;

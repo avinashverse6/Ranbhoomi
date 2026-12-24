@@ -16,38 +16,9 @@ public sealed class Market
     public static readonly List<Piece> Pieces=new List<Piece>();
     static Market()
     {
-        foreach(var tile in Valley.Tiles)
-        foreach(var o in tile)
-        {
-            var c=o.p;float w=o.half.X,d=o.half.Y;
-            void Put(int id,float x,float z,float scale,float angle=0,float height=0)
-            {
-                V p=c+new V(x,z);
-                Pieces.Add(new Piece{kind=id,at=Carving.Pos(p)+Vector3.up*height,yaw=angle,size=scale});
-            }
-            if(o.kind==6)
-            {
-                Put(2,3,0,2.05f,90);
-                Put(1,2.08f,.5f,2.4f,17);
-                Put(3,3,0,1.23f,32,1.095f);
-                Put(4,3,.63f,1.41f,18,1.095f+Valley.Ground(c+new V(3,0))-Valley.Ground(c+new V(3,.63f)));
-                Put(6,-w+1.4f,1,1.3f);
-                Put(0,-w+1.4f,-.2f,1.6f);
-                Put(7,-w+2.1f,1.8f,1.21f);
-                Put(8,w-.98f,-1.25f,1.67f,90);
-                Put(4,-2,-d-1,2.41f);
-            }
-            if(o.kind==1 || o.kind==2)
-            {
-                Put(5,0,-d-.15f,1.03f);
-                Put(6,2.4f,-d-.68f,1.15f);
-                Put(7,-2.4f,-d-.61f,1.2f);
-                Put(0,-w-.71f,1,1.68f,77);
-            }
-            if(o.kind==7){Put(3,-1,-d-.5f,1.7f);Put(4,1,-d-.8f,2.1f);}
-            if(o.kind==8 || o.kind==5)Put(9,w+.56f,d+.64f,3,42,-.08f);
-            if(o.kind==10)for(int j=0;j<10;j++)Put(9,8,j*2-9,2+j%3,j*39,-.17f);
-        }
+        using var r=new BinaryReader(new MemoryStream(Valley.Furniture));
+        while(r.BaseStream.Position<r.BaseStream.Length)
+            Pieces.Add(new Piece{kind=r.ReadByte(),at=new Vector3(r.ReadSingle(),r.ReadSingle(),r.ReadSingle()),yaw=r.ReadSingle(),size=r.ReadSingle()});
     }
     readonly Material[] paint=new Material[10];
     readonly Mesh[] shapes=new Mesh[10];

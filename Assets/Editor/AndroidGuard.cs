@@ -23,6 +23,7 @@ public sealed class AndroidGuard : IPreprocessBuildWithReport, IPostGenerateGrad
     {
         if(report.summary.platform!=BuildTarget.Android) return;
         var files=ArtFiles();
+        if(AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Resources/Dhara.bytes")==null)throw new BuildFailedException("Missing Dhara pack.");
         if(files.Length!=32)throw new BuildFailedException("Expected 32 surface and prop images.");
         long pixels=0;
         foreach(string path in files)
@@ -73,7 +74,7 @@ public sealed class AndroidGuard : IPreprocessBuildWithReport, IPostGenerateGrad
     {
         if(report.summary.platform!=BuildTarget.Android) return;
         var packed=report.packedAssets.SelectMany(a=>a.contents).ToArray();
-        var expected=ArtFiles().Concat(programs.Select(n=>"Assets/Resources/"+n+".shader"));
+        var expected=ArtFiles().Concat(new[]{"Assets/Resources/Dhara.bytes"}).Concat(programs.Select(n=>"Assets/Resources/"+n+".shader"));
         long total=0;
         foreach(var path in expected)
         {

@@ -40,7 +40,11 @@ Shader "Ranbhoomi/Sandstone" {
   float2 p=i.world.xz;
   float3 c=i.shade.rgb;
   // Vertex colour carries the base value even if all textures return zero.
-  if(tag<.40){
+  if(tag>.368 && tag<.395){
+   float rib=frac(uv.x*5.2);
+   float seam=frac(i.world.y*6.4);
+   c*=(.76+.42*tex2D(_Red,uv*.43).rgb)*(.81+.19*smoothstep(.0,.16,seam))*(.87+.13*sin(rib*6.283));
+  }else if(tag<.40){
    float3 block=lerp(tex2D(_Mason,uv*.23).rgb,tex2D(_Red,uv*.172).rgb,smoothstep(-75.0,225.0,p.x));
    float2 normalXY=tex2D(_Relief,uv*.23).rg-float2(.5,.5);
    c*=.56+block*(1.02+dot(normalXY,float2(.36,.32)));

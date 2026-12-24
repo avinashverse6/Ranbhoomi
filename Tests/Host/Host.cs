@@ -166,11 +166,11 @@ class Smoke
  for(int i=0;i<400;i++){
  gen.Build(i,mesh);peak=Math.Max(peak,mesh.vertices.Length);
  BinaryWriter file;
- if(Math.Abs(i%20-9)<=1 && Math.Abs(i/20-9)<=1)file=fort;
+ if(Math.Abs(i%20-6)<=1 && Math.Abs(i/20-8)<=1)file=fort;
  else if(Math.Abs(i%20-2)<=1 && Math.Abs(i/20-17)<=1)file=well;
  else if(Math.Abs(i%20-12)<=1 && Math.Abs(i/20-10)<=1)file=river;
  else continue;
- for(int j=0;j<mesh.vertices.Length;j++){
+ foreach(int j in mesh.triangles){
  var v=mesh.vertices[j];var c=mesh.colors32[j];file.Write(v.x);file.Write(v.y);file.Write(v.z);file.Write(c.r);file.Write(c.g);file.Write(c.b);file.Write(c.a);file.Write(mesh.uv[j].x);file.Write(mesh.uv[j].y);}
  }
  Console.WriteLine("400 districts, max vertices "+peak);

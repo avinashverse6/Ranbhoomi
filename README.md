@@ -1,10 +1,10 @@
-# Ranbhoomi • The Nine Valleys
+# Ranbhoomi • Dhara Valley
 
-Unity 6000.3.22f1 Android source candidate 0.5.1. The earlier [relay](https://github.com/avinashverse6/Ranbhoomi/commit/f542037a463017334c17e7d09153b8868eb84090) and [fort](https://github.com/avinashverse6/Ranbhoomi/commit/91b668259cda412e3e07d9c84c82f78c521f2868) ran on the owner's Galaxy M02s. This expanded version still needs Unity compilation and a device test.
+Unity 6000.3.22f1 Android source candidate 0.6.0. The earlier [relay](https://github.com/avinashverse6/Ranbhoomi/commit/f542037a463017334c17e7d09153b8868eb84090) and [fort](https://github.com/avinashverse6/Ranbhoomi/commit/91b668259cda412e3e07d9c84c82f78c521f2868) ran on the owner's Galaxy M02s. This expanded version still needs Unity compilation and a device test.
 
-[Android renderer investigation, GLES preview and hand inspection](Docs/AndroidRendering.md)
+[Historical Android renderer investigation, GLES preview and hand inspection](Docs/AndroidRendering.md)
 
-[View the Blender asset gallery](Docs/README.md) · [Asset credits and hashes](ASSET_LICENSES.md)
+[Earlier Blender asset gallery](Docs/README.md) · [Asset credits and hashes](ASSET_LICENSES.md)
 
 ## Play
 
@@ -27,22 +27,21 @@ Install the resulting APK from your private build history. Test in airplane mode
 python3 Tests/SourceCheck.py
 dotnet run --project Tests/Check.csproj
 dotnet run --project Tests/Host/Host.csproj
-blender -b -P Tools/GuardPreview.py
-blender -b -P Tools/FortPreview.py
+python3 Tests/Surface.py
 ~~~
 
-Use .NET 8 and Blender 4.3. The host harness runs the actual Courtyard methods with fake Unity device, timing, transform and draw APIs. Its temporary triangle dump feeds the fort preview. The previews go into Docs. They use Blender lighting and simplified materials. They are not Unity screenshots. The host tests cannot validate Unity API availability, importing, shaders, actual skinning, touch latency, signing or Android performance.
+Use .NET 8 and Linux with Mesa EGL, NumPy, Pillow and PyOpenGL. The host exercises Courtyard with simulated Unity APIs including Resources.Load. Surface.py translates the fragment calculations for software GLES and consumes the host triangle dump. Run it after Host. These checks do not validate Unity import, shader cross-compilation, device touch latency or Android performance.
 
-## Scope and limits
+## Dhara source and scope
 
-* 2,000 × 2,000 metres, 400 deterministic districts, nine named sites, five bridges, 571 starting caches, two possible shrinking-zone centres. The client recycles up to 25 district meshes and 32 visible loot displays. View distance 191 m. Each district fits 16-bit indices. AI decisions run less often than movement. Simulation supports 50 rivals for tests only.
-* [Character and surface sources](ASSET_LICENSES.md) include CC0 human topology, a custom rig and two mesh resolutions, and 22 scene maps plus ten prop maps with Android import settings. A sampled normal map adds inexpensive relief to stone. The rig blends procedural idle, stride, sprint, crouch, airborne and attack poses. Eighteen halls and sixteen archways allow passage. Remaining houses, towers and tents provide exterior cover. Landmark plans vary, but the scenery still repeats and gear is stylized. Watch for clothing seams, camera clipping, crowd overlap, navigation stalls and terrain intersections. No audio, network, ads, analytics or account dependency in gameplay.
-* Standalone flood test reached 157,986 samples with all 400 centres accessible. Tests cover pickups, healing, swap, jumping, game outcomes and seeded matches. Maximum generated district was 40,632 vertices. These are host checks, not measurements of mobile frame rate or RAM. This is an integration candidate, not a stable release.
-
+* The [Blender source credits](Docs/DharaSources.md) supplement [the runtime kit](ASSET_LICENSES.md). The prebuilt Dhara.bytes in Resources is sufficient for Unity. Re-export requires the separate original packed Dhara.blend and adjacent basin.npz. To regenerate the latter, run Tools/DharaLand.py with NumPy, Pillow and SciPy in a separate working directory. From this repository run `blender -b /path/to/Dhara.blend --python-exit-code 1 -P Tools/DharaBake.py`. This creates a coastal master in the temporary folder and replaces the district pack. Keep the original master for subsequent exports.
+* The 2 km square survey now surrounds a winding coast. The playable mask spans approximately 1,912 by 1,900 m and covers 2.69 square km including inland water at 4 m sampling. The corners are sea. Roads, field colours, terrain triangles, shore limits and the map share the same survey. Three timber crossings, nine starts, two final circles, seeded outdoor supplies and interior loot replace the grid layout. The AI uses bridge waypoints and local avoidance. It can still get stuck at doors or wade across water.
+* 363,974 architectural triangles are packed by centroid into 400 separately compressed districts. Up to 25 meshes are active. Districts peaked at 41,689 vertices in the host. The 5 m flood with one-metre substeps reached 106,893 samples including approaches to all sites. The test includes 99 ground-floor passages and three full deck lanes. Collision uses simplified footprints. Upper floors are scenery. Canopies and crops use crossed cards. The mobile conversion omits individual field rails and simplifies rocks and furniture.
+* The host checks 5, 15, 30 and 50 opponents, plus twelve simulated full matches across four seeds at three time steps. Only 5, 15 and 30 are selectable. Simulation timing is unrelated to Android frame rate. No audio, network, tracking or accounts are needed.
 
 ## Valley craft
 
-Three sets of face and body proportions share an eleven-joint rig. Each has its own distant mesh. The new landscape shader blends grass, mud, rocky slopes and a pebble shore. Wind moves the baked foliage cards. Water uses scrolling ripples and a sky sample. A pool of 36 displays draws nearby set dressing from 1,678 placements within a 62 m search radius. Decorative furniture and closed doors have no independent collision or interactions. The two entrances in each caravan hall stay open.
+Three sets of face and body proportions share an eleven-joint rig. Each has its own distant mesh. The new landscape shader blends grass, mud, rocky slopes and a pebble shore. Wind moves the baked foliage cards. Water uses scrolling ripples and a sky sample. A pool of 36 displays draws nearby set dressing from 1,164 placements within a 62 m search radius. Decorative furniture and closed doors have no independent collision or interactions. The two entrances in each house stay open.
 
 ## Device risks to check before release
 

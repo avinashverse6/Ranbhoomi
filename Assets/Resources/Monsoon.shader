@@ -37,15 +37,14 @@ Shader "Ranbhoomi/Monsoon" {
   float3 c=i.shade.rgb;
   if(tag<.02){
    float grain=tex2D(_Earth,p*.017).r;
-   float2 lane=abs(frac((p+2.4*sin(p.yx*.09))*.01)*100.0-50.0);
-   float track=1.0-smoothstep(1.1,3.4,min(lane.x,lane.y)+grain*1.87);
-   float slope=smoothstep(.024,.088,i.data.y+grain*.025);
-   float shore=1.0-smoothstep(17.0,27.0,abs(p.x-200.0)+grain*4.0);
+   float track=smoothstep(.035,.14,c.r-c.g);
+   float slope=smoothstep(.035,.19,i.data.y+grain*.02);
+   float shore=1.0-smoothstep(.2,2.5,i.world.y);
    float3 grass=float3(.19,.27,.12)+.63*tex2D(_Meadow,p*.18).rgb+.19*tex2D(_Land,p*.044).rgb;
    float3 dirt=float3(.32,.21,.14)+.65*tex2D(_Earth,p*.117).rgb+.18*tex2D(_Leaf,p*.12).rgb;
    float3 dry=lerp(grass,dirt,saturate(track+.23*grain));
    dry=lerp(dry,float3(.24,.22,.20)+.75*tex2D(_Slope,p*.104).rgb,slope*.88);
-   c*=lerp(dry,float3(.28,.25,.21)+.71*tex2D(_Stone,p*.184).rgb,shore);
+   c*=.47+.85*lerp(dry,float3(.28,.25,.21)+.71*tex2D(_Stone,p*.184).rgb,shore);
   }else{
    float2 rip=tex2D(_Slope,p*.07+_Time.y*.013).rg-tex2D(_Slope,p.yx*.15-_Time.y*.022).gb;
    float3 sky=tex2D(_Sky,float2(.48,.61)+rip*.05).rgb;

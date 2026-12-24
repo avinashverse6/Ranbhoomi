@@ -84,7 +84,7 @@ sheet=Image.new('RGB',(64*12,128))
 for row in (False,True):
  for k,img in enumerate(im for black,im in tiles if black==row):
   sheet.paste(img,(k*64,int(row)*64))
-sheet.resize((1536,256),Image.Resampling.NEAREST).save('Docs/Surface-GLES.jpg',quality=96)
+sheet.resize((1536,256),Image.Resampling.NEAREST).save('/tmp/Surface-GLES.jpg',quality=96)
 
 # Perspective integration using the geometry emitted by the C# host.
 import numpy as np,tempfile
@@ -126,8 +126,8 @@ struct F {vec3 world;vec2 st;vec4 shade;vec4 data;};
  layout(location=3) in vec3 norm;
  out F info;
  void main(){
- vec3 eye=vec3(-62.,25.,-84.);
- vec3 f=normalize(vec3(20.,-5.,52.));
+ vec3 eye=vec3(-310.,16.85,-193.);
+ vec3 f=normalize(vec3(-21.,1.25,-12.));
  vec3 right=normalize(cross(vec3(0.,1.,0.),f));
  vec3 off=pos-eye;
  float z=dot(off,f);
@@ -159,7 +159,7 @@ struct F {vec3 world;vec2 st;vec4 shade;vec4 data;};
  glDrawArrays(GL_TRIANGLES,0,len(vertices))
 data=glReadPixels(0,0,960,540,GL_RGBA,GL_UNSIGNED_BYTE)
 im=Image.frombytes('RGBA',(960,540),data).convert('RGB').transpose(Image.Transpose.FLIP_TOP_BOTTOM)
-im.save('Docs/Kesar-GLES.jpg',quality=95)
+im.save('/tmp/Dhara-GLES.jpg',quality=95)
 rgb=np.asarray(im)
 assert rgb.std()>20 and (rgb.max(axis=2)<20).mean()<.01
-print('Kesar RGB std',rgb.std(),'dark fraction',(rgb.max(axis=2)<20).mean())
+print('Dhara RGB std',rgb.std(),'dark fraction',(rgb.max(axis=2)<20).mean())

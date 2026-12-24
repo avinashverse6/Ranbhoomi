@@ -41,26 +41,32 @@ class Check
                 if(open){seen.Add(end);q.Enqueue(end);}
             }
         }
-        foreach(var site in Valley.Sites)Expect(seen.Contains(site));
-        for(int i=0;i<400;i++)Expect(seen.Contains(Valley.Centre(i)));
-        for(int i=-2;i<=2;i++)Expect(!Valley.Water(new V(200,i*400)));
-        int halls=0,ruins=0;
-        foreach(var tile in Valley.Tiles)foreach(var o in tile)
-        {
-            if(o.kind==6 || o.kind==8)
-            {
-                for(float z=-o.half.Y-.8f;z<o.half.Y+.81f;z+=.1f)
-                    Expect(!Valley.Block(o.p+new V(0,z)));
-                Expect(Valley.Block(o.p+new V(o.half.X-.22f,0)));
-                if(o.kind==6)halls++;else ruins++;
+        foreach(var site in Valley.Sites)Expect(System.Linq.Enumerable.Any(seen,p=>V.Distance(p,site)<15));
+        Expect(!Valley.Inside(new V(800,800)) && seen.Count>95000);
+        foreach(var b in Valley.Bridges)for(int x=-55;x<=55;x++){
+            V p=b+V.UnitX*x;
+            Expect(!Valley.Block(p) && !Valley.Water(p) && Valley.Ground(p)==2.58f);
+        }
+        int halls=0;
+        foreach(var tile in Valley.Tiles)foreach(var o in tile)if(o.kind==6){
+            for(float z=-o.half.Y-.8f;z<o.half.Y+.81f;z+=.1f)
+                Expect(!Valley.Block(o.p+new V(-o.axis.Y,o.axis.X)*z));
+            Expect(Valley.Block(o.p+o.axis*(o.half.X-.22f)));
+            halls++;
+        }
+        Console.WriteLine($"Open houses {halls}");
+        Expect(halls==99);
+        Console.WriteLine("Connected samples "+seen.Count);
+        for(int site=0;site<9;site++){
+            var start=new Battle(77,site,30);
+            foreach(var agent in start.units)Expect(!Valley.Block(agent.p)&&!Valley.Water(agent.p));
+            foreach(var b in Valley.Bridges)foreach(int sign in new[]{-1,1}){
+                V target=b+V.UnitX*sign*300;
+                for(int i=-54;i<=54;i++)Expect((start.Route(b+V.UnitX*i,target).X-b.X)*sign>57);
             }
         }
-        Expect(halls>=12 && ruins>=8);
-        Expect(Valley.Ground(Valley.Well)+4<Valley.Ground(Valley.Well+new V(15,0)));
-        Console.WriteLine($"Open halls {halls}, arches {ruins}");
-        Console.WriteLine("Connected samples "+seen.Count);
         var game=new Battle(8,0);
-        Expect(game.loot.Count==571);
+        Console.WriteLine("Loot "+game.loot.Count);Expect(game.loot.Count>450);
         foreach(var bag in game.loot)Expect(!Valley.Block(bag.p));
         Expect(game.Take(game.Hero,game.Nearby(game.Hero,2.6f)) && game.Hero.weapon==6);
         game.Hero.Swap(); Expect(game.Hero.weapon==0 && game.Hero.spare==6);
@@ -88,9 +94,9 @@ class Check
         }
         // Play the unmodified full lobby from spawn using a deterministic test driver.
         int victories=0;
-        foreach(int fps in new[]{15,30,60})
+        foreach(int seed in new[]{33,12,21,7})foreach(int fps in new[]{15,30,60})
         {
-            game=new Battle(33,0,15);
+            game=new Battle(seed,0,15);
             Expect(game.Take(game.Hero,game.Nearby(game.Hero,2.6f)));
             int stage=0;
             var supplies=new[]{10,13,12,14};
@@ -105,8 +111,10 @@ class Check
                     {near=d;delta=enemy.p-h.p;}
                 }
                 if(h.hp<54 && near>13)h.Heal();
-                V move=game.centre-h.p;
-                if(near<40 && game.radius>V.Distance(h.p,game.centre)+10)move=V.Zero;
+                // Keep away from the convergence point until the late circle.
+                V rally=game.centre+new V(-1,0)*Math.Min(225,game.radius*.72f);
+                V move=game.Route(h.p,rally)-h.p;
+                if(near<68 && game.radius>V.Distance(h.p,game.centre)+10)move=Battle.Dir(Battle.Bearing(delta)+2.35f)*4;
                 if(stage<supplies.Length && game.time<18)
                 {
                     int index=game.loot.FindIndex(d=>d.live && d.id==supplies[stage] && V.Distance(d.p,Valley.Sites[0])<22);

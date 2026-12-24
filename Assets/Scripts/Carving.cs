@@ -107,90 +107,6 @@ public sealed class Carving
             points.Add(anchor+new Vector3(p.x*c+p.z*s,p.y,p.z*c-p.x*s)*scale);
         }
     }
-    void Landmark(Valley.Prop o,float y)
-    {
-        float x=o.p.X,z=o.p.Y,a=o.half.X,b=o.half.Y;
-        surface=85;
-        if(o.kind==9)
-        {
-            // Each ring sits at the upper edge of the sloping terrain underneath.
-            float lip=Valley.Height(x+15,z);
-            for(int k=0;k<10;k++)
-            {
-                float r=15-1.5f*k,h=lip-k*.48f;
-                foreach(int s in new[]{1,-1})
-                {
-                    Form(x+s*(r-.75f),h-.58f,z,1.5f,.61f,2*r,0xe6bb92,4);
-                    if(k<9)Form(x,h-.58f,z+s*(r-.75f),2*r-3,.61f,1.5f,0xd8a87a,4);
-                }
-            }
-            surface=244;Form(x,lip-4.35f,z,2.98f,.08f,2.98f,0x469491,4);
-            surface=85;
-            for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2)
-            {
-                float xx=x+13.7f*i,zz=z+13.7f*j;
-                Form(xx,lip,zz,1.55f,.57f,1.55f,0xeecc8a,4);
-                Form(xx,lip+.57f,zz,.72f,3.2f,.72f,0xb57941,8,.72f);
-                Form(xx,lip+3.77f,zz,1.38f,.32f,1.38f,0xe6bd7a,4);
-                Form(xx,lip+4.09f,zz,1.59f,1.15f,1.59f,0xb05c35,8,.09f);
-            }
-            return;
-        }
-        if(o.kind==10)
-        {
-            for(int j=0;j<10;j++)
-            {
-                float xx=x-8+j*1.7f;
-                float top=Valley.Height(xx,z);
-                Form(xx,top-2.83f,z,1.71f,2.89f,23,0xd8b08a,4);
-            }
-            return;
-        }
-        if(o.kind==8)
-        {
-            foreach(int s in new[]{1,-1})
-            {
-                float xx=x+s*(a-.76f);
-                Form(xx,y-3,z,1.53f,8,2*b,0xb78b5c,4);
-                for(int j=0;j<4;j++)
-                    Form(xx-s*j*.38f,y+5+j*.38f,z,1.91f,.41f,2*b+.33f,0xebb675,4);
-            }
-            Form(x,y+6.51f,z,2*a+.5f,.88f,2*b,0xc39864,4);
-            Form(x-a*.43f,y+7.34f,z,a,.59f,2*b,0x916b54,4);
-            return;
-        }
-        if(o.kind==7)
-        {
-            surface=201;
-            Form(x,y-2.6f,z,2*a,4.3f,2*b,0xae6041,4,.88f);
-            Form(x,y+1.67f,z,2*a+.6f,2.6f,2*b+.6f,0xf8ce86,4,.11f);
-            surface=170;Form(x,y+4.22f,z,.18f,1.35f,.18f,0x986442);
-            surface=201;Tri(new Vector3(x,y+5.57f,z),new Vector3(x+2,y+5.4f,z),new Vector3(x,y+4.74f,z),Dye(0xbb3617));
-            return;
-        }
-        // A two-door caravan hall. Collision and door width live in Valley.Block.
-        foreach(int sign in new[]{1,-1})
-        {
-            surface=115;
-            Form(x+sign*(a-.275f),y-3,z,.55f,8.5f,b*2,0xffdfaa,4);
-            foreach(int t in new[]{1,-1})
-            {
-                float xx=x+t*(a+1.65f)/2,zz=z+sign*(b-.24f);
-                Form(xx,y-3,zz,a-1.65f,8.5f,.48f,0xe7b07e,4);
-                surface=170;
-                Form(x+t*1.72f,y-2,zz,.19f,6,.81f,0xa76635,4);
-                Form(xx,y+1.56f,zz,1.51f,1.69f,.67f,0x553623,4);
-                surface=115;
-            }
-            Form(x,y+4,z+sign*(b-.24f),3.44f,1.51f,.52f,0xe7bd85,4);
-            surface=170;
-            Form(x,y+3.89f,z+sign*b,4.54f,.24f,1.15f,0xcd9963,4);
-        }
-        Form(x,y+5.48f,z,a*2+1,.32f,b*2+1,0x805332,4);
-        surface=201;
-        Form(x,y+5.78f,z,a*2+1,1.98f,b*2+1,0x9c4c31,4,.56f);
-        for(int j=-4;j<=4;j++)Form(x+j,y+3.75f,z-b-1,.99f,.15f,2.37f,j%2==0?0xc24924:0xffde9f,4);
-    }
     void Leaves(Vector3 basePos,float w,float h,float angle,byte kind,int color,int planes)
     {
         surface=kind;
@@ -206,149 +122,63 @@ public sealed class Carving
             uv[n+2]=uv[n+4]=new Vector2(1,1);uv[n+5]=new Vector2(0,1);
         }
     }
-    void Grove(float x,float y,float z,System.Random rng)
+    readonly Dictionary<(float,float,float,int),int> shared=new Dictionary<(float,float,float,int),int>();
+    void Corner(Vector3 v,Color32 t)
     {
-        float h=7.7f+rng.Next(6);
-        surface=170;
-        Form(x,y-1,z,.75f,h*.49f,.8f,0xa98165,7,.58f);
-        Leaves(new Vector3(x,y-h*.105f,z),h,h,rng.Next(12),16,0xf0ffe1,3);
+        var key=(v.x,v.y,v.z,t.r<<24|t.g<<16|t.b<<8|t.a);
+        if(!shared.TryGetValue(key,out int n)){
+            n=points.Count;shared.Add(key,n);
+            points.Add(v);paint.Add(t);uv.Add(Vector2.zero);
+        }
+        faces.Add(n);
     }
-    void House(Valley.Prop o,float y)
-    {
-        float x=o.p.X,z=o.p.Y,w=o.half.X*2,d=o.half.Y*2;
-        bool tower=o.kind==3;
-        int style=(int)Mathf.Abs(x*3+z*7)%5;
-        float h=o.kind==4?3.3f:tower?13:o.kind==2?8:3.6f+style*.46f;
-        surface=(byte)(o.kind==1?115:85);
-        Form(x,y-4,z,w,h+4,d,o.kind==1?0xffd4a0:0xd79b78,tower?12:4);
-        surface=255;
-        Form(x,y+h,z,w+.53f,.31f,d+.53f,0xc9915a,tower?12:4);
-        if(o.kind==4)
-        {
-            int n=(int)Mathf.Max(w,d);
-            for(int j=0;j<n;j+=2)
-                Form(x+(w>d?j-w*.5f+.5f:0),y+h+.29f,z+(w>d?0:j-d*.5f+.5f),1,.82f,1,0xd79662,4,.78f);
-            return;
-        }
-        if(tower)
-        {
-            for(int j=0;j<8;j++)
-                Form(x+Mathf.Sin(j*.7854f)*3,y+h,z+Mathf.Cos(j*.7854f)*3,.48f,3.6f,.48f,0xd8a26d);
-            Form(x,y+h+3.6f,z,9,.42f,9,0xf1cd8a,12);
-            Form(x,y+h+4,z,8,2.2f,8,0xa14829,12,.72f);
-            Form(x,y+h+6.2f,z,5.8f,2,5.8f,0xc76738,12,.09f);
-            return;
-        }
-        surface=170;
-        Form(x,y+h+.32f,z,w+1,o.kind==2?.6f:1.9f,d+1,style%2==0?0xc07650:0xe3bd85,4,.42f);
-        if(o.kind==2)
-        {
-            surface=255;
-            Form(x,y+h+.83f,z,5,1,5,0xe9b076,12,.93f);
-            Form(x,y+h+1.82f,z,4.7f,1.4f,4.7f,0xd98b58,12,.36f);
-            Form(x,y+h+3.21f,z,1.81f,1.3f,1.81f,0xfbc679,10,.08f);
-            for(int j=-4;j<=4;j+=2)
-            {
-                Form(x+j,y+4.66f,z-d*.5f,1.28f,1.7f,.17f,0x38201b,4);
-                Form(x+j,y+4.51f,z-d*.5f,1.67f,.21f,.7f,0xfbd396,4);
-                Form(x+j,y+6.39f,z-d*.5f,1.7f,.19f,.97f,0xfbd396,4);
-            }
-        }
-        if(o.kind==6 || style%2==0)
-        {
-            surface=255;
-            for(int j=0;j<9;j++)
-                Form(x-4+j,y+2.88f,z-d*.5f-1,1,.15f,2.15f,j%2==0?0xd76235:0xffc47e,4);
-        }
-        for(int side=-1;side<=1;side+=2)
-        {
-            float front=z+side*(d*.5f+.04f);
-            Form(x,y-1,front,1.8f,4,.13f,0x553527,4);
-            Form(x,y+3,front,5,.16f,1.35f,0xa5633c,4);
-            for(int j=-1;j<=1;j+=2)
-            {
-                Form(x+j*w*.31f,y+1,front,1.32f,1.54f,.16f,0x342826,4);
-                Form(x+j*w*.31f,y+.91f,front,1.55f,.13f,.5f,0xe9ad76,4);
-                Form(x+side*(w*.5f+.04f),y+1,z+j*2,.16f,1.54f,1.32f,0x352724,4);
-            }
-        }
-    }
+    void Soil(Vector3 v)=>Corner(v,Dye(Valley.Tint(v.x,v.z)));
     public void Build(int index,Mesh m)
     {
-        var c=Valley.Centre(index);var rng=new System.Random(137+index);
-        surface=0;
-        for(int i=-50;i<50;i+=5)for(int j=-50;j<50;j+=5)
+        V c=Valley.Centre(index);
+        surface=0;shared.Clear();bool wet=false;
+        for(int i=-50;i<50;i+=4)for(int j=-50;j<50;j+=4)
         {
             float x=c.X+i,z=c.Y+j;
-            if(Valley.WellDistance(new V(x+2.5f,z+2.5f))<15)continue;
-            if(x>=175 && x<190 && Mathf.Abs(z+2.5f-400*Mathf.RoundToInt((z+2.5f)/400))>=15 &&
-                Mathf.Abs(z+2.5f-400*Mathf.RoundToInt((z+2.5f)/400))<35 && z+2.5f>400*Mathf.RoundToInt((z+2.5f)/400))continue;
-            bool road=(i==0 || j==0) && (index%4==0 || Valley.Tiles[index].Count>=16);
-            var tint=Dye(road?0xffd49b:0xd4dfae);
-            Tri(Land(x,z),Land(x,z+5),Land(x+5,z),tint);
-            Tri(Land(x+5,z),Land(x,z+5),Land(x+5,z+5),tint);
+            var a=Land(x,z);var b=Land(x,z+4);var d=Land(x+4,z);var e=Land(x+4,z+4);
+            Soil(a);Soil(b);Soil(d);Soil(d);Soil(b);Soil(e);
+            if(a.y<=0||b.y<=0||d.y<=0||e.y<=0)wet=true;
         }
-        if(c.X==150 || c.X==250)
-        {
-            surface=255;
-            surface=244;Form(c.X==150?192.5f:207.5f,-1.25f,c.Y,15,.05f,100,0x42838a,4);
-            if(c.X==250 && Valley.Bridge(c.Y-50))
-            {
-                surface=170;Form(200,-.38f,c.Y-50,40,.6f,10,0xc98852,4);
-                for(int j=-19;j<=19;j++)
-                    Form(200+j,.22f,c.Y-50,.96f,.029f,9.85f,j%3==0?0xae7951:0xcc925d,4);
-                for(int j=-18;j<20;j+=3)for(int k=-1;k<=1;k+=2)
-                    Form(200+j,-1.7f,c.Y-50+k*4.8f,.4f,2.65f,.4f,0x89553a,6);
+        if(wet){
+            float l=c.X-50,h=c.X+50,b=c.Y-50,t=c.Y+50;
+            if(l==-1000)l-=260;if(h==1000)h+=260;
+            if(b==-1000)b-=260;if(t==1000)t+=260;
+            surface=244;var water=Dye(0x387f92);
+            Tri(new Vector3(l,0,b),new Vector3(l,0,t),new Vector3(h,0,b),water);
+            Tri(new Vector3(h,0,b),new Vector3(l,0,t),new Vector3(h,0,t),water);
+        }
+        if(Valley.Counts[index]>0){
+            using var r=Valley.Chunk(index);
+            Vector3 Read(){
+                float x=c.X+r.ReadInt16()*.01f,z=c.Y+r.ReadInt16()*.01f;
+                return new Vector3(x,r.ReadInt16()*.01f,z);
+            }
+            for(int i=0;i<Valley.Counts[index];i++){
+                var a=Read();var b=Read();var d=Read();
+                var tint=new Color32(r.ReadByte(),r.ReadByte(),r.ReadByte(),r.ReadByte());
+                if(Valley.Counts[index]>12000){Corner(a,tint);Corner(d,tint);Corner(b,tint);}
+                else Tri(a,d,b,tint);
             }
         }
-        bool InHall(V p)
-        {
-            foreach(var hall in Valley.Tiles[index])
-                if(hall.kind==6 && Mathf.Abs(p.X-hall.p.X)<hall.half.X+1.7f &&
-                   Mathf.Abs(p.Y-hall.p.Y)<hall.half.Y+1.7f)return true;
-            return false;
-        }
-        int lush=0,rocks=0;
-        foreach(var o in Valley.Tiles[index])
-        {
-            float y=Valley.Ground(o.p);
-            if(o.kind>=6)Landmark(o,y);
-            else if(o.kind==0 && lush<4)
-            {
-                float angle=o.p.X+o.p.Y,scale=1.74f+Mathf.Abs(Mathf.Cos(angle))*.62f;
-                Vector3 anchor=Pos(o.p)-Vector3.up*.28f;
-                Stamp(0,anchor,scale,angle,170,0x916640);
-                Leaves(anchor-Vector3.up*.74f,5.65f*scale,5.65f*scale,angle,16,0xf9ffe3,3);
-                Leaves(anchor+Vector3.right*1.65f,3,2,angle,28,0xebf5c4,2);
-                if(lush<2)Stamp(3,anchor+Vector3.up*.31f+Vector3.right*.88f,3.2f,angle,55,0xffffff);
-                lush++;
+        int rocks=0;
+        foreach(var o in Valley.Tiles[index]){
+            float x=o.p.X,z=o.p.Y,y=Valley.Height(x,z)-.08f,h=o.height;
+            var pos=new Vector3(x,y,z);
+            if(o.kind==0){
+                surface=170;
+                Form(x,y,z,h*.052f,h*.48f,h*.052f,0x946b4a,6,.52f);
+                Leaves(pos,o.half.X*2,h,o.angle,16,x>0?0xe4d49f:0xc2d69c,3);
+            }else if(o.kind==5){
+                if(rocks++<3)Stamp(2,pos,h,o.angle,140,0xbda893);
+                else {surface=85;Form(x,y,z,o.half.X*2,h,o.half.Y*2,0x917d69,6,.59f);}
+            }else if(o.kind>=2 && o.kind<=4){
+                Leaves(pos,o.half.X*2.6f,h+.08f,o.angle,(byte)(o.kind==2?28:44),o.kind==4?0xffca66:0xc6e89f,2);
             }
-            else if(o.kind==0)Grove(o.p.X,y,o.p.Y,rng);
-            else if(o.kind==5 && rocks++<3)Stamp(2,Pos(o.p)-Vector3.up*.22f,1.37f,o.p.X,140,0xf0d0b6);
-            else if(o.kind==5){surface=85;Form(o.p.X,y-1,o.p.Y,3.4f,3,3.4f,0xab9b86,7,.59f);}
-            else House(o,y);
-        }
-        surface=255;
-        bool farm=index%4==0 || c==Valley.Sites[5];
-        for(int k=0;k<(farm?580:160);k++)
-        {
-            V p=c+(farm?new V(k%29*1.2f-34,k/29-27):new V(rng.Next(-47,48),rng.Next(-47,48)));
-            if(Valley.Water(p) || Valley.Block(p) || Valley.WellDistance(p)<=15 || Valley.Ghat(p))continue;
-            if(InHall(p))continue;
-            Vector3 a=Pos(p);
-            for(int j=0;j<3;j++)
-                Tri(a,a+new Vector3(.11f*j,.41f+j*.15f,-.18f),a+new Vector3(.2f-j*.12f,0,.16f),Dye(farm?0xc19e43:0x77823e));
-        }
-        for(int k=0;k<470;k++)
-        {
-            var p=c+new V(rng.Next(-49,50),rng.Next(-49,50));
-            if(Valley.Water(p) || Valley.Block(p) || Valley.WellDistance(p)<16 || Valley.Ghat(p) ||
-               Mathf.Abs(p.X-c.X)<2.8f || Mathf.Abs(p.Y-c.Y)<2.8f || Mathf.Abs(p.X-200)<20)continue;
-            bool bush=k<38;
-            float h=bush?1.25f+rng.Next(7)*.19f:.52f+rng.Next(5)*.09f;
-            if(InHall(p))continue;
-            Leaves(Pos(p)-Vector3.up*h*.19f,h*(bush?1.25f:2.3f),h,k*1.83f,(byte)(bush?28:44),
-                k%3==0?0xecd58a:0xc6e89f,2);
         }
         Flush(m,true);
     }

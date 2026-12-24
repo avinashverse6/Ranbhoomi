@@ -47,3 +47,7 @@ Packaging requests ARMv7, GLES 3.1, ETC2, development signing and data inside on
 ## Physical gate before migration
 
 Copy only the verified test APK privately to the M02s. Check the phone's reported ABI and [GLES 3.1 extensions](https://dev.epicgames.com/documentation/en-us/unreal-engine/android-device-compatibility?application_version=4.27). Install from Files, enable airplane mode and launch from the app icon. Confirm the arena appears, both fingers work together, the camera clears walls, and movement stops on release. Background and reopen the app. Measure launch time, package and installed sizes, frame pacing, memory and heat during sustained play. Around 500 MB is a loose package reference only. RAM and responsiveness need separate measurements. No further migration until these checks pass.
+
+## Alternative hosted capacity check
+
+See the [private Buildkite runbook](docs/BUILDKITE.md) for an optional manual, no-source capacity check. No trial job or engine build has been launched.

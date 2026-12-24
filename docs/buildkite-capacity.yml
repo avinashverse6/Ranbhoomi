@@ -1,0 +1,59 @@
+# Paste directly in the private pipeline YAML Steps editor. No repository upload.
+steps:
+  - label: "Capacity only | no engine, checkout or artifacts"
+    key: capacity
+    if: >-
+      build.source == "ui" &&
+      build.branch == "feasibility/ue427-armv7" &&
+      build.commit == "ac4b6a6515f4eb6a3f1a03e93b48fee0195ec14b" &&
+      build.pull_request.id == null &&
+      build.message == "CHECK CAPACITY ONLY"
+    agents:
+      queue: ran-ue-large
+    env:
+      BUILDKITE_SKIP_CHECKOUT: "true"
+    timeout_in_minutes: 5
+    concurrency: 1
+    concurrency_group: ran-ue-capacity
+    retry:
+      automatic: false
+      manual: false
+    command: |
+      set -eu
+      if ! command -v python3 >/dev/null; then
+        uname -m
+        nproc
+        df -B1 /tmp
+        echo "STOP: Python 3 unavailable in this image"
+        exit 1
+      fi
+      python3 - <<'PY'
+      import os, pathlib, platform, shutil, subprocess, sys, tempfile
+      def read(path, default=""):
+          file = pathlib.Path(path)
+          return file.read_text().strip() if file.is_file() else default
+      def assess(arch, cpu, ram, disk, unprivileged):
+          return (arch == "x86_64" and cpu >= 8 and ram >= 28_000_000_000
+                  and disk >= 130_000_000_000 and unprivileged)
+      arch = platform.machine()
+      cpu = float(len(os.sched_getaffinity(0)))
+      quota, period = read("/sys/fs/cgroup/cpu.max", "max 1").split()
+      if quota.isdigit():
+          cpu = min(cpu, int(quota)/int(period))
+      ram = int(read("/proc/meminfo").splitlines()[0].split()[1])*1024
+      cap = read("/sys/fs/cgroup/memory.max")
+      if cap.isdigit():
+          ram = min(ram, int(cap))
+      unprivileged = os.getuid() != 0
+      if not unprivileged and shutil.which("su"):
+          identity = subprocess.run(["su","-s","/bin/sh","nobody","-c","id -u"],
+              env={"PATH":"/usr/bin:/bin"},stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
+          unprivileged = identity.returncode == 0 and identity.stdout.strip().isdigit() and int(identity.stdout)>0
+      with tempfile.TemporaryDirectory(dir="/tmp") as scratch:
+          pathlib.Path(scratch,"probe").write_text("ok")
+          disk = shutil.disk_usage(scratch).free
+      print("arch",arch,"CPU",cpu,"RAM bytes",ram,"/tmp free bytes",disk,"nonroot",unprivileged)
+      if not assess(arch,cpu,ram,disk,unprivileged):
+          sys.exit("STOP: insufficient visible capacity or user isolation")
+      print("Capacity screen passed. Authorization, runtime, SDK and build remain unverified.")
+      PY

@@ -1,0 +1,115 @@
+# Temporary replacement for all Steps in the existing private pipeline.
+steps:
+  - label: "Private UE metadata only"
+    key: ue-metadata
+    if: >-
+      build.source == "ui" &&
+      build.branch == "feasibility/ue427-armv7" &&
+      build.commit == "ac4b6a6515f4eb6a3f1a03e93b48fee0195ec14b" &&
+      build.pull_request.id == null &&
+      build.message == "CHECK UE ACCESS"
+    agents:
+      queue: linux-large
+    timeout_in_minutes: 2
+    concurrency: 1
+    concurrency_group: ran-ue-private-once
+    retry:
+      automatic: false
+      manual: false
+    env:
+      BUILDKITE_SKIP_CHECKOUT: "true"
+    command: |
+      set -eu
+      ulimit -c 0
+      python3 -I - <<'PY'
+      import http.client, json, re, signal, ssl, subprocess, sys
+      TAG = '4.27.2-release'
+      stage = 'SECRET'
+      def stop(code):
+          sys.exit('UE_CHECK ' + stage + '_' + code)
+      def check(ok, code='MISMATCH'):
+          if not ok:
+              stop(code)
+      def oid(value):
+          check(re.fullmatch('[0-9a-f]{40}', value))
+          return value
+      def get(label, suffix):
+          global stage
+          stage = label
+          conn = http.client.HTTPSConnection('api.github.com', timeout=8)
+          try:
+              conn.request('GET', '/repos/EpicGames/UnrealEngine' + suffix,
+                           headers={'Authorization':'Bearer ' + token,
+                                    'User-Agent':'RanProbe-private',
+                                    'Accept':'application/vnd.github+json',
+                                    'Cache-Control':'no-cache'})
+              r = conn.getresponse()
+              if r.status != 200:
+                  if r.status == 429 or (r.status == 403 and r.getheader('X-RateLimit-Remaining') == '0'):
+                      stop('RATE_LIMIT')
+                  if r.status == 403 and r.getheader('X-GitHub-SSO'):
+                      stop('SSO')
+                  stop({401:'AUTH',403:'FORBIDDEN',404:'NOT_FOUND',451:'RESTRICTED'}.get(
+                      r.status,'REDIRECT' if 300 <= r.status < 400 else 'HTTP'))
+              data = r.read(4194305)
+              check(len(data) <= 4194304, 'SIZE')
+              return json.loads(data)
+          finally:
+              conn.close()
+      try:
+          signal.signal(signal.SIGALRM, lambda *_: stop('DEADLINE'))
+          signal.alarm(85)
+          result = subprocess.run(['buildkite-agent','secret','get','RAN_UE_READ'],
+                                  capture_output=True, stdin=subprocess.DEVNULL, timeout=15)
+          if result.returncode:
+              err = result.stderr.lower()
+              if any(s in err for s in (b'forbidden',b'access denied',b'not authorized',b'403',b'permission denied')):
+                  stop('DENIED')
+              if b'not found' in err or b'404' in err:
+                  stop('UNAVAILABLE')
+              stop('CLI_FAILED')
+          secret = result.stdout.strip()
+          check(secret and secret != b'NOT_CONFIGURED', 'UNSET')
+          check(re.fullmatch(rb'github_pat_[A-Za-z0-9_]+', secret), 'FORMAT')
+          token = secret.decode('ascii')
+          del secret, result
+          repo = get('REPO','')
+          check(repo['full_name'].lower() == 'epicgames/unrealengine')
+          ref = get('REF','/git/ref/tags/' + TAG)
+          check(ref['ref'] == 'refs/tags/' + TAG)
+          obj = ref['object']
+          if obj['type'] == 'tag':
+              key = oid(obj['sha'])
+              tag = get('TAG','/git/tags/' + key)
+              check(tag['sha'] == key and tag['tag'] == TAG)
+              obj = tag['object']
+          check(obj['type'] == 'commit')
+          sha = oid(obj['sha'])
+          check(get('COMMIT','/git/commits/' + sha)['sha'] == sha)
+          release = get('RELEASE','/releases/tags/' + TAG)
+          check(release['tag_name'] == TAG)
+          check(release['draft'] is False and release['prerelease'] is False and release['published_at'], 'STATE')
+          target = release['target_commitish']
+          check(not re.fullmatch('[0-9a-fA-F]{40}',target) or target.lower() == sha,'TARGET')
+          stage = 'MANIFEST'
+          matches = [a for a in release['assets'] if a['name']=='Commit.gitdeps.xml']
+          check(matches,'MISSING')
+          check(len(matches)==1,'DUPLICATE')
+          asset = matches[0]
+          check(asset['state']=='uploaded' and 0 < asset['size'] <= 268435456,'STATE')
+          check(all(type(x['id']) is int and x['id']>0 for x in (release,asset)) and asset['updated_at'])
+          meta = get('ASSET','/releases/assets/' + str(asset['id']))
+          check(all(meta[k]==asset[k] for k in ('id','name','state','size','updated_at')))
+          del token
+          print('UE_CHECK METADATA_OK')
+      except FileNotFoundError:
+          stop('CLI_MISSING')
+      except (subprocess.TimeoutExpired,TimeoutError):
+          stop('TIMEOUT')
+      except ssl.SSLError:
+          stop('TLS')
+      except (OSError,http.client.HTTPException):
+          stop('TRANSPORT')
+      except Exception:
+          stop('UNEXPECTED')
+      PY

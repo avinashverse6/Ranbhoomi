@@ -50,4 +50,4 @@ Copy only the verified test APK privately to the M02s. Check the phone's reporte
 
 ## Alternative hosted capacity check
 
-See the [private Buildkite runbook](docs/BUILDKITE.md) for an optional manual, no-source capacity check. The owner reported a successful capacity check. See [hosted authorization gates](docs/UE-HOSTED.md) before any further action. No engine build has been launched.
+The owner reported a successful [Buildkite capacity screen](docs/BUILDKITE.md). See the [manual private build](docs/UE-HOSTED.md) for the guarded execution path. The engine build has not been launched.

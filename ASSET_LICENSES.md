@@ -55,3 +55,51 @@ Run Tools/weave.py with the same HM08 source and optional final argument 0, 1 or
 * namaqualand_boulder_03_Diffuse.jpg — cd1a44c22932eb18a5989474f60bdccd622a1fdb0854fd69899a32ab8efe3bd4
 * plastered_wall_03_Diffuse.jpg — 3d60687bae1d9cd2c14a46c4b2673e0fe753cf4b5eb82c22cc399271e16d8d5b
 * sandstone_blocks_05_nor_gl.jpg — ab42361855310d8de9b11470c6b21e512c9926decd5548dc9e9d72bd6cc06f3e
+
+## Valley craft update
+
+Poly Haven [asset license](https://polyhaven.com/license), CC0 1.0. The original file downloads were verified against the official file API. The repository includes reduced geometry, diffuse maps, an HDR panorama, and transparent renders of plant geometry. The tree bake uses Island Tree 01 credited above. No remote downloads occur at runtime.
+
+| Asset | Contributors | Use |
+| --- | --- | --- |
+| [Wooden Crate 01](https://polyhaven.com/a/wooden_crate_01) · [source files](https://api.polyhaven.com/files/wooden_crate_01) | James Ray Cock | Furniture and prop mesh |
+| [Wooden Stool 02](https://polyhaven.com/a/wooden_stool_02) · [source files](https://api.polyhaven.com/files/wooden_stool_02) | Kuutti Siitonen | Furniture and prop mesh |
+| [Small Wooden Table 01](https://polyhaven.com/a/small_wooden_table_01) · [source files](https://api.polyhaven.com/files/small_wooden_table_01) | Ulan Cabanilla | Furniture and prop mesh |
+| [Brass Pot 01](https://polyhaven.com/a/brass_pot_01) · [source files](https://api.polyhaven.com/files/brass_pot_01) | Rico Cilliers | Furniture and prop mesh |
+| [Wicker Basket 01](https://polyhaven.com/a/wicker_basket_01) · [source files](https://api.polyhaven.com/files/wicker_basket_01) | Kuutti Siitonen | Furniture and prop mesh |
+| [Large Castle Door](https://polyhaven.com/a/large_castle_door) · [source files](https://api.polyhaven.com/files/large_castle_door) | Tina | Furniture and prop mesh |
+| [Barrel 03](https://polyhaven.com/a/barrel_03) · [source files](https://api.polyhaven.com/files/barrel_03) | Serhii Khromov | Furniture and prop mesh |
+| [Ceramic Pot](https://polyhaven.com/a/ceramic_pot) · [source files](https://api.polyhaven.com/files/ceramic_pot) | Aron Łyczek | Furniture and prop mesh |
+| [Wooden Ladder 02](https://polyhaven.com/a/wooden_ladder_02) · [source files](https://api.polyhaven.com/files/wooden_ladder_02) | JN_3DPRINTINGNERD | Furniture and prop mesh |
+| [Rock 07](https://polyhaven.com/a/rock_07) · [source files](https://api.polyhaven.com/files/rock_07) | Jenelle van Heerden | Rock mesh |
+| [Grass Ground](https://polyhaven.com/a/grass_ground) · [source files](https://api.polyhaven.com/files/grass_ground) | Charlotte Baglioni | Surface |
+| [Rocky Terrain 02](https://polyhaven.com/a/rocky_terrain_02) · [source files](https://api.polyhaven.com/files/rocky_terrain_02) | Amal Kumar | Surface |
+| [Ganges River Pebbles](https://polyhaven.com/a/ganges_river_pebbles) · [source files](https://api.polyhaven.com/files/ganges_river_pebbles) | Amal Kumar | Surface |
+| [Red Sandstone Wall](https://polyhaven.com/a/red_sandstone_wall) · [source files](https://api.polyhaven.com/files/red_sandstone_wall) | Amal Kumar | Surface |
+| [Brown Mud 03](https://polyhaven.com/a/brown_mud_03) · [source files](https://api.polyhaven.com/files/brown_mud_03) | Rob Tuytel | Surface |
+| [Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) · [source files](https://api.polyhaven.com/files/kloofendal_48d_partly_cloudy_puresky) | Greg Zaal, Jarod Guest | Sky |
+| [Wild Rooibos Bush](https://polyhaven.com/a/wild_rooibos_bush) · [source files](https://api.polyhaven.com/files/wild_rooibos_bush) | James Ray Cock, Jenelle van Heerden | Plant bake |
+| [Grass Medium 01](https://polyhaven.com/a/grass_medium_01) · [source files](https://api.polyhaven.com/files/grass_medium_01) | Rob Tuytel, Rico Cilliers | Plant bake |
+
+SHA-256 values of new bundled art files
+
+* Canopy.png — 52e8e416f407d2f3f1ebf44285ac6bb780dd0a8ba2b2e15c3994323b512d847a
+* Thicket.png — 18cd9728ddd7ea61333d344e31c6dca444c9d2c015082d1ffa5568b3146514fe
+* Tuft.png — cb8ade5262b673d78f3c8a753df7bc79f7fa5ebb5d2f84d7d472b9b95438b214
+* wooden_crate_01.jpg — 16653f4abaf4c1d9bca94bde3bd8c54d0ea9a5298d1648abcf57de1f7ecc34cc
+* wooden_stool_02.jpg — 591d92444c37bc2e7ba106e4f4e267f55d43cea517ac8ea6f54cd5bfadd5cbca
+* small_wooden_table_01.jpg — ef587bffaf9f65ec81e0777fa6f25d835ed354cef055669c8a783086fd45b9dd
+* brass_pot_01.jpg — 6694da42ed8df023265a8245e125fb5048ea6ff998fdc8fc0ece6d61ca359780
+* wicker_basket_01.jpg — 15156c7855d5642f6bb594edfad5bcdcfe11f87f3e109956cb9e8fdb15fef921
+* large_castle_door.jpg — 06b9640df9702ceee23cfd042e858ca03b8c68818a691c55d4ea2a65258db97a
+* barrel_03.jpg — 62feb27dfa9a0daf3f323fdc1ddc2d8e4a5996cf2c72fe50197b55c2b9cba7f3
+* ceramic_pot.jpg — 583e49e8be2ba460700f2dcd6466ab347f5285ccc651dd9054b59ef6a78d812b
+* wooden_ladder_02.jpg — 3c99e631dd30fb0d707a913fd7ffcd0d9f05161f73a93870d8ff499e78338254
+* rock_07.jpg — 8ff1965aa1664cc4abcc0131c44ee2b97ab14d6e131d7a51429ff261eeb101c8
+* grass_ground.jpg — 4272bddc71a7fa659d1deeb13a9df8c42e68a5ac8cde7523187e4a081e028258
+* rocky_terrain_02.jpg — 9b042fe0618ffbc3650592456d7d8d265ba9a1cb5ce802f5f1d86b7ee79508a1
+* ganges_river_pebbles.jpg — 4284c19b6a546c8536a2d5383e5dcdbbae83ab6c2c337c7a0fb25284b0bea419
+* red_sandstone_wall.jpg — 3737c95a2b53353f50bcc36d591eb23ec6abcf3cbaa49a16e97099e014428fea
+* brown_mud_03.jpg — 57a87dae26769677578ab53b8829fe9b1e4dfec1ae1726f2942ce99fc73f400b
+* kloofendal_48d_partly_cloudy_puresky.hdr — 5244534e9cf5b606f2ff513aa00ddb161b0a4826ffd88a0d3bd03ac29247d198
+* Market.bytes — cca88949c4dd84d8d5362f35f0f71503255742e0a7fde39f70b61297fd176eba

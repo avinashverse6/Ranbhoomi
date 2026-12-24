@@ -2,6 +2,7 @@ Shader "Ranbhoomi/Sandstone" {
  Properties {
  _Land("Meadow",2D)="white"{}
  _Mason("Fort",2D)="white"{}
+ _Red("Rampart",2D)="white"{}
  _Leaf("Soil",2D)="white"{}
  _Wood("Wood",2D)="white"{}
  _Frond("Frond",2D)="white"{}
@@ -23,7 +24,7 @@ Shader "Ranbhoomi/Sandstone" {
  #pragma vertex vert
  #pragma fragment frag
  #include "UnityCG.cginc"
- sampler2D _Land,_Mason,_Leaf,_Wood;
+ sampler2D _Red,_Land,_Mason,_Leaf,_Wood;
  sampler2D _Frond,_Cut,_BarkLeaf,_Mask,_Rock,_Weave,_Hide,_Plaster,_Relief;
  fixed4 _Tint; float4 _Ring;
  struct V { float4 vertex:POSITION; float2 st:TEXCOORD0; float3 normal:NORMAL; fixed4 color:COLOR; };
@@ -58,7 +59,7 @@ Shader "Ranbhoomi/Sandstone" {
      c*=tex2D(_Frond,uv).rgb*1.27;
    } else if(i.uv.z<.4){
      half2 relief=tex2D(_Relief,uv*.23).rg*2-1;
-     c*=tex2D(_Mason,uv*.23).rgb*(1.48+dot(relief,half2(.34,.42)));
+     c*=lerp(tex2D(_Mason,uv*.23).rgb,tex2D(_Red,uv*.172).rgb,smoothstep(.35,3.0,i.world.x*.01+1.1))*(1.48+dot(relief,half2(.34,.42)));
    } else if(i.uv.z<.5)c*=tex2D(_Plaster,uv*.22).rgb*1.49;
    else if(i.uv.z<.6)c*=tex2D(_Rock,uv).rgb*1.35;
    else if(i.uv.z<.72)c*=tex2D(_Wood,uv*.36).rgb*1.7;

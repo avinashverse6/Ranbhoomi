@@ -1,0 +1,16 @@
+fileFormatVersion: 2
+guid: 5d84d6b83ed08fa3000a9a858a3dfc25
+TextureImporter:
+  mipmaps:
+    enableMipMap: 1
+  maxTextureSize: 1024
+  textureType: 0
+  textureSettings:
+    wrapU: 0
+    wrapV: 0
+  platformSettings:
+  - buildTarget: Android
+    maxTextureSize: 1024
+    textureFormat: -1
+    textureCompression: 1
+    overridden: 1

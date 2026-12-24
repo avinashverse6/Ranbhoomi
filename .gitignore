@@ -13,3 +13,5 @@
 *.jks
 *.p12
 *.log
+
+__pycache__/

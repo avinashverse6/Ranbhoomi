@@ -1,5 +1,7 @@
 # The Nine Valleys · Blender gallery
 
+[0.5.1 GLES rendering and grip checks](AndroidRendering.md)
+
 These Blender 4.3 studies use the project meshes. They show shape, costume and placement under preview lighting. Unity rendering, mobile animation and device performance remain unverified.
 
 ![Nilan, Tara and Reva](Portraits-Blender.jpg)

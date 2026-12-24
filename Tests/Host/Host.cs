@@ -139,7 +139,27 @@ class Smoke
  static void Test(bool p){if(!p)throw new Exception("Smoke failure on "+Field("page")+" frame "+Time.frameCount);}
  static void Main(){
  using(var propsFile=new BinaryWriter(File.Create(Path.Combine(Path.GetTempPath(),"market-poses.bin"))))foreach(var item in Market.Pieces){propsFile.Write(item.kind);propsFile.Write(item.at.x);propsFile.Write(item.at.y);propsFile.Write(item.at.z);propsFile.Write(item.yaw);propsFile.Write(item.size);} Console.WriteLine("Market placements "+Market.Pieces.Count);
- var gen=new Carving();var mesh=new Mesh();int peak=0;
+ var gen=new Carving();
+ using(var writer=new BinaryWriter(File.Create(Path.Combine(Path.GetTempPath(),"hand.bin"))))
+ {
+     void Export(Mesh m)
+     {
+         writer.Write(m.vertices.Length);writer.Write(m.triangles.Length);
+         for(int j=0;j<m.vertices.Length;j++){
+             var v=m.vertices[j];var c=m.colors32[j];
+             writer.Write(v.x);writer.Write(v.y);writer.Write(v.z);writer.Write(c.r);writer.Write(c.g);writer.Write(c.b);
+         }
+         foreach(int id in m.triangles)writer.Write(id);
+     }
+     Export(gen.Relic(0));
+     var actor=new Carving.Guard(app.transform,new Material(null),gen);
+     foreach(string name in new[]{"Guard","Ranger","Court","Scout","Runner","Elder"})
+     {
+         var p=Carving.Socket(name);writer.Write(p.x);writer.Write(p.y);writer.Write(p.z);
+         Export(Carving.Skin(name,actor.bones));
+     }
+ }
+ var mesh=new Mesh();int peak=0;
  using var well=new BinaryWriter(File.Create(Path.Combine(Path.GetTempPath(),"well-mesh.bin")));
  using var river=new BinaryWriter(File.Create(Path.Combine(Path.GetTempPath(),"river-mesh.bin")));
  using var fort=new BinaryWriter(File.Create(Path.Combine(Path.GetTempPath(),"valley-mesh.bin")));

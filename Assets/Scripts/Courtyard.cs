@@ -21,7 +21,7 @@ public sealed class Courtyard : MonoBehaviour
     readonly string[] dress={"Nilan  /  ferryman","Tara  /  courier","Reva  /  warden"};
     int chosen;
     Texture2D disc;
-    Material mat,landscape;
+    Material mat,landscape,leaves;
     Market market;
     Camera eye;
     Texture2D map;
@@ -57,6 +57,7 @@ public sealed class Courtyard : MonoBehaviour
         eye.clearFlags=CameraClearFlags.SolidColor;eye.backgroundColor=new Color(.77f,.83f,.84f);
         eye.nearClipPlane=.06f;eye.farClipPlane=191;eye.allowHDR=false;eye.allowMSAA=false;
         mat=new Material(Resources.Load<Shader>("Sandstone"));
+        leaves=new Material(Resources.Load<Shader>("Orchard"));
         market=new Market(transform);
         landscape=new Material(Resources.Load<Shader>("Monsoon"));
         var sky=new Material(Resources.Load<Shader>("Horizon"));
@@ -67,18 +68,18 @@ public sealed class Courtyard : MonoBehaviour
         landscape.SetTexture("_Slope",Resources.Load<Texture2D>("rocky_terrain_02"));
         landscape.SetTexture("_Stone",Resources.Load<Texture2D>("ganges_river_pebbles"));
         landscape.SetTexture("_Earth",Resources.Load<Texture2D>("brown_mud_03"));
-        landscape.SetTexture("_Tree",Resources.Load<Texture2D>("Canopy"));
-        landscape.SetTexture("_Bush",Resources.Load<Texture2D>("Thicket"));
-        landscape.SetTexture("_Tuft",Resources.Load<Texture2D>("Tuft"));
+        leaves.SetTexture("_Tree",Resources.Load<Texture2D>("Canopy"));
+        leaves.SetTexture("_Bush",Resources.Load<Texture2D>("Thicket"));
+        leaves.SetTexture("_Tuft",Resources.Load<Texture2D>("Tuft"));
         mat.SetTexture("_Red",Resources.Load<Texture2D>("red_sandstone_wall"));
-        mat.SetTexture("_Land",Resources.Load<Texture2D>("grass_path_2"));
-        mat.SetTexture("_Leaf",Resources.Load<Texture2D>("brown_mud_leaves_01"));
+        landscape.SetTexture("_Land",Resources.Load<Texture2D>("grass_path_2"));
+        landscape.SetTexture("_Leaf",Resources.Load<Texture2D>("brown_mud_leaves_01"));
         mat.SetTexture("_Mason",Resources.Load<Texture2D>("sandstone_blocks_05"));
         mat.SetTexture("_Wood",Resources.Load<Texture2D>("wood_table_001"));
-        mat.SetTexture("_Frond",Resources.Load<Texture2D>("fern_02_Diffuse"));
-        mat.SetTexture("_Cut",Resources.Load<Texture2D>("fern_02_Alpha"));
-        mat.SetTexture("_BarkLeaf",Resources.Load<Texture2D>("island_tree_01_leaves_diff"));
-        mat.SetTexture("_Mask",Resources.Load<Texture2D>("island_tree_01_leaves_alpha"));
+        leaves.SetTexture("_Frond",Resources.Load<Texture2D>("fern_02_Diffuse"));
+        leaves.SetTexture("_Cut",Resources.Load<Texture2D>("fern_02_Alpha"));
+        leaves.SetTexture("_BarkLeaf",Resources.Load<Texture2D>("island_tree_01_leaves_diff"));
+        leaves.SetTexture("_Mask",Resources.Load<Texture2D>("island_tree_01_leaves_alpha"));
         mat.SetTexture("_Rock",Resources.Load<Texture2D>("namaqualand_boulder_03_Diffuse"));
         mat.SetTexture("_Weave",Resources.Load<Texture2D>("fabric_pattern_07_col_1"));
         mat.SetTexture("_Hide",Resources.Load<Texture2D>("leather_red_02_coll1"));
@@ -127,7 +128,7 @@ public sealed class Courtyard : MonoBehaviour
     void OnApplicationFocus(bool focus){OnApplicationPause(!focus);}
     void Camp()
     {
-        landscape.SetVector("_Ring",new Vector4(0,0,5000,0));mat.SetVector("_Ring",new Vector4(0,0,5000,0));Show(Page.Camp);game=new Battle(1,0,5);
+        landscape.SetVector("_Ring",new Vector4(0,0,5000,0));leaves.SetVector("_Ring",new Vector4(0,0,5000,0));mat.SetVector("_Ring",new Vector4(0,0,5000,0));Show(Page.Camp);game=new Battle(1,0,5);
         for(int j=1;j<people.Length;j++)Hide(j);
         foreach(var t in drops)t.gameObject.SetActive(false);
         var g=people[0];g.Root.gameObject.SetActive(true);g.shadow.gameObject.SetActive(true);
@@ -158,7 +159,7 @@ public sealed class Courtyard : MonoBehaviour
             if(budget--<=0)return false;
             Mesh m;
             if(reserve.Count>0){m=reserve.Pop();owners[m].gameObject.SetActive(true);}
-            else{var t=Carving.Node(transform,"District");m=Carving.Holder(t,mat,landscape);owners.Add(m,t);}
+            else{var t=Carving.Node(transform,"District");m=Carving.Holder(t,mat,landscape,leaves);owners.Add(m,t);}
             art.Build(k,m);active.Add(k,m);
         }
         return true;
@@ -220,7 +221,7 @@ public sealed class Courtyard : MonoBehaviour
         }
         if(refresh<=0)
         {
-            market.Update(hero.p);landscape.SetVector("_Ring",new Vector4(game.centre.X,game.centre.Y,game.radius,0));
+            market.Update(hero.p);landscape.SetVector("_Ring",new Vector4(game.centre.X,game.centre.Y,game.radius,0));leaves.SetVector("_Ring",new Vector4(game.centre.X,game.centre.Y,game.radius,0));
             mat.SetVector("_Ring",new Vector4(game.centre.X,game.centre.Y,game.radius,0));Chart();near=game.Nearby(hero,2.6f);
             int j=0;
             foreach(var d in game.loot)

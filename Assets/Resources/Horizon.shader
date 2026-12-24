@@ -14,7 +14,7 @@ Shader "Ranbhoomi/Horizon" {
   float3 d=normalize(i.d);
   float2 uv=float2(.5-atan2(d.z,d.x)*.159155,.5+asin(clamp(d.y,-1,1))*.31831);
   half3 c=tex2D(_Sky,uv).rgb;
-  return half4(lerp(half3(.77,.83,.84),c/(c+.62),smoothstep(.01,.27,d.y)),1);
+  return half4(lerp(half3(.77,.83,.84),half3(.22,.34,.49)+.61*c/(c+.62),smoothstep(.01,.27,d.y)),1);
  }
  ENDCG
  } }

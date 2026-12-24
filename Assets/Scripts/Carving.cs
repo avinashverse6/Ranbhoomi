@@ -41,29 +41,30 @@ public sealed class Carving
     {
         Transform t=new GameObject(name).transform;t.SetParent(root,false);return t;
     }
-    public static Mesh Holder(Transform root,Material mat,Material landscape=null)
+    public static Mesh Holder(Transform root,Material mat,Material landscape=null,Material leaves=null)
     {
         var m=new Mesh();
         root.gameObject.AddComponent<MeshFilter>().sharedMesh=m;
         var renderer=root.gameObject.AddComponent<MeshRenderer>();
         if(landscape==null)renderer.sharedMaterial=mat;
-        else renderer.sharedMaterials=new[]{mat,landscape};
+        else renderer.sharedMaterials=new[]{mat,landscape,leaves};
         return m;
     }
-    readonly List<int> land=new List<int>(),stone=new List<int>();
+    readonly List<int> land=new List<int>(),stone=new List<int>(),green=new List<int>();
     public void Flush(Mesh m,bool district=false)
     {
         m.Clear();
         m.SetVertices(points);m.SetUVs(0,uv);uv.Clear();m.SetColors(paint);if(district)
         {
-            land.Clear();stone.Clear();
+            land.Clear();stone.Clear();green.Clear();
             foreach(int j in faces)
             {
                 byte tag=paint[j].a;
-                if(tag==0 || tag==244 || tag==16 || tag==28 || tag==44)land.Add(j);
+                if(tag==0 || tag==244)land.Add(j);
+                else if(tag==16 || tag==28 || tag==44 || tag==30 || tag==55)green.Add(j);
                 else stone.Add(j);
             }
-            m.subMeshCount=2;m.SetTriangles(stone,0);m.SetTriangles(land,1);
+            m.subMeshCount=3;m.SetTriangles(stone,0);m.SetTriangles(land,1);m.SetTriangles(green,2);
         }
         else m.SetTriangles(faces,0);
         m.RecalculateNormals();
@@ -351,6 +352,52 @@ public sealed class Carving
         }
         Flush(m,true);
     }
+    // Hand-space frame measured on the common A pose. All variants use
+    // the same closed hand relative to the prop, rescaled at the wrist.
+    static readonly Vector3 palm=new Vector3(.490f,1.080f,.233f);
+    static readonly Vector3 along=new Vector3(.504f,-.649f,.564f);
+    static readonly Vector3 outward=new Vector3(.701f,.689f,.167f);
+    static readonly Vector3 axis=new Vector3(-.497f,.310f,.802f);
+    static float Project(Vector3 a,Vector3 b)=>a.x*b.x+a.y*b.y+a.z*b.z;
+    static Vector3 Proportion(string name)
+    {
+        if(name=="Ranger" || name=="Runner")return new Vector3(.894f/1.01f,.102f/.107f,.915f/1.018f);
+        if(name=="Court" || name=="Elder")return new Vector3(1.13f/1.01f,.11f/.107f,1.114f/1.018f);
+        return Vector3.one;
+    }
+    public static Vector3 Socket(string name)
+    {
+        var scale=Proportion(name);
+        return new Vector3(palm.x*scale.x,palm.y*scale.y,palm.z*scale.z)-outward*.025f;
+    }
+    static Vector3 ClosedHand(Vector3 v,string name)
+    {
+        var scale=Proportion(name);
+        Vector3 delta=new Vector3(v.x/scale.x,v.y/scale.y,v.z/scale.z)-palm;
+        float t=Project(delta,along),y=Project(delta,outward),z=Project(delta,axis);
+        if(t<-.075f || Mathf.Abs(z)>.098f || Mathf.Abs(y)>.064f)return v;
+        float blend=Mathf.Clamp01((t+.075f)/.038f);
+        if(t>0)
+        {
+            float angle=Mathf.Min(3.87f,t*42);
+            float r=Mathf.Max(.0156f,.025f+y+t*.119f);
+            t=r*Mathf.Sin(angle);y=r*Mathf.Cos(angle)-.025f;
+            z*=.91f;
+        }
+        else if(z>.035f)
+        {
+            // Rotate the thumb across the outside of the fingers without
+            // collapsing its cross section at the joint.
+            float thumb=Mathf.Clamp01((z-.035f)/.025f);
+            float angle=thumb*1.55f;
+            float turn=t+.031f,rise=z-.035f;
+            t=-.031f+turn*Mathf.Cos(angle)+rise*Mathf.Sin(angle);
+            z=.035f+rise*Mathf.Cos(angle)-turn*Mathf.Sin(angle);
+            y-=thumb*.040f;
+        }
+        Vector3 bent=Socket(name)+along*t+outward*(y+.025f)+axis*z;
+        return v+(bent-v)*blend;
+    }
     public static Mesh Skin(string name,Transform[] bones)
     {
         using var reader=new BinaryReader(new MemoryStream(Resources.Load<TextAsset>(name).bytes));
@@ -366,6 +413,7 @@ public sealed class Carving
             // Stable coordinates in bind pose keep cloth detail attached to the skin.
             colors[i]=new Color32((byte)(c>>16),(byte)(c>>8),(byte)c,203);
             int a=reader.ReadByte(),b=reader.ReadByte();float w=reader.ReadSingle();
+            if(b==8 && w==0)verts[i]=ClosedHand(verts[i],name);
             weights[i]=new BoneWeight{boneIndex0=w>=.5f?a:b,boneIndex1=w>=.5f?b:a,weight0=Mathf.Max(w,1-w),weight1=Mathf.Min(w,1-w)};
         }
         for(int j=0;j<count;j++)indices[j]=reader.ReadUInt16();
@@ -412,14 +460,14 @@ public sealed class Carving
                 gear[j]=slot.gameObject.AddComponent<MeshFilter>();slot.gameObject.AddComponent<MeshRenderer>().sharedMaterial=mat;
                 slot.gameObject.SetActive(false);
             }
-            tool=Node(bones[8],"Equipped");tool.localPosition=new Vector3(.15f,-.2f,.22f);
+            tool=Node(bones[8],"Equipped");tool.localRotation=Quaternion.Euler(71.8f,-31.8f,0);
             held=tool.gameObject.AddComponent<MeshFilter>();tool.gameObject.AddComponent<MeshRenderer>().sharedMaterial=mat;
             shadow=Node(parent,"Shade");art.Form(0,0,0,.92f,.012f,.55f,0x463e2c,12);art.Flush(Holder(shadow,mat));
             trace=Node(parent,"Trail");art.Form(0,0,0,.042f,1,.042f,0xffdd71,5);art.Flush(Holder(trace,mat));
         }
         public void Pose(Battle.Agent a,Mesh lod,Mesh prop,float dt)
         {
-            if(skin.sharedMesh!=lod){skin.sharedMesh=lod;skin.localBounds=new Bounds(Vector3.up,Vector3.one*3);}
+            if(skin.sharedMesh!=lod){tool.localPosition=Socket(lod.name)-new Vector3(.335f,1.25f,-.013f);skin.sharedMesh=lod;skin.localBounds=new Bounds(Vector3.up,Vector3.one*3);}
             held.sharedMesh=prop;
             float smooth=1-Mathf.Exp(-14*dt);
             blend=Mathf.Lerp(blend,Mathf.Clamp01((a.step-last)/Mathf.Max(.001f,dt*4)),smooth);last=a.step;
@@ -447,14 +495,14 @@ public sealed class Carving
                 float walk=stride*s*(27+dash*13);
                 float recovery=Mathf.Max(0,Mathf.Cos(phase)*s)*blend;
                 float bend=i<=2?walk-lean-duck*46-air*(s==1?52:19):
-                    -walk*.68f-lean-(ranged?(i==3?61:47):i==4?14+72*swing:11+16*swing)+inhale*2;
+                    -walk*.68f-lean-(ranged?(i==3?61:47):i==4?8+51*swing:11+16*swing)+inhale*2;
                 float flex=i<=2?recovery*(27+dash*34)+duck*85+air*46:
-                    ranged?(i==3?-15:-59+28*swing):-17-30*blend-(i==4?16*(1-swing):0);
+                    ranged?(i==3?-15:-59+28*swing):i==4?-9-11*blend-13*swing:-17-30*blend;
                 bones[i].localRotation=Quaternion.Slerp(bones[i].localRotation,
-                    Quaternion.Euler(bend,i==4?-swing*37:0,s*(i<=2?-6:-27+air*20)),smooth);
+                    Quaternion.Euler(bend,i==4?16-swing*33:0,s*(i<=2?-6:-27+air*20)),smooth);
                 bones[i+4].localRotation=Quaternion.Slerp(bones[i+4].localRotation,Quaternion.Euler(flex,0,0),smooth);
             }
-            tool.localRotation=Quaternion.Euler(ranged?55:24+swing*54,64,ranged?18:-17);
+            // Socket and fingers inherit exactly the same smoothed forearm motion.
             trace.gameObject.SetActive(a.trail>0);
             if(a.trail>0)
             {
@@ -476,6 +524,25 @@ public sealed class Carving
         surface=255;
         if(i<6 || i==9)
         {
+            if(i<2)
+            {
+                Form(0,-.109f,0,.032f,.211f,.032f,0x40291f,10);
+                for(int k=0;k<8;k++)Form(0,-.094f+k*.024f,0,.034f,.006f,.034f,0x785038,10);
+                Form(0,-.125f,0,.041f,.022f,.041f,0x806043);
+                Form(0,.092f,0,.141f,.019f,.036f,0x96764b,4);
+                for(int j=0;j<16;j++)
+                {
+                    float t=j/16f,u=(j+1)/16f,bow=i==0?.091f:.012f;
+                    float len=i==0?.63f:.685f;
+                    var a=new Vector3(t*t*bow,.109f+t*len,0);
+                    var b=new Vector3(u*u*bow,.109f+u*len,0);
+                    float w=(i==0?.019f:.026f)*Mathf.Min(1,(1-t)*5);
+                    Ribbon(a,b,w,0x96a5ae);
+                    Ribbon(a-Vector3.forward*.001f,b-Vector3.forward*.001f,w*.48f,0x556672);
+                    Ribbon(a+Vector3.forward*.001f,b+Vector3.forward*.001f,w*.48f,0x556672);
+                }
+                Flush(mesh);return mesh;
+            }
             float h=i==3?.87f:i==9?.69f:i==2?.11f:.29f;
             Form(0,-.14f,0,.054f,h+.14f,.054f,0x62352a);
             for(int k=0;k<4;k++)Form(0,-.13f+k*.055f,0,.059f,.012f,.059f,brass);

@@ -12,7 +12,7 @@ Shader "Ranbhoomi/Bazaar" {
   F o;o.pos=UnityObjectToClipPos(v.vertex);o.st=v.texcoord.xy;
   o.light=.58+.65*saturate(dot(UnityObjectToWorldNormal(v.normal),float3(-.53,.76,-.38)));return o;
  }
- fixed4 frag(F i):SV_Target{return fixed4(tex2D(_MainTex,i.st).rgb*i.light,1);}
+ fixed4 frag(F i):SV_Target{return fixed4((half3(.19,.13,.085)+tex2D(_MainTex,i.st).rgb*.84)*i.light,1);}
  ENDCG
  } }
 }

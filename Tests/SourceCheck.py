@@ -63,8 +63,26 @@ for name in names:
     assert all(math.isfinite(x) for (x,) in struct.iter_unpack('<f',market[cursor:cursor+n*20]))
     cursor+=20*n
 assert cursor==len(market)
-for shader in ('Horizon','Monsoon','Sandstone','Bazaar'):
+for shader in ('Horizon','Monsoon','Sandstone','Orchard','Bazaar'):
     code=P('Assets/Resources/'+shader+'.shader').read_text()
     assert code.count('{')==code.count('}') and 'ENDCG' in code
 for hdr in assets.glob('Resources/*.hdr'):assert hashlib.sha256(hdr.read_bytes()).hexdigest() in credits
 print('PASS 10 prop meshes,',total,'triangles, HDR digest and shader file structure')
+textures+=names
+resources=P('Assets/Resources')
+cost=0
+assert len(set(textures))==32
+for name in textures:
+    path,=[p for p in resources.glob(name+'.*') if p.suffix in ('.hdr','.jpg','.png')]
+    meta=P(str(path)+'.meta').read_text()
+    assert 'textureFormat: '+('4' if path.suffix=='.png' else '3') in meta
+    assert 'streamingMipmaps: 0' in meta and 'textureCompression: 0' in meta
+    cost+=int(re.search('maxTextureSize: ([0-9]+)',meta)[1])**2*4*4/3
+print('32 explicit Android images, mipmapped RGBA upper estimate %.2f MiB'%(cost/1048576))
+for name in ('Sandstone','Monsoon','Orchard'):
+    shader=(resources/(name+'.shader')).read_text()
+    slots=set(re.search(r'sampler2D (.*?);',shader)[1].split(','))
+    material={'Monsoon':'landscape','Sandstone':'mat','Orchard':'leaves'}[name]
+    assert 0<len(slots)<=8
+    assert set(re.findall(material+r'\.SetTexture\("(_\w+)"',P('Assets/Scripts/Courtyard.cs').read_text()))==slots
+print('PASS sampler budgets and material bindings')

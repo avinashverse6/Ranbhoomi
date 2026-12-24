@@ -15,9 +15,34 @@ using UnityEngine.Rendering;
 public sealed class AndroidGuard : IPreprocessBuildWithReport, IPostGenerateGradleAndroidProject, IPostprocessBuildWithReport
 {
     public int callbackOrder => 1000;
+    static readonly string[] programs={"Sandstone","Monsoon","Orchard","Horizon","Bazaar"};
+    static string[] ArtFiles()=>Directory.GetFiles("Assets/Resources").Where(f=>f.EndsWith(".png") ||
+        f.EndsWith(".jpg") || f.EndsWith(".hdr")).Select(f=>f.Replace((char)92,'/')).ToArray();
+
     public void OnPreprocessBuild(BuildReport report)
     {
         if(report.summary.platform!=BuildTarget.Android) return;
+        var files=ArtFiles();
+        if(files.Length!=32)throw new BuildFailedException("Expected 32 surface and prop images.");
+        long pixels=0;
+        foreach(string path in files)
+        {
+            var map=AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if(map==null || map.width<128 || map.height<128)
+                throw new BuildFailedException("Missing or reduced image "+path);
+            var format=((TextureImporter)AssetImporter.GetAtPath(path)).GetPlatformTextureSettings("Android");
+            if(!format.overridden || format.format!=(path.EndsWith(".png")?TextureImporterFormat.RGBA32:TextureImporterFormat.RGB24))
+                throw new BuildFailedException("Unexpected Android image format "+path);
+            pixels+=(long)map.width*map.height;
+            Debug.Log("RAN_TEXTURE "+path+" "+map.width+"x"+map.height+" "+map.format);
+        }
+        foreach(string name in programs)
+        {
+            var shader=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/"+name+".shader");
+            if(!shader || ShaderUtil.ShaderHasError(shader))
+                throw new BuildFailedException("Check shader "+name);
+        }
+        Debug.Log("RAN_IMPORT pixels="+pixels+" images="+files.Length);
         if(EditorUserBuildSettings.buildAppBundle || EditorUserBuildSettings.exportAsGoogleAndroidProject)
             throw new BuildFailedException("Select APK, not AAB or Gradle export.");
         if(PlayerSettings.Android.targetArchitectures!=AndroidArchitecture.ARMv7 ||
@@ -47,6 +72,17 @@ public sealed class AndroidGuard : IPreprocessBuildWithReport, IPostGenerateGrad
     public void OnPostprocessBuild(BuildReport report)
     {
         if(report.summary.platform!=BuildTarget.Android) return;
+        var packed=report.packedAssets.SelectMany(a=>a.contents).ToArray();
+        var expected=ArtFiles().Concat(programs.Select(n=>"Assets/Resources/"+n+".shader"));
+        long total=0;
+        foreach(var path in expected)
+        {
+            long bytes=packed.Where(a=>a.sourceAssetPath==path).Sum(a=>(long)a.packedSize);
+            Debug.Log("RAN_PACK "+path+" bytes="+bytes);
+            if(bytes==0)throw new BuildFailedException("Build report cannot confirm "+path);
+            total+=bytes;
+        }
+        Debug.Log("RAN_ART packed="+total+" apk="+report.summary.totalSize);
         var file=report.summary.outputPath;
         using(var zip=ZipFile.OpenRead(file))
         {

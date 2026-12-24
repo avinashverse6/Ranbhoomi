@@ -1,4 +1,4 @@
-# Inline YAML only. Review docs/UE-HOSTED.md before replacing the three gates.
+# Inline YAML only. Review docs/UE-HOSTED.md before replacing the two owner gates.
 steps:
   - label: "Private UE 4.27.2 ARMv7 probe"
     key: ue427
@@ -20,22 +20,20 @@ steps:
       BUILDKITE_SKIP_CHECKOUT: "true"
       OWNER_TRIAL_OK: "pending"
       OWNER_SDK_TERMS: "pending"
-      RELEASE_COMMIT: "REPLACE_WITH_OFFICIAL_40_HEX_COMMIT"
       OUTPUT_MODE: "verify"
     command: |
       set -eu
       umask 077
       ulimit -c 0
       python3 -I - <<'PY'
-      import hashlib, os, pathlib, re, subprocess, sys, tempfile
-      sha = os.environ['RELEASE_COMMIT']
+      import hashlib, os, pathlib, subprocess, sys, tempfile
       mode = os.environ['OUTPUT_MODE']
-      if not re.fullmatch('[0-9a-f]{40}', sha) or mode not in ('verify','private-apk'):
-          sys.exit('Review release pin and output mode.')
+      if mode not in ('verify','private-apk'):
+          sys.exit('Review output mode.')
       if os.environ['OWNER_TRIAL_OK']!='confirmed' or os.environ['OWNER_SDK_TERMS']!='accepted':
           sys.exit('Owner checks incomplete.')
-      base='https://raw.githubusercontent.com/avinashverse6/Ranbhoomi/066f84f25f7485c377d7c4b340a9bbf6d4b9ae9e/ci/'
-      files={'host.py':'68147db5a5475efb6d4bacfa8df8745f0659fca3b4e945abe5fb0f61bda669f5',
+      base='https://raw.githubusercontent.com/avinashverse6/Ranbhoomi/525fcc706c2b1d7ec01dc297eaa60b76d25a3173/ci/'
+      files={'host.py':'8d568eb711537ce64cf3d0d8405a42f7c09642471a6eb19bfb1da24f52ecc128',
              'android.sh':'c3fccee0f197c264f5a7ac202bfbf9d806523558267bd755d4fb28c919a7e697'}
       with tempfile.TemporaryDirectory(dir='/tmp') as control:
           for name, expected in files.items():
@@ -45,5 +43,5 @@ steps:
                              check=True,env={'PATH':'/usr/bin:/bin'})
               if hashlib.sha256(path.read_bytes()).hexdigest()!=expected:
                   sys.exit('Controller digest mismatch.')
-          sys.exit(subprocess.call([sys.executable,'-I',control+'/host.py','build',sha,mode]))
+          sys.exit(subprocess.call([sys.executable,'-I',control+'/host.py','build',mode]))
       PY

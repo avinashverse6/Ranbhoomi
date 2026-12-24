@@ -9,7 +9,7 @@ steps:
       build.pull_request.id == null &&
       build.message == "CHECK CAPACITY ONLY"
     agents:
-      queue: ran-ue-large
+      queue: linux-large
     env:
       BUILDKITE_SKIP_CHECKOUT: "true"
     timeout_in_minutes: 5

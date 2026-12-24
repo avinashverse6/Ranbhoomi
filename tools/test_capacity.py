@@ -4,6 +4,7 @@ import ast, subprocess, yaml
 
 spec = yaml.safe_load((Path(__file__).resolve().parents[1]/"docs/buildkite-capacity.yml").read_text())
 step, = spec["steps"]
+assert step["agents"] == {"queue":"linux-large"}
 assert step["timeout_in_minutes"] == 5 and step["concurrency"] == 1
 assert not any(step["retry"].values())
 assert step["env"] == {"BUILDKITE_SKIP_CHECKOUT":"true"}

@@ -80,14 +80,14 @@ namespace UnityEngine {
  public struct BoneWeight {public int boneIndex0,boneIndex1;public float weight0,weight1;}
  public class Mesh {
  public string name;public Vector3[] vertices;public Color32[] colors32;public int[] triangles;public Matrix4x4[] bindposes;public BoneWeight[] boneWeights;
- public void Clear(){}public void SetVertices(List<Vector3> v)=>vertices=v.ToArray();
+ public Vector2[] uv;public void SetUVs(int n,List<Vector2> u){uv=u.ToArray();}public void Clear(){}public void SetVertices(List<Vector3> v)=>vertices=v.ToArray();
  public void SetColors(List<Color32> v)=>colors32=v.ToArray();
  public void SetTriangles(List<int> v,int n)=>triangles=v.ToArray();
  public void RecalculateNormals(){
  if(vertices.Length>=65535 || colors32.Length!=vertices.Length || triangles.Length%3!=0)throw new Exception("mesh");
  foreach(int i in triangles)if(i<0 || i>=vertices.Length)throw new Exception("index");
  }}
- public class MeshFilter{public Mesh sharedMesh;}
+ public class MeshFilter{public GameObject gameObject=new GameObject("gear");public Mesh sharedMesh;}
  public class MeshRenderer{public Material sharedMaterial;}
  public class SkinnedMeshRenderer:MeshRenderer{public Transform[] bones;public Transform rootBone;public Mesh sharedMesh;public Bounds localBounds;public bool enabled;}
  public class Shader{}
@@ -137,15 +137,22 @@ class Smoke
  static void Test(bool p){if(!p)throw new Exception("Smoke failure on "+Field("page")+" frame "+Time.frameCount);}
  static void Main(){
  var gen=new Carving();var mesh=new Mesh();int peak=0;
- using var file=new BinaryWriter(File.Create(Path.Combine(Path.GetTempPath(),"valley-mesh.bin")));
+ using var well=new BinaryWriter(File.Create(Path.Combine(Path.GetTempPath(),"well-mesh.bin")));
+ using var river=new BinaryWriter(File.Create(Path.Combine(Path.GetTempPath(),"river-mesh.bin")));
+ using var fort=new BinaryWriter(File.Create(Path.Combine(Path.GetTempPath(),"valley-mesh.bin")));
  for(int i=0;i<400;i++){
  gen.Build(i,mesh);peak=Math.Max(peak,mesh.vertices.Length);
- if(Math.Abs(i%20-9)>1 || Math.Abs(i/20-9)>1)continue;
+ BinaryWriter file;
+ if(Math.Abs(i%20-9)<=1 && Math.Abs(i/20-9)<=1)file=fort;
+ else if(Math.Abs(i%20-2)<=1 && Math.Abs(i/20-17)<=1)file=well;
+ else if(Math.Abs(i%20-12)<=1 && Math.Abs(i/20-10)<=1)file=river;
+ else continue;
  for(int j=0;j<mesh.vertices.Length;j++){
- var v=mesh.vertices[j];var c=mesh.colors32[j];file.Write(v.x);file.Write(v.y);file.Write(v.z);file.Write(c.r);file.Write(c.g);file.Write(c.b);file.Write(c.a);}
+ var v=mesh.vertices[j];var c=mesh.colors32[j];file.Write(v.x);file.Write(v.y);file.Write(v.z);file.Write(c.r);file.Write(c.g);file.Write(c.b);file.Write(c.a);file.Write(mesh.uv[j].x);file.Write(mesh.uv[j].y);}
  }
  Console.WriteLine("400 districts, max vertices "+peak);
- Call("Start");Frame();Tap(115,358);Tap(480,220);Tap(480,448);
+
+ Call("Start");Frame();Tap(700,494);Test(PlayerPrefs.GetInt("outfit")==1);Tap(700,494);Test(PlayerPrefs.GetInt("outfit")==2);Tap(115,358);Tap(480,220);Tap(480,448);
  Test(PlayerPrefs.GetInt("cap")==60);
  Tap(123,218);for(int i=0;i<16;i++)Frame();
  Test(Field("page").ToString()=="Match");
@@ -162,6 +169,14 @@ class Smoke
  Test(((Battle)Field("game")).Hero.hp==100);
  foreach(int height in new[]{432,540,720}){
  Screen.height=height;Screen.width=height*20/9;Frame();Tap(60,60);Test(Field("page").ToString()=="Map");Tap(500,250);Test(Field("page").ToString()=="Match");
+ }
+ var actors=(Carving.Guard[])Field("people");
+ var shapes=(Mesh[])Field("props");
+ for(int i=0;i<10;i++)
+ {
+ var a=((Battle)Field("game")).Hero;
+ a.weapon=i;a.helm=a.shield=true;a.armour=i%2==0?11:12;
+ Frame();Test(actors[0].held.sharedMesh==shapes[i]);
  }
  Console.WriteLine("PASS host entry, settings, loading, pickup, 3-finger input, marker, pause, result, restart");
  }

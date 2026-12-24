@@ -18,8 +18,21 @@ public static class Valley
     public static V Centre(int i)=>new V(i%20*100-950,i/20*100-950);
     public static int Tile(V p)=>Math.Clamp((int)((p.X+1000)/100),0,19)+20*Math.Clamp((int)((p.Y+1000)/100),0,19);
     public static bool Bridge(float z)=>Abs(z-400*Round(z/400))<=5;
+    public static bool Ghat(V p)
+    {
+        float z=p.Y-400*Round(p.Y/400);
+        return p.X>=173.15f && p.X<=190.15f && z>=12.5f && z<=35.5f;
+    }
     public static bool Water(V p)=>Abs(p.X-200)<15 && !Bridge(p.Y);
+    public static readonly V Well=new V(-780,750);
+    public static float WellDistance(V p)=>Max(Abs(p.X-Well.X),Abs(p.Y-Well.Y));
     public static float Height(float x,float z)
+    {
+        float d=WellDistance(new V(x,z));
+        if(d<=20)return Raw(Well.X,Well.Y)-Max(0,15-d)*.32f;
+        return Raw(x,z);
+    }
+    static float Raw(float x,float z)
     {
         float bank=Abs(x-200);
         float h=17*Sin(x*.009f)*Cos(z*.008f)+8*Sin((x+z)*.017f)+2*Sin(z*.038f)*Cos(x*.037f);
@@ -27,7 +40,10 @@ public static class Valley
     }
     public static float Ground(V p)
     {
-        if(Abs(p.X-200)<20 && Bridge(p.Y)) return .22f;
+        if(Abs(p.X-200)<20 && Bridge(p.Y)) return .25f;
+        if(Ghat(p))return Height(174+Floor((p.X-173.15f)/1.7f)*1.7f,400*Round(p.Y/400)+24)+.06f;
+        float wd=WellDistance(p);
+        if(wd<15)return Raw(Well.X,Well.Y)-MathF.Floor((15-wd)/1.5f)*.48f;
         // Same diagonal and spacing as the terrain triangles.
         float x=Floor(p.X/5)*5,z=Floor(p.Y/5)*5,u=(p.X-x)/5,v=(p.Y-z)/5;
         float h=Height(x+5,z)*u+Height(x,z+5)*v;
@@ -45,24 +61,55 @@ public static class Valley
             int town=Array.IndexOf(Sites,c);
             if(town>=0)
             {
+                // 6 open hall, 7 camp, 8 broken arch, 9 stepwell, 10 riverside terrace.
+                void Add(float x,float z,int k,float w,float d)=>list.Add(new Prop(c+new V(x,z),k,w,d));
+                if(town==4)Add(-30,0,9,15,15);
                 foreach(int x in new[]{-1,1}) foreach(int z in new[]{-1,1})
                 {
-                    list.Add(new Prop(c+new V(x*21,z*20),town==0?2:town==3 || town==7?6:1,6,5));
-                    list.Add(new Prop(c+new V(x*36,z*34),town==0 || (town%2==0 && x==1 && z==1)?3:1,5,5));
-                    list.Add(new Prop(c+new V(x*9,z*33),4,3,1));
-                    list.Add(new Prop(c+new V(x*11,z*14),0,.48f,.48f));
-                    list.Add(new Prop(c+new V(x*33,z*9),0,.48f,.48f));
-                    if(town==0)list.Add(new Prop(c+new V(x*40,z*19),4,1,12));
-                    if(town==0) list.Add(new Prop(c+new V(x*22,z*39),4,12,1));
+                    switch(town)
+                    {
+                        case 0:
+                            Add(x*21,z*20,x==z?2:6,6,5); Add(x*36,z*34,3,5,5);
+                            Add(x*40,z*19,4,1,12);Add(x*22,z*39,4,12,1);
+                            break;
+                        case 1:
+                            Add(x*25,z*11,6,8,4);Add(x*34,z*34,1,5,5);
+                            Add(x*11,z*23,7,4,4);break;
+                        case 2:
+                            Add(x*18,z*19,8,7,2);Add(x*33,z*29,8,5,2);
+                            Add(x*23,z*36,5,2,2);break;
+                        case 3:
+                            Add(x*17,z*14,6,6,5);Add(x*17,z*29,6,6,5);
+                            Add(x*36,z*22,1,6,8);break;
+                        case 4:
+                            if(x>0){Add(24,z*20,3,4,4);Add(37,z*9,7,4,4);}
+                            Add(x*25,z*35,8,7,2);break;
+                        case 5:
+                            Add(x*37,z*29,1,5,5);Add(x*23,z*13,7,4,4);
+                            Add(x*34,z*15,5,2,2);break;
+                        case 6:
+                            Add(x*25,z*25,3,4,4);Add(x*31,z*6,7,4,4);
+                            Add(x*14,z*19,7,4,4);break;
+                        case 7:
+                            for(int j=0;j<4;j++)Add(x*(18+6*j),z*(12+j*6),0,.48f,.48f);
+                            Add(x*18,z*31,6,6,4);break;
+                        default:
+                            Add(x*28,z*22,2,7,6);Add(x*15,z*12,8,5,2);
+                            Add(x*13,z*35,3,4,4);break;
+                    }
+                    if(town!=4)Add(x*12,z*39,0,.48f,.48f);
+                    if(town==0 || town==5 || town==1)Add(x*11,z*14,0,.48f,.48f);
+                    if(town==0 || town==2)Add(x*33,z*9,0,.48f,.48f);
                 }
             }
             else
             {
+                if(c.X==150 && Bridge(c.Y-50))list.Add(new Prop(c+new V(32,-26),10,9,12));
                 bool forest=i%5==1 || i%7==0;
                 for(int j=0;j<(forest?33:9);j++)
                 {
                     V p=c+new V(rng.Next(-43,44),rng.Next(-43,44));
-                    if(Abs(p.X-200)<25 || Abs(p.X-c.X)<5 || Abs(p.Y-c.Y)<5) continue;
+                    if(Abs(p.X-200)<30 || Abs(p.X-c.X)<5 || Abs(p.Y-c.Y)<5) continue;
                     if(j==0 && i%3==0) list.Add(new Prop(p,1,5,4));
                     else if(j%6==1) list.Add(new Prop(p,5,1.6f,1.6f));
                     else list.Add(new Prop(p,0,.48f,.48f));
@@ -74,7 +121,14 @@ public static class Valley
     {
         if(Abs(p.X)>Edge-pad || Abs(p.Y)>Edge-pad) return true;
         foreach(var o in Tiles[Tile(p)])
-            if(Abs(p.X-o.p.X)<o.half.X+pad && Abs(p.Y-o.p.Y)<o.half.Y+pad) return true;
+            {
+                float x=Abs(p.X-o.p.X),z=Abs(p.Y-o.p.Y);
+                if(o.kind==9 && Abs(x-13.7f)<.77f+pad && Abs(z-13.7f)<.77f+pad)return true;
+                if(x>=o.half.X+pad || z>=o.half.Y+pad || o.kind>=9)continue;
+                if(o.kind==6 && x<o.half.X-.55f-pad && (z<o.half.Y-.48f-pad || x<1.65f-pad))continue;
+                if(o.kind==8 && x<o.half.X-1.55f-pad)continue;
+                return true;
+            }
         return false;
     }
     public static bool Sight(V a,V b)
@@ -156,6 +210,8 @@ public sealed class Battle
             if(Array.IndexOf(Valley.Sites,p)>=0)
                 for(int k=0;k<15;k++) loot.Add(new Drop(p+new V((k%3-1)*6,(k/3-2)*6),k,Grade()));
         }
+        foreach(var tile in Valley.Tiles)foreach(var o in tile)
+            if(o.kind==6 || o.kind==8 || o.kind==9)loot.Add(new Drop(o.p,rng.Next(6,15),2));
         loot.Add(new Drop(Hero.p+new V(0,1),6,1));
     }
     int Grade(){int n=rng.Next(100);return n<55?0:n<84?1:n<97?2:3;}

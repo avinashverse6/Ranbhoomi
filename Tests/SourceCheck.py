@@ -26,14 +26,25 @@ import hashlib,struct
 credits=P('ASSET_LICENSES.md').read_text()
 for jpg in assets.glob('Resources/*.jpg'):
     assert hashlib.sha256(jpg.read_bytes()).hexdigest() in credits
-for name in ['Guard','Scout']:
+for name in ['Guard','Scout','Ranger','Court']:
     data=P(f'Assets/Resources/{name}.bytes').read_bytes()
     n,t=struct.unpack_from('<ii',data)
     assert 0<n<65535 and len(data)==8+22*n+6*t
     for x,y,z,c,a,b,w in struct.iter_unpack('<fffIBBf',data[8:8+22*n]):
-        assert -1<x<1 and -0.1<y<2.1 and -1<z<1 and a<9 and b<9 and 0<=w<=1
+        assert -1<x<1 and -0.1<y<2.2 and -1<z<1 and a<9 and b<9 and 0<=w<=1
     assert max(i[0] for i in struct.iter_unpack('<H',data[8+22*n:]))<n
     print(name,n,'vertices',t,'triangles')
 guard=P('Assets/Editor/AndroidGuard.cs').read_text()
 assert all(s in guard for s in ('lib/armeabi-v7a/libil2cpp.so','android.permission.INTERNET','BuildFailedException','android.permission.ACCESS_NETWORK_STATE'))
 print('PASS CC0 photo digests, joint weights, triangle bounds, guard presence')
+data=P('Assets/Resources/Grove.bytes').read_bytes()
+cursor=0
+for expected in [716,820,504,784]:
+    n=struct.unpack_from('<i',data,cursor)[0]
+    assert n==3*expected
+    cursor+=4+20*n
+assert cursor==len(data)
+textures=re.findall(r'Resources.Load<Texture2D>\("([^"]+)"\)',P('Assets/Scripts/Courtyard.cs').read_text())
+assert len(textures)==13
+for asset in textures:assert P('Assets/Resources/'+asset+'.jpg').exists()
+print('PASS vegetation data, 13 material maps')

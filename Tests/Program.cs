@@ -44,8 +44,23 @@ class Check
         foreach(var site in Valley.Sites)Expect(seen.Contains(site));
         for(int i=0;i<400;i++)Expect(seen.Contains(Valley.Centre(i)));
         for(int i=-2;i<=2;i++)Expect(!Valley.Water(new V(200,i*400)));
+        int halls=0,ruins=0;
+        foreach(var tile in Valley.Tiles)foreach(var o in tile)
+        {
+            if(o.kind==6 || o.kind==8)
+            {
+                for(float z=-o.half.Y-.8f;z<o.half.Y+.81f;z+=.1f)
+                    Expect(!Valley.Block(o.p+new V(0,z)));
+                Expect(Valley.Block(o.p+new V(o.half.X-.22f,0)));
+                if(o.kind==6)halls++;else ruins++;
+            }
+        }
+        Expect(halls>=12 && ruins>=8);
+        Expect(Valley.Ground(Valley.Well)+4<Valley.Ground(Valley.Well+new V(15,0)));
+        Console.WriteLine($"Open halls {halls}, arches {ruins}");
         Console.WriteLine("Connected samples "+seen.Count);
         var game=new Battle(8,0);
+        Expect(game.loot.Count==571);
         foreach(var bag in game.loot)Expect(!Valley.Block(bag.p));
         Expect(game.Take(game.Hero,game.Nearby(game.Hero,2.6f)) && game.Hero.weapon==6);
         game.Hero.Swap(); Expect(game.Hero.weapon==0 && game.Hero.spare==6);

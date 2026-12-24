@@ -8,12 +8,13 @@ public sealed class Carving
 {
     readonly List<Vector3> points=new List<Vector3>();
     readonly List<Color32> paint=new List<Color32>();
+    readonly List<Vector2> uv=new List<Vector2>();
     readonly List<int> faces=new List<int>();
     void Tri(Vector3 a, Vector3 b, Vector3 c, Color32 tint)
     {
         int n=points.Count;
         points.Add(a); points.Add(b); points.Add(c);
-        for(int i=0;i<3;i++){ paint.Add(tint); faces.Add(n+i); }
+        for(int i=0;i<3;i++){ uv.Add(Vector2.zero); paint.Add(tint); faces.Add(n+i); }
     }
     public void Form(float x,float y,float z,float width,float height,float depth,int rgb,
                      int sides=8,float taper=1)
@@ -50,27 +51,158 @@ public sealed class Carving
     public void Flush(Mesh m)
     {
         m.Clear();
-        m.SetVertices(points);m.SetColors(paint);m.SetTriangles(faces,0);m.RecalculateNormals();
+        m.SetVertices(points);m.SetUVs(0,uv);uv.Clear();m.SetColors(paint);m.SetTriangles(faces,0);m.RecalculateNormals();
         points.Clear();paint.Clear();faces.Clear();surface=255;
     }
     public static Vector3 Pos(V p)=>new Vector3(p.X,Valley.Ground(p),p.Y);
     static Vector3 Land(float x,float z)=>new Vector3(x,Valley.Height(x,z),z);
-    void Grove(float x,float y,float z,System.Random rng)
+    // Compressed in authoring, loaded once. UVs are in glTF top-left convention.
+    readonly Vector3[][] samples=new Vector3[4][];
+    readonly Vector2[][] coords=new Vector2[4][];
+    void Stamp(int part,Vector3 anchor,float scale,float angle,byte tag,int tint)
     {
-        surface=170;Form(x,y-1,z,.91f,7,.84f,0xb39069,7,.32f);
-        surface=255;
-        for(int i=0;i<7;i++)
+        if(samples[0]==null)
         {
-            float a=i*2.4f,bx=x+Mathf.Cos(a)*2,bz=z+Mathf.Sin(a)*2;
-            float h=y+4+rng.Next(4);
-            var stem=new Vector3(x,y+2,z);var tip=new Vector3(bx,h,bz);
-            Tri(stem+Vector3.left*.22f,stem+Vector3.right*.22f,tip,Dye(0x543726));
-            Tri(stem+Vector3.forward*.22f,stem-Vector3.forward*.22f,tip,Dye(0x473521));
-            Form(bx,h-.5f,bz,3.9f,1.65f,3.7f,i%2==0?0x5b702c:0x455c31,7,.45f);
+            using var stream=new BinaryReader(new MemoryStream(Resources.Load<TextAsset>("Grove").bytes));
+            for(int k=0;k<4;k++)
+            {
+                int count=stream.ReadInt32();samples[k]=new Vector3[count];coords[k]=new Vector2[count];
+                for(int j=0;j<count;j++)
+                {
+                    samples[k][j]=new Vector3(stream.ReadSingle(),stream.ReadSingle(),stream.ReadSingle());
+                    coords[k][j]=new Vector2(stream.ReadSingle(),1-stream.ReadSingle());
+                }
+            }
+        }
+        surface=tag;
+        var dye=Dye(tint);
+        float c=Mathf.Cos(angle),s=Mathf.Sin(angle);
+        for(int j=0;j<samples[part].Length;j++)
+        {
+            Vector3 p=samples[part][j];
+            if(part==1)
+            {
+                int start=j-j%6;
+                var mid=(samples[1][start]+samples[1][start+2])*.5f;
+                // Compact foliage towards the simplified branch scaffold.
+                p=Vector3.up*2.48f+(mid-Vector3.up*2.48f)*.72f+(p-mid)*.74f;
+            }
+            faces.Add(points.Count);uv.Add(coords[part][j]);paint.Add(dye);
+            points.Add(anchor+new Vector3(p.x*c+p.z*s,p.y,p.z*c-p.x*s)*scale);
+        }
+    }
+    void Landmark(Valley.Prop o,float y)
+    {
+        float x=o.p.X,z=o.p.Y,a=o.half.X,b=o.half.Y;
+        surface=85;
+        if(o.kind==9)
+        {
+            // Each ring sits at the upper edge of the sloping terrain underneath.
+            float lip=Valley.Height(x+15,z);
+            for(int k=0;k<10;k++)
+            {
+                float r=15-1.5f*k,h=lip-k*.48f;
+                foreach(int s in new[]{1,-1})
+                {
+                    Form(x+s*(r-.75f),h-.58f,z,1.5f,.61f,2*r,0xe6bb92,4);
+                    if(k<9)Form(x,h-.58f,z+s*(r-.75f),2*r-3,.61f,1.5f,0xd8a87a,4);
+                }
+            }
+            surface=244;Form(x,lip-4.35f,z,2.98f,.08f,2.98f,0x469491,4);
+            surface=85;
+            for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2)
+            {
+                float xx=x+13.7f*i,zz=z+13.7f*j;
+                Form(xx,lip,zz,1.55f,.57f,1.55f,0xeecc8a,4);
+                Form(xx,lip+.57f,zz,.72f,3.2f,.72f,0xb57941,8,.72f);
+                Form(xx,lip+3.77f,zz,1.38f,.32f,1.38f,0xe6bd7a,4);
+                Form(xx,lip+4.09f,zz,1.59f,1.15f,1.59f,0xb05c35,8,.09f);
+            }
+            return;
+        }
+        if(o.kind==10)
+        {
             for(int j=0;j<10;j++)
             {
-                Vector3 leaf=tip+new Vector3(rng.Next(-19,20)*.1f,rng.Next(-9,9)*.1f,rng.Next(-19,20)*.1f);
-                Tri(leaf,leaf+Vector3.up*.74f,leaf+new Vector3(Mathf.Sin(j),-.56f,Mathf.Cos(j)),Dye(j%2==0?0x819143:0x495724));
+                float xx=x-8+j*1.7f;
+                float top=Valley.Height(xx,z);
+                Form(xx,top-2.83f,z,1.71f,2.89f,23,0xd8b08a,4);
+            }
+            return;
+        }
+        if(o.kind==8)
+        {
+            foreach(int s in new[]{1,-1})
+            {
+                float xx=x+s*(a-.76f);
+                Form(xx,y-3,z,1.53f,8,2*b,0xb78b5c,4);
+                for(int j=0;j<4;j++)
+                    Form(xx-s*j*.38f,y+5+j*.38f,z,1.91f,.41f,2*b+.33f,0xebb675,4);
+            }
+            Form(x,y+6.51f,z,2*a+.5f,.88f,2*b,0xc39864,4);
+            Form(x-a*.43f,y+7.34f,z,a,.59f,2*b,0x916b54,4);
+            return;
+        }
+        if(o.kind==7)
+        {
+            surface=201;
+            Form(x,y-2.6f,z,2*a,4.3f,2*b,0xae6041,4,.88f);
+            Form(x,y+1.67f,z,2*a+.6f,2.6f,2*b+.6f,0xf8ce86,4,.11f);
+            surface=170;Form(x,y+4.22f,z,.18f,1.35f,.18f,0x986442);
+            surface=201;Tri(new Vector3(x,y+5.57f,z),new Vector3(x+2,y+5.4f,z),new Vector3(x,y+4.74f,z),Dye(0xbb3617));
+            return;
+        }
+        // A two-door caravan hall. Collision and door width live in Valley.Block.
+        foreach(int sign in new[]{1,-1})
+        {
+            surface=115;
+            Form(x+sign*(a-.275f),y-3,z,.55f,8.5f,b*2,0xffdfaa,4);
+            foreach(int t in new[]{1,-1})
+            {
+                float xx=x+t*(a+1.65f)/2,zz=z+sign*(b-.24f);
+                Form(xx,y-3,zz,a-1.65f,8.5f,.48f,0xe7b07e,4);
+                surface=170;
+                Form(x+t*1.72f,y-2,zz,.19f,6,.81f,0xa76635,4);
+                Form(xx,y+1.56f,zz,1.51f,1.69f,.67f,0x553623,4);
+                surface=115;
+            }
+            Form(x,y+4,z+sign*(b-.24f),3.44f,1.51f,.52f,0xe7bd85,4);
+            surface=170;
+            Form(x,y+3.89f,z+sign*b,4.54f,.24f,1.15f,0xcd9963,4);
+        }
+        Form(x,y+5.48f,z,a*2+1,.32f,b*2+1,0x805332,4);
+        surface=201;
+        Form(x,y+5.78f,z,a*2+1,1.98f,b*2+1,0x9c4c31,4,.56f);
+        for(int j=-4;j<=4;j++)Form(x+j,y+3.75f,z-b-1,.99f,.15f,2.37f,j%2==0?0xc24924:0xffde9f,4);
+    }
+    void Grove(float x,float y,float z,System.Random rng)
+    {
+        surface=170;
+        float scale=1.7f+(float)rng.NextDouble();
+        Form(x,y-.5f,z,.65f,2.7f*scale,.65f,0x926143,7,.41f);
+        // Farther stands share a sampled set of the scan's masked leaf clusters.
+        for(int j=0;j<6;j++)
+        {
+            float a=j*2.4f;
+            Vector3 stem=new Vector3(x,y+scale*1.2f,z);
+            var tip=stem+new Vector3(Mathf.Cos(a),1+j*.17f,Mathf.Sin(a))*scale;
+            Tri(stem+Vector3.left*.22f,stem+Vector3.right*.22f,tip,Dye(0x644637));
+            Tri(stem+Vector3.forward*.22f,stem-Vector3.forward*.22f,tip,Dye(0x5a412b));
+        }
+        surface=30;
+        for(int j=0;j<92;j++)
+        {
+            int start=rng.Next(410)*6;
+            Vector3 centre=(samples[1][start]+samples[1][start+2])*.5f;
+            int branch=j%6;
+            float theta=branch*2.4f;
+            var joint=new Vector3(Mathf.Cos(theta),2.2f+branch*.17f,Mathf.Sin(theta));
+            Vector3 bud=joint+(centre-Vector3.up*2.6f)*.29f;
+            for(int k=start;k<start+6;k++)
+            {
+                faces.Add(points.Count);
+                Vector3 q=bud+(samples[1][k]-centre)*.96f;
+                points.Add(new Vector3(x,y,z)+q*scale);uv.Add(coords[1][k]);paint.Add(Dye(0xb5c68a));
             }
         }
     }
@@ -80,7 +212,7 @@ public sealed class Carving
         bool tower=o.kind==3;
         int style=(int)Mathf.Abs(x*3+z*7)%5;
         float h=o.kind==4?3.3f:tower?13:o.kind==2?8:3.6f+style*.46f;
-        surface=85;
+        surface=(byte)(o.kind==1?115:85);
         Form(x,y-4,z,w,h+4,d,o.kind==1?0xffd4a0:0xd79b78,tower?12:4);
         surface=255;
         Form(x,y+h,z,w+.53f,.31f,d+.53f,0xc9915a,tower?12:4);
@@ -141,6 +273,9 @@ public sealed class Carving
         for(int i=-50;i<50;i+=5)for(int j=-50;j<50;j+=5)
         {
             float x=c.X+i,z=c.Y+j;
+            if(Valley.WellDistance(new V(x+2.5f,z+2.5f))<15)continue;
+            if(x>=175 && x<190 && Mathf.Abs(z+2.5f-400*Mathf.RoundToInt((z+2.5f)/400))>=15 &&
+                Mathf.Abs(z+2.5f-400*Mathf.RoundToInt((z+2.5f)/400))<35 && z+2.5f>400*Mathf.RoundToInt((z+2.5f)/400))continue;
             bool road=(i==0 || j==0) && (index%4==0 || Valley.Tiles[index].Count>=16);
             var tint=Dye(road?0xffd49b:0xd4dfae);
             Tri(Land(x,z),Land(x,z+5),Land(x+5,z),tint);
@@ -149,27 +284,41 @@ public sealed class Carving
         if(c.X==150 || c.X==250)
         {
             surface=255;
-            Form(c.X==150?192.5f:207.5f,-1.25f,c.Y,15,.05f,100,0x42838a,4);
+            surface=244;Form(c.X==150?192.5f:207.5f,-1.25f,c.Y,15,.05f,100,0x42838a,4);
             if(c.X==250 && Valley.Bridge(c.Y-50))
             {
                 surface=170;Form(200,-.38f,c.Y-50,40,.6f,10,0xc98852,4);
+                for(int j=-19;j<=19;j++)
+                    Form(200+j,.22f,c.Y-50,.96f,.029f,9.85f,j%3==0?0xae7951:0xcc925d,4);
                 for(int j=-18;j<20;j+=3)for(int k=-1;k<=1;k+=2)
                     Form(200+j,-1.7f,c.Y-50+k*4.8f,.4f,2.65f,.4f,0x89553a,6);
             }
         }
+        int lush=0,rocks=0;
         foreach(var o in Valley.Tiles[index])
         {
             float y=Valley.Ground(o.p);
-            if(o.kind==0)Grove(o.p.X,y,o.p.Y,rng);
+            if(o.kind>=6)Landmark(o,y);
+            else if(o.kind==0 && lush<4)
+            {
+                float angle=o.p.X+o.p.Y,scale=1.6f+Mathf.Abs(Mathf.Cos(angle))*.85f;
+                Vector3 anchor=Pos(o.p)-Vector3.up*.28f;
+                Stamp(0,anchor,scale,angle,170,0x916640);
+                Stamp(1,anchor,scale,angle,30,0xe2efc4);
+                if(lush<2)Stamp(3,anchor+Vector3.up*.31f+Vector3.right*.88f,3.2f,angle,55,0xffffff);
+                lush++;
+            }
+            else if(o.kind==0)Grove(o.p.X,y,o.p.Y,rng);
+            else if(o.kind==5 && rocks++<3)Stamp(2,Pos(o.p)-Vector3.up*.22f,1.37f,o.p.X,140,0xf0d0b6);
             else if(o.kind==5){surface=85;Form(o.p.X,y-1,o.p.Y,3.4f,3,3.4f,0xab9b86,7,.59f);}
             else House(o,y);
         }
         surface=255;
-        bool farm=index%4==0;
+        bool farm=index%4==0 || c==Valley.Sites[5];
         for(int k=0;k<(farm?580:160);k++)
         {
             V p=c+(farm?new V(k%29*1.2f-34,k/29-27):new V(rng.Next(-47,48),rng.Next(-47,48)));
-            if(Valley.Water(p) || Valley.Block(p))continue;
+            if(Valley.Water(p) || Valley.Block(p) || Valley.WellDistance(p)<=15 || Valley.Ghat(p))continue;
             Vector3 a=Pos(p);
             for(int j=0;j<3;j++)
                 Tri(a,a+new Vector3(.11f*j,.41f+j*.15f,-.18f),a+new Vector3(.2f-j*.12f,0,.16f),Dye(farm?0xc19e43:0x77823e));
@@ -181,17 +330,20 @@ public sealed class Carving
         using var reader=new BinaryReader(new MemoryStream(Resources.Load<TextAsset>(name).bytes));
         int n=reader.ReadInt32(),count=reader.ReadInt32()*3;
         var verts=new Vector3[n];var colors=new Color32[n];var weights=new BoneWeight[n];
-        var bind=new Matrix4x4[9];var indices=new int[count];
+        var cloth=new Vector2[n];var bind=new Matrix4x4[9];var indices=new int[count];
         for(int i=0;i<9;i++)bind[i]=bones[i].worldToLocalMatrix*bones[0].localToWorldMatrix;
         for(int i=0;i<n;i++)
         {
             verts[i]=new Vector3(reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle());
-            int c=reader.ReadInt32();colors[i]=new Color32((byte)(c>>16),(byte)(c>>8),(byte)c,255);
+            cloth[i]=new Vector2(verts[i].x*3+verts[i].z*.72f,verts[i].y*3);
+            int c=reader.ReadInt32();
+            // Stable coordinates in bind pose keep cloth detail attached to the skin.
+            colors[i]=new Color32((byte)(c>>16),(byte)(c>>8),(byte)c,203);
             int a=reader.ReadByte(),b=reader.ReadByte();float w=reader.ReadSingle();
             weights[i]=new BoneWeight{boneIndex0=w>=.5f?a:b,boneIndex1=w>=.5f?b:a,weight0=Mathf.Max(w,1-w),weight1=Mathf.Min(w,1-w)};
         }
         for(int j=0;j<count;j++)indices[j]=reader.ReadUInt16();
-        var mesh=new Mesh{name=name,vertices=verts,colors32=colors,triangles=indices,bindposes=bind,boneWeights=weights};
+        var mesh=new Mesh{name=name,vertices=verts,uv=cloth,colors32=colors,triangles=indices,bindposes=bind,boneWeights=weights};
         mesh.RecalculateNormals();return mesh;
     }
     public class Guard
@@ -201,7 +353,17 @@ public sealed class Carving
         public SkinnedMeshRenderer skin;
         public Transform tool,shadow,trace;
         public MeshFilter held;
-        public float last,blend,duck;
+        public float last,blend,duck,breath,dash,air;
+        readonly MeshFilter[] gear=new MeshFilter[3];
+        public void Wear(Battle.Agent a,Mesh[] shapes)
+        {
+            for(int i=0;i<3;i++)
+            {
+                int slot=i==0?a.armour:i==1?(a.shield?10:-1):(a.helm?13:-1);
+                if(slot>=0)gear[i].sharedMesh=shapes[slot];
+                gear[i].gameObject.SetActive(slot>=0);
+            }
+        }
         public Guard(Transform parent,Material mat,Carving art)
         {
             bones[0]=Node(parent,"Rider");
@@ -214,6 +376,14 @@ public sealed class Carving
             }
             skin=Root.gameObject.AddComponent<SkinnedMeshRenderer>();
             skin.bones=bones;skin.rootBone=Root;skin.sharedMaterial=mat;
+            for(int j=0;j<3;j++)
+            {
+                Transform slot=Node(j==1?bones[7]:Root,"Equipment");
+                slot.localPosition=j==0?new Vector3(0,1.04f,0):j==1?new Vector3(-.16f,-.16f,.15f):new Vector3(0,1.73f,.03f);
+                if(j==1)slot.localRotation=Quaternion.Euler(0,-72,0);
+                gear[j]=slot.gameObject.AddComponent<MeshFilter>();slot.gameObject.AddComponent<MeshRenderer>().sharedMaterial=mat;
+                slot.gameObject.SetActive(false);
+            }
             tool=Node(bones[8],"Equipped");tool.localPosition=new Vector3(.15f,-.2f,.22f);
             held=tool.gameObject.AddComponent<MeshFilter>();tool.gameObject.AddComponent<MeshRenderer>().sharedMaterial=mat;
             shadow=Node(parent,"Shade");art.Form(0,0,0,.92f,.012f,.55f,0x463e2c,12);art.Flush(Holder(shadow,mat));
@@ -226,20 +396,32 @@ public sealed class Carving
             float smooth=1-Mathf.Exp(-14*dt);
             blend=Mathf.Lerp(blend,Mathf.Clamp01((a.step-last)/Mathf.Max(.001f,dt*4)),smooth);last=a.step;
             duck=Mathf.Lerp(duck,a.low?1:0,smooth);
-            float phase=a.step*2.35f,stride=Mathf.Sin(phase)*blend;
+            dash=Mathf.Lerp(dash,a.running?1:0,smooth);
+            air=Mathf.Lerp(air,a.jump>0?1:0,smooth);
+            breath+=dt*2.32f;
+            float phase=a.step*2.07f,stride=Mathf.Sin(phase)*blend*(1-air*.6f);
+            float inhale=Mathf.Sin(breath)*(1-blend);
+            float lean=dash*8+blend*4+duck*15;
+            bool ranged=a.weapon>=6;
             float swing=Mathf.Sin(Mathf.PI*Mathf.Clamp01((Battle.Cadence[a.weapon]-a.delay)/.32f));
             Vector3 p=Pos(a.p);
             shadow.position=p+Vector3.up*.03f;
-            Root.position=p+Vector3.up*(.025f+a.jump-.32f*duck+.045f*Mathf.Abs(stride));
-            Root.rotation=Quaternion.Slerp(Root.rotation,Quaternion.Euler(6*blend+duck*12-a.hit*40,a.angle*Mathf.Rad2Deg-25*swing,0),smooth);
+            Root.position=p+Vector3.up*(.02f+a.jump-.29f*duck+.027f*Mathf.Abs(stride)+inhale*.007f);
+            Root.rotation=Quaternion.Slerp(Root.rotation,Quaternion.Euler(lean-a.hit*40,a.angle*Mathf.Rad2Deg-(ranged?7:33)*swing+stride*6,2.6f*stride),smooth);
             for(int i=1;i<=4;i++)
             {
                 int s=i%2==1?-1:1;
-                float walk=stride*s*34;
-                float bend=i<3?walk-46*duck-24*a.jump:-walk*.7f-(i==4?64*swing:0)-(a.weapon>=6?44:7);
-                bones[i].localRotation=Quaternion.Euler(bend,0,s*(i<=2?-6:-28));
-                bones[i+4].localRotation=Quaternion.Euler(i<=2?Mathf.Max(0,walk)*.86f+duck*82+44*a.jump:-19-14*blend,0,0);
+                float walk=stride*s*(27+dash*13);
+                float recovery=Mathf.Max(0,Mathf.Cos(phase)*s)*blend;
+                float bend=i<=2?walk-lean-duck*46-air*(s==1?52:19):
+                    -walk*.68f-lean-(ranged?(i==3?61:47):i==4?14+72*swing:11+16*swing)+inhale*2;
+                float flex=i<=2?recovery*(27+dash*34)+duck*85+air*46:
+                    ranged?(i==3?-15:-59+28*swing):-17-30*blend-(i==4?16*(1-swing):0);
+                bones[i].localRotation=Quaternion.Slerp(bones[i].localRotation,
+                    Quaternion.Euler(bend,i==4?-swing*37:0,s*(i<=2?-6:-27+air*20)),smooth);
+                bones[i+4].localRotation=Quaternion.Slerp(bones[i+4].localRotation,Quaternion.Euler(flex,0,0),smooth);
             }
+            tool.localRotation=Quaternion.Euler(ranged?55:24+swing*54,64,ranged?18:-17);
             trace.gameObject.SetActive(a.trail>0);
             if(a.trail>0)
             {
@@ -249,29 +431,83 @@ public sealed class Carving
             }
         }
     }
+    void Ribbon(Vector3 a,Vector3 b,float w,int c)
+    {
+        Vector3 r=new Vector3(b.y-a.y,a.x-b.x,0).normalized*w;
+        Tri(a-r,a+r,b+r,Dye(c));Tri(a-r,b+r,b-r,Dye(c));
+    }
     public Mesh Relic(int i)
     {
         var mesh=new Mesh();
+        const int brass=0xf0bc55,iron=0x566672,jade=0x16af95;
+        surface=255;
         if(i<6 || i==9)
         {
-            Form(0,-.1f,0,.06f,.47f,.06f,0x703b27);
-            Form(0,.3f,0,.24f,.05f,.082f,0xe3b751);
-            Form(0,.35f,0,i==4?.27f:i==5?.33f:.12f,i==2?.22f:i==4?.24f:i==3?1.23f:.61f,.078f,0xbed6da,6,i==1?1.17f:.23f);
-        }
-        else if(i<10)
-        {
-            for(int k=0;k<22;k++)
+            float h=i==3?.87f:i==9?.69f:i==2?.11f:.29f;
+            Form(0,-.14f,0,.054f,h+.14f,.054f,0x62352a);
+            for(int k=0;k<4;k++)Form(0,-.13f+k*.055f,0,.059f,.012f,.059f,brass);
+            if(i==4)
             {
-                float a=k*Mathf.PI/11;
-                if(i!=8 && k>11)continue;
-                Form(.27f*Mathf.Sin(a),.48f*Mathf.Cos(a),0,.095f,.152f,.06f,0xe4ad58);
+                Form(0,h,0,.15f,.18f,.15f,brass,10,2);
+                Form(0,h+.18f,0,.31f,.16f,.31f,iron,10,.44f);
+                Form(0,h+.34f,0,.14f,.09f,.14f,jade,10,.17f);
             }
-            if(i==7)Form(0,-.4f,0,.075f,.8f,.07f,0x7e4228);
+            else if(i==5)
+            {
+                for(int s=-1;s<=1;s+=2)
+                {
+                    Tri(new Vector3(0,h,0),new Vector3(s*.23f,h-.08f,0),new Vector3(s*.18f,h+.21f,0),Dye(iron));
+                    Ribbon(new Vector3(s*.23f,h-.08f,0),new Vector3(s*.18f,h+.21f,0),.021f,brass);
+                }
+                Form(0,h,0,.12f,.13f,.12f,jade);
+            }
+            else
+            {
+                Form(0,h,0,i==3?.11f:.25f,.041f,.079f,brass);
+                float len=i==0?.67f:i==1?.77f:i==9?.42f:.32f;
+                for(int j=0;j<12;j++)
+                {
+                    float t=j/12f,u=(j+1)/12f,bow=i==0?.22f:0;
+                    var a=new Vector3(t*t*bow,h+t*len,0);var b=new Vector3(u*u*bow,h+u*len,0);
+                    Ribbon(a,b,(i==1?.071f:.049f)*(t<.75f?1:4-4*t),0xd3dfe1);
+                    Ribbon(a-Vector3.forward*.003f,b-Vector3.forward*.003f,.009f,i==9?jade:brass);
+                }
+            }
+        }
+        else if(i<=10)
+        {
+            bool wheel=i==8 || i==10;
+            float r=i==10?.29f:i==8?.19f:.53f;
+            for(int k=0;k<32;k++)
+            {
+                float a=k*Mathf.PI/16,b=(k+1)*Mathf.PI/16;
+                if(!wheel && k>=16)break;
+                var u=new Vector3(Mathf.Sin(a)*(wheel?r:.22f),Mathf.Cos(a)*r,0);
+                var v=new Vector3(Mathf.Sin(b)*(wheel?r:.22f),Mathf.Cos(b)*r,0);
+                if(i==10)Tri(u,v,Vector3.forward*.09f,Dye(k%4==0?brass:iron));
+                Ribbon(u,v,.021f,k%4==1?jade:brass);
+            }
+            if(!wheel)Ribbon(Vector3.up*r,Vector3.up*(-r),.005f,0xe4ddc7);
+            if(i==7)Form(0,-.06f,0,.081f,.12f,.56f,0x77472a,4);
+        }
+        else if(i==11 || i==12)
+        {
+            surface=(byte)(i==11?221:255);
+            for(int j=0;j<6;j++)Form(0,j*.057f,0,.432f+j*.013f,.063f,.387f+j*.012f,
+                j==0 || j==5?brass:i==11?0x995131:iron,12,.96f);
+        }
+        else if(i==13)
+        {
+            Form(0,0,0,.285f,.053f,.326f,brass,16);
+            Form(0,.05f,0,.291f,.144f,.328f,iron,16,.48f);
+            Form(0,.19f,0,.138f,.046f,.159f,brass,12,.23f);
         }
         else
         {
-            Form(0,0,0,.44f,.38f,.42f,i==14?0x25987d:0x674c37,8,.72f);
-            Form(0,.39f,0,.36f,.066f,.34f,0xf7cd6a);
+            Form(0,0,0,.25f,.26f,.25f,0x25987d,10,.69f);
+            Form(0,.26f,0,.18f,.05f,.18f,brass);
+            Form(0,.37f,0,.04f,.21f,.04f,0xffffff,4);
+            Form(0,.45f,0,.19f,.04f,.04f,0xffffff,4);
         }
         Flush(mesh);return mesh;
     }

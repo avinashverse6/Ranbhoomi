@@ -16,7 +16,11 @@ public sealed class Courtyard : MonoBehaviour
     readonly Carving.Guard[] people=new Carving.Guard[31];
     readonly Transform[] drops=new Transform[32];
     readonly MeshFilter[] models=new MeshFilter[32];
-    Mesh fine,coarse;
+    Mesh coarse;
+    readonly Mesh[] outfits=new Mesh[3];
+    readonly string[] dress={"Valley warrior","Forest scout","Royal guard"};
+    int chosen;
+    Texture2D disc;
     Material mat;
     Camera eye;
     Texture2D map;
@@ -42,6 +46,7 @@ public sealed class Courtyard : MonoBehaviour
     {
         QualitySettings.vSyncCount=0;QualitySettings.antiAliasing=0;QualitySettings.shadows=ShadowQuality.Disable;
         Input.simulateMouseWithTouches=false;Input.multiTouchEnabled=true;
+        chosen=Mathf.Clamp(PlayerPrefs.GetInt("outfit"),0,2);
         quality=Mathf.Clamp(PlayerPrefs.GetInt("height",1),0,2);
         rate=PlayerPrefs.GetInt("cap",30);sens=Mathf.Clamp(PlayerPrefs.GetInt("look",2),1,4);
         diag=PlayerPrefs.GetInt("diag",0)>0;amount=Mathf.Clamp(PlayerPrefs.GetInt("rivals",1),0,2);
@@ -55,13 +60,25 @@ public sealed class Courtyard : MonoBehaviour
         mat.SetTexture("_Leaf",Resources.Load<Texture2D>("brown_mud_leaves_01"));
         mat.SetTexture("_Mason",Resources.Load<Texture2D>("sandstone_blocks_05"));
         mat.SetTexture("_Wood",Resources.Load<Texture2D>("wood_table_001"));
+        mat.SetTexture("_Frond",Resources.Load<Texture2D>("fern_02_Diffuse"));
+        mat.SetTexture("_Cut",Resources.Load<Texture2D>("fern_02_Alpha"));
+        mat.SetTexture("_BarkLeaf",Resources.Load<Texture2D>("island_tree_01_leaves_diff"));
+        mat.SetTexture("_Mask",Resources.Load<Texture2D>("island_tree_01_leaves_alpha"));
+        mat.SetTexture("_Rock",Resources.Load<Texture2D>("namaqualand_boulder_03_Diffuse"));
+        mat.SetTexture("_Weave",Resources.Load<Texture2D>("fabric_pattern_07_col_1"));
+        mat.SetTexture("_Hide",Resources.Load<Texture2D>("leather_red_02_coll1"));
+        mat.SetTexture("_Plaster",Resources.Load<Texture2D>("plastered_wall_03_Diffuse"));
+        mat.SetTexture("_Relief",Resources.Load<Texture2D>("sandstone_blocks_05_nor_gl"));
         for(int j=0;j<15;j++)props[j]=art.Relic(j);
         var foe=new Material(mat);foe.SetColor("_Tint",new Color(1,.64f,.57f));
         for(int j=0;j<people.Length;j++)
         {
             people[j]=new Carving.Guard(transform,j==0?mat:foe,art);Hide(j);
         }
-        fine=Carving.Skin("Guard",people[0].bones);coarse=Carving.Skin("Scout",people[0].bones);
+        outfits[0]=Carving.Skin("Guard",people[0].bones);
+        outfits[1]=Carving.Skin("Ranger",people[0].bones);
+        outfits[2]=Carving.Skin("Court",people[0].bones);
+        coarse=Carving.Skin("Scout",people[0].bones);
         for(int j=0;j<drops.Length;j++)
         {
             drops[j]=Carving.Node(transform,"Cache");models[j]=drops[j].gameObject.AddComponent<MeshFilter>();
@@ -79,7 +96,7 @@ public sealed class Courtyard : MonoBehaviour
     }
     void Save()
     {
-        PlayerPrefs.SetInt("height",quality);PlayerPrefs.SetInt("cap",rate);PlayerPrefs.SetInt("look",sens);
+        PlayerPrefs.SetInt("outfit",chosen);PlayerPrefs.SetInt("height",quality);PlayerPrefs.SetInt("cap",rate);PlayerPrefs.SetInt("look",sens);
         PlayerPrefs.SetInt("diag",diag?1:0);PlayerPrefs.SetInt("rivals",amount);
         PlayerPrefs.SetInt("wins",wins);PlayerPrefs.SetInt("runs",played);PlayerPrefs.SetInt("best",best);PlayerPrefs.Save();
     }
@@ -97,7 +114,7 @@ public sealed class Courtyard : MonoBehaviour
         for(int j=1;j<people.Length;j++)Hide(j);
         foreach(var t in drops)t.gameObject.SetActive(false);
         var g=people[0];g.Root.gameObject.SetActive(true);g.shadow.gameObject.SetActive(true);
-        g.Pose(game.Hero,fine,props[0],.1f);g.skin.enabled=true;g.tool.gameObject.SetActive(true);g.Root.rotation=Quaternion.Euler(0,154,0);
+        g.Wear(game.Hero,props);g.Pose(game.Hero,outfits[chosen],props[0],.1f);g.skin.enabled=true;g.tool.gameObject.SetActive(true);g.Root.rotation=Quaternion.Euler(0,154,0);
         Vector3 pos=g.Root.position;
         eye.transform.position=pos+new Vector3(.59f,1.28f,3.1f);eye.transform.LookAt(pos+new Vector3(.59f,1,0));eye.fieldOfView=38;
         Stream(game.Hero.p,1);
@@ -131,6 +148,14 @@ public sealed class Courtyard : MonoBehaviour
     }
     void BakeMap()
     {
+        disc=new Texture2D(96,96,TextureFormat.RGBA32,false);
+        var dots=new Color32[96*96];
+        for(int i=0;i<dots.Length;i++)
+        {
+            float x=i%96-47.5f,y=i/96-47.5f,d=x*x+y*y;
+            dots[i]=d>2190?new Color32(0,0,0,0):d>1950?new Color32(255,255,255,233):new Color32(190,205,216,171);
+        }
+        disc.SetPixels32(dots);disc.Apply(false);
         map=new Texture2D(256,256,TextureFormat.RGBA32,false);
         terrain=new Color32[65536];chart=new Color32[65536];
         for(int i=0;i<terrain.Length;i++)
@@ -142,6 +167,12 @@ public sealed class Courtyard : MonoBehaviour
                 Valley.Tiles[tile].Count>20?new Color32(41,84,62,255):
                 Color32.Lerp(new Color32(92,123,71,255),new Color32(192,155,102,255),h/51);
         }
+        for(int i=0;i<400;i++)foreach(var o in Valley.Tiles[i])
+        {
+            if(o.kind==0 || o.kind==5)continue;
+            terrain[MapIndex(o.p)]=new Color32(95,62,36,255);
+        }
+        for(int i=-2;i<=2;i++)for(int j=-3;j<=3;j++)terrain[MapIndex(new V(200,i*400))+j]=new Color32(241,194,115,255);
         foreach(var p in Valley.Sites)for(int j=-3;j<=3;j++)for(int k=-3;k<=3;k++)
             terrain[MapIndex(p)+j+k*256]=new Color32(241,194,115,255);
     }
@@ -168,7 +199,7 @@ public sealed class Courtyard : MonoBehaviour
             {if(people[i].Root.gameObject.activeSelf)Hide(i);continue;}
             var g=people[i];var a=game.units[i];float distance=V.Distance(hero.p,a.p);
             g.Root.gameObject.SetActive(true);g.shadow.gameObject.SetActive(distance<40);
-            g.Pose(a,i==0?fine:coarse,props[a.weapon],dt);
+            g.Wear(a,props);g.Pose(a,i==0?outfits[chosen]:coarse,props[a.weapon],dt);
         }
         if(refresh<=0)
         {
@@ -249,7 +280,12 @@ public sealed class Courtyard : MonoBehaviour
             if(Input.GetMouseButton(0) && !Input.GetMouseButtonDown(0) && page==Page.Match && attack!=-2)Look(cursor-mouse);
             mouse=cursor;
         }
-        if(page==Page.Camp){Stream(game.Hero.p,1);return;}
+        if(page==Page.Camp)
+        {
+            Stream(game.Hero.p,1);
+            people[0].Pose(game.Hero,outfits[chosen],props[0],dt);
+            people[0].Root.rotation=Quaternion.Euler(0,154,0);return;
+        }
         if(page!=Page.Match || started==Time.frameCount)return;
         if(Input.GetKeyDown(KeyCode.Space))game.Hero.Jump();
         if(Input.GetKeyDown(KeyCode.E))Pickup();
@@ -277,22 +313,32 @@ public sealed class Courtyard : MonoBehaviour
         notice=game.Take(game.Hero,index)?"Taken   "+Item(item.id):"Cannot carry";
         timer=1.45f;refresh=0;
     }
+    void Disc(Rect r,Color c){GUI.color=c;GUI.DrawTexture(r,disc);GUI.color=Color.white;}
     void Box(Rect r,Color c){GUI.color=c;GUI.DrawTexture(r,Texture2D.whiteTexture);GUI.color=Color.white;}
     void Text(Rect r,string s,int size=17){GUI.skin.label.fontSize=size;GUI.Label(r,s);}
     Vector2 Point(Rect rect,V p)=>new Vector2(rect.center.x+p.X*rect.width/2000,rect.center.y-p.Y*rect.height/2000);
     void Map(Rect rect,bool large)
     {
+        Box(new Rect(rect.x-3,rect.y-3,rect.width+6,rect.height+6),ink);
         GUI.DrawTexture(rect,map);
+        Box(new Rect(rect.x,rect.y,rect.width,2),gold);
+        Text(new Rect(rect.x+2,rect.y+2,19,21),"N",14);
         foreach(var p in Valley.Sites)
         {
             var a=Point(rect,p);
-            if(large)Text(new Rect(a.x-48,a.y-11,96,22),places[System.Array.IndexOf(Valley.Sites,p)],12);
+            if(large)
+            {
+                float left=Mathf.Clamp(a.x-42,rect.x,rect.xMax-84);
+                Box(new Rect(left,a.y-10,84,20),ink);
+                Text(new Rect(left,a.y-10,84,20),places[System.Array.IndexOf(Valley.Sites,p)],12);
+            }
         }
         var dest=Point(rect,marked?marker:game.centre);
-        Box(new Rect(dest.x-4,dest.y-4,8,8),marked?gold:Color.cyan);
+        Disc(new Rect(dest.x-6,dest.y-6,12,12),marked?gold:Color.cyan);
         var player=Point(rect,game.Hero.p);var m=GUI.matrix;
         GUIUtility.RotateAroundPivot(yaw,player);
-        Box(new Rect(player.x-2,player.y-11,4,14),Color.white);
+        Disc(new Rect(player.x-8,player.y-8,16,16),ink);
+        for(int j=0;j<5;j++)Box(new Rect(player.x-1-j,player.y-14+j*2,2+2*j,2),Color.white);
         Box(new Rect(player.x-5,player.y-3,10,7),Color.black);
         Box(new Rect(player.x-3,player.y-2,6,5),Color.white);
         GUI.matrix=m;
@@ -310,7 +356,20 @@ public sealed class Courtyard : MonoBehaviour
         bool Button(float x,float y,float w,float h,string label,bool activeState=false)
         {
             Rect r=new Rect(x,y,w,h);
-            if(draw){Box(r,activeState?teal:ink);Text(r,label,w<80?14:17);}
+            if(draw)
+            {
+                if(page==Page.Match && w<=110 && h>=55)
+                {
+                    float size=Mathf.Min(w,h);
+                    Disc(new Rect(r.center.x-size/2,r.center.y-size/2,size,size),activeState?teal:ink);
+                }
+                else
+                {
+                    Box(r,activeState?teal:ink);
+                    Box(new Rect(x,y,activeState?5:2,h),activeState?gold:new Color(.52f,.74f,.67f,.74f));
+                }
+                Text(r,label,w<100?14:17);
+            }
             return !draw && r.Contains(pt);
         }
         bool Row(int n,string label)=>Button(C-155,142+57*n,310,49,label,n==0);
@@ -320,11 +379,18 @@ public sealed class Courtyard : MonoBehaviour
             if(draw)
             {
                 Box(new Rect(0,0,W*.43f,540),ink);
+                Box(new Rect(W*.43f,0,2,540),gold);
+                Box(new Rect(L+W*.1f,56,W*.2f,2),gold);
                 Text(new Rect(L,60,W*.4f,64),"RANBHOOMI",34);
-                Text(new Rect(L,118,W*.4f,35),"THE NINE VALLEYS",18);
+                GUI.color=gold;
+                Text(new Rect(L,118,W*.4f,35),"THE NINE VALLEYS",18);GUI.color=Color.white;
                 Text(new Rect(L,423,W*.4f,58),played+" matches   /   "+wins+" wins   /   Best "+best);
             }
             float w=W*.34f;
+            if(Button(W*.715f-120,462,240,58,dress[chosen]+"    >"))
+            {
+                chosen=(chosen+1)%3;Save();return true;
+            }
             if(Button(L+18,192,w,58,"Enter battle",true)){Begin();return true;}
             if(Button(L+18,261,w,56,"Spawn  /  "+places[site])){site=(site+1)%places.Length;return true;}
             if(Button(L+18,328,w,56,"Settings")){back=page;Show(Page.Settings);return true;}
@@ -332,13 +398,27 @@ public sealed class Courtyard : MonoBehaviour
         }
         if(page==Page.Loading)
         {
-            if(draw){Box(new Rect(0,0,W,540),ink);Text(new Rect(C-250,201,500,90),"Entering "+places[site],27);}
+            if(draw)
+            {
+                Box(new Rect(0,0,W,540),ink);Text(new Rect(C-250,201,500,90),"Entering "+places[site],27);
+                Box(new Rect(C-160,300,320,5),ink);Box(new Rect(C-160,300,320*active.Count/25f,5),gold);
+                Text(new Rect(C-260,335,520,45),"Loot the halls. Watch the ring. Survive.",17);
+            }
             return false;
         }
         if(page==Page.Map)
         {
             var rect=new Rect(C-231,12,462,462);
-            if(draw){Box(new Rect(0,0,W,540),ink);Map(rect,true);}
+            if(draw)
+            {
+                Box(new Rect(0,0,W,540),ink);Map(rect,true);
+                if(W>810)
+                {
+                    Text(new Rect(L,90,C-245-L,42),"2 × 2 km",21);
+                    Text(new Rect(L,138,C-245-L,174),"White   Loot\n\nCyan   Zone\n\nGold   Marker",15);
+                    Text(new Rect(C+238,148,C-247,145),"Tap terrain\nto mark a\ndestination",16);
+                }
+            }
             if(!draw && rect.Contains(pt))
             {
                 marker=new V(pt.x-C,rect.center.y-pt.y)*(2000/462f);marked=true;Show(Page.Match);return true;
@@ -420,8 +500,8 @@ public sealed class Courtyard : MonoBehaviour
         Box(new Rect(C-106,441,a.energy*2.12f,5),gold);
         Box(new Rect(C-100,511,200,4),rarity[a.tier]);
         Vector2 stickCentre=hands.Move==-1?new Vector2(L+111,406):new Vector2(anchor.x,Screen.height-anchor.y)*540/Screen.height;
-        Box(new Rect(stickCentre.x-53,stickCentre.y-53,106,106),new Color(.04f,.09f,.11f,.32f));
-        Box(new Rect(stickCentre.x-16+stick.x*49,stickCentre.y-16-stick.y*49,32,32),gold);
+        Disc(new Rect(stickCentre.x-53,stickCentre.y-53,106,106),new Color(.08f,.16f,.22f,.69f));
+        Disc(new Rect(stickCentre.x-16+stick.x*49,stickCentre.y-16-stick.y*49,32,32),gold);
         Box(new Rect(C-7,269,14,2),Color.white);Box(new Rect(C-1,263,2,14),Color.white);
         if(game.time<9 && timer<=0 && a.heal<=0)Text(new Rect(C-194,365,388,54),"Tap Take for loot    /    Tap map to mark",16);
         if(timer>0 || a.heal>0)Text(new Rect(C-140,373,280,42),a.heal>0?"Healing":notice);

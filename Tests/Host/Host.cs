@@ -82,13 +82,15 @@ namespace UnityEngine {
  public string name;public Vector3[] vertices;public Color32[] colors32;public int[] triangles;public Matrix4x4[] bindposes;public BoneWeight[] boneWeights;
  public Vector2[] uv;public void SetUVs(int n,List<Vector2> u){uv=u.ToArray();}public void Clear(){}public void SetVertices(List<Vector3> v)=>vertices=v.ToArray();
  public void SetColors(List<Color32> v)=>colors32=v.ToArray();
- public void SetTriangles(List<int> v,int n)=>triangles=v.ToArray();
+ public int subMeshCount;
+ public void SetTriangles(List<int> v,int n){
+ if(n==0)triangles=v.ToArray();else {var a=new List<int>(triangles);a.AddRange(v);triangles=a.ToArray();}}
  public void RecalculateNormals(){
- if(vertices.Length>=65535 || colors32.Length!=vertices.Length || triangles.Length%3!=0)throw new Exception("mesh");
+ if(vertices.Length>=65535 || colors32!=null && colors32.Length!=vertices.Length || triangles.Length%3!=0)throw new Exception("mesh");
  foreach(int i in triangles)if(i<0 || i>=vertices.Length)throw new Exception("index");
  }}
  public class MeshFilter{public GameObject gameObject=new GameObject("gear");public Mesh sharedMesh;}
- public class MeshRenderer{public Material sharedMaterial;}
+ public class MeshRenderer{public Material[] sharedMaterials;public Material sharedMaterial;}
  public class SkinnedMeshRenderer:MeshRenderer{public Transform[] bones;public Transform rootBone;public Mesh sharedMesh;public Bounds localBounds;public bool enabled;}
  public class Shader{}
  public struct Vector4{public Vector4(float a,float b,float c,float d){}} public class Material{public void SetVector(string n,Vector4 v){}public Material(object source){}public void SetColor(string n,Color c){}public void SetTexture(string n,Texture2D t){}}
@@ -97,7 +99,7 @@ namespace UnityEngine {
  if(typeof(T)==typeof(TextAsset))return (T)(object)new TextAsset{bytes=File.ReadAllBytes("Assets/Resources/"+s+".bytes")};
  return new T();}}
  public class Camera{public Transform transform=new Transform();public CameraClearFlags clearFlags;public Color backgroundColor;public float nearClipPlane,farClipPlane,fieldOfView;public bool allowHDR,allowMSAA;public Vector3 WorldToScreenPoint(Vector3 v)=>v;}
- public enum TextureFormat{RGBA32}public enum CameraClearFlags{SolidColor}public enum ShadowQuality{Disable}
+ public enum TextureFormat{RGBA32}public enum CameraClearFlags{SolidColor,Skybox} public static class RenderSettings{public static Material skybox;}public enum ShadowQuality{Disable}
  public class Texture2D{public Texture2D(){} public Texture2D(int i,int j,TextureFormat t,bool b){} public static Texture2D whiteTexture;public void SetPixels32(Color32[] a){} public void Apply(bool b){}}
  public class Style{public int fontSize;public TextAnchor alignment;}public class Skin{public Style label=new Style();}
  public enum TextAnchor{MiddleCenter} public enum EventType{Repaint}
@@ -136,6 +138,7 @@ class Smoke
  static void Tap(float x,float y){Frame(T(2,x,y));Frame(T(2,x,y,TouchPhase.Ended));}
  static void Test(bool p){if(!p)throw new Exception("Smoke failure on "+Field("page")+" frame "+Time.frameCount);}
  static void Main(){
+ using(var propsFile=new BinaryWriter(File.Create(Path.Combine(Path.GetTempPath(),"market-poses.bin"))))foreach(var item in Market.Pieces){propsFile.Write(item.kind);propsFile.Write(item.at.x);propsFile.Write(item.at.y);propsFile.Write(item.at.z);propsFile.Write(item.yaw);propsFile.Write(item.size);} Console.WriteLine("Market placements "+Market.Pieces.Count);
  var gen=new Carving();var mesh=new Mesh();int peak=0;
  using var well=new BinaryWriter(File.Create(Path.Combine(Path.GetTempPath(),"well-mesh.bin")));
  using var river=new BinaryWriter(File.Create(Path.Combine(Path.GetTempPath(),"river-mesh.bin")));

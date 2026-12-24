@@ -1,39 +1,45 @@
-# Highlands • Blender asset studies
+# The Nine Valleys · Blender gallery
 
-These four offline renders use Blender 4.3 and Cycles. They show source meshes with a separate camera, light rig and simplified material setup. They do not show a running Android build, the Unity shader, gameplay animations or the HUD. JPEGs live outside Assets and are excluded from the game.
+These Blender 4.3 studies use the project meshes. They show shape, costume and placement under preview lighting. Unity rendering, mobile animation and device performance remain unverified.
 
-## Valley warrior, forest scout and royal guard
+![Nilan, Tara and Reva](Portraits-Blender.jpg)
 
-![Blender render of three character variants in a neutral pose](Wardrobe-Blender.jpg)
+Nilan carries a cross-body bag over indigo with a short split hem. Tara wears a green travelling coat cut higher on one side and a braid. Reva wears grey hair up and a padded vest over a long rust tunic. They share a rig and underlying human topology. Facial detail, hair and clothing remain stylized. The designs are fictional.
 
-The camp button changes the locally saved outfit. The skinned mesh data supplies the character geometry and custom colours. This study uses a fixed pose with vertex colours. Equipment pickups and the game's weave shader are excluded.
+| Character | Detailed triangles | Distant triangles |
+|---|---:|---:|
+| Nilan | 39,506 | 4,166 |
+| Tara | 41,354 | 3,486 |
+| Reva | 43,148 | 5,073 |
 
-## Kesar Fort
+## Before and after
 
-![Blender render of the fort and hall](Kesar-Blender.jpg)
+| [Highlands](https://github.com/avinashverse6/Ranbhoomi/tree/ff8cc274105a5a55543041db8b88bd024aa49b38/Docs) | Valley craft |
+|---|---|
+| ![Old clothing](Highlands/Wardrobe-Blender.jpg) | ![New clothing](Wardrobe-Blender.jpg) |
+| ![Old Kesar](Highlands/Kesar-Blender.jpg) | ![Kesar and canopy](Kesar-Blender.jpg) |
+| ![Old crossing](Highlands/Ford-Blender.jpg) | ![Pebble bank and crossing](Ford-Blender.jpg) |
+| ![Old stepwell](Highlands/Well-Blender.jpg) | ![Stepwell and scrub](Well-Blender.jpg) |
 
-A plunderable two-door hall sits alongside the closed buildings. The army camp, market and grove have their own building arrangements. The mobile canopy uses masked cards sampled from CC0 leaf geometry. Sparse crowns and some detached leaves remain visible.
+## Inside a caravan hall
 
-## Copper Hill stepwell
+![Table, stool, basket, vessel and ladder](Hall-Blender.jpg)
 
-![Blender render of the stepwell](Well-Blender.jpg)
+The room uses a warm inspection light in Blender. The game shades props cheaply with their normals and diffuse maps. Furniture is decorative. The map previews use nearby placements from the host export without the game’s 36-object cap, simplified surface boundaries, static water and different shadows. The camera can see the edge of the exported districts. They exclude the HUD, actors, loot and fog.
 
-Ten descending rings, four corner pillars and a pool occupy a square cut into the terrain. The simulation shares the step spacing with the generated mesh.
+## Reproduce from the repository root
 
-## Ford and riverside steps
-
-![Blender render of the crossing](Ford-Blender.jpg)
-
-The planks mark the crossing. Five bridges offer faster routes than wading. Water is a simple surface and the river follows a straight course.
-
-## Reproduction
-
-Run the host harness first to export the terrain triangles and UVs into the operating system's temporary directory. From the repository root run the commands below. On Windows set VALLEY_VIEW in the process environment before each invocation.
+Run these commands in sequence so the host finishes writing its temporary geometry before Blender reads it.
 
 ~~~sh
+python3 Tests/SourceCheck.py
+dotnet run --project Tests/Check.csproj
 dotnet run --project Tests/Host/Host.csproj
-blender -b -P Tools/GuardPreview.py
-VALLEY_VIEW=Kesar blender -b -P Tools/FortPreview.py
-VALLEY_VIEW=Well blender -b -P Tools/FortPreview.py
-VALLEY_VIEW=Ford blender -b -P Tools/FortPreview.py
+blender -b --python-exit-code 1 -P Tools/GuardPreview.py
+for view in Kesar Ford Well Hall
+do
+  VALLEY_VIEW=$view blender -b --python-exit-code 1 -P Tools/FortPreview.py
+done
 ~~~
+
+See the [asset register](../ASSET_LICENSES.md) for original sources and terms.

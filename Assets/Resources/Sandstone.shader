@@ -40,7 +40,7 @@ Shader "Ranbhoomi/Sandstone" {
    float3 p=v.vertex.xyz;
    o.uv=float3(abs(n.y)>.58?p.xz:float2(abs(n.x)>.7?p.z:p.x,p.y),v.color.a);
    if(abs(v.color.a-.79608)<.002 || abs(v.color.a-.11765)<.002 || abs(v.color.a-.21569)<.002 || abs(v.color.a-.549)<.002)o.uv.xy=v.st;
-   o.woven=abs(v.color.a-.79608)<.002 && (v.color.r>v.color.g*1.35 && p.y>1.5 && p.y<1.7 || p.y<.31) ? 0 : 1;
+   o.woven=abs(v.color.a-.79608)<.002 && (p.y>1.48 || p.y<.31) ? 0 : 1;
    o.fog=smoothstep(62,192,o.pos.w);
    return o;
  }

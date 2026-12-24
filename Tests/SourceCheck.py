@@ -26,12 +26,12 @@ import hashlib,struct
 credits=P('ASSET_LICENSES.md').read_text()
 for jpg in assets.glob('Resources/*.jpg'):
     assert hashlib.sha256(jpg.read_bytes()).hexdigest() in credits
-for name in ['Guard','Scout','Ranger','Court']:
+for name in ['Guard','Scout','Ranger','Court','Runner','Elder']:
     data=P(f'Assets/Resources/{name}.bytes').read_bytes()
     n,t=struct.unpack_from('<ii',data)
     assert 0<n<65535 and len(data)==8+22*n+6*t
     for x,y,z,c,a,b,w in struct.iter_unpack('<fffIBBf',data[8:8+22*n]):
-        assert -1<x<1 and -0.1<y<2.2 and -1<z<1 and a<9 and b<9 and 0<=w<=1
+        assert -1<x<1 and -0.1<y<2.2 and -1<z<1 and a<11 and b<11 and 0<=w<=1
     assert max(i[0] for i in struct.iter_unpack('<H',data[8+22*n:]))<n
     print(name,n,'vertices',t,'triangles')
 guard=P('Assets/Editor/AndroidGuard.cs').read_text()
@@ -45,6 +45,26 @@ for expected in [716,820,504,784]:
     cursor+=4+20*n
 assert cursor==len(data)
 textures=re.findall(r'Resources.Load<Texture2D>\("([^"]+)"\)',P('Assets/Scripts/Courtyard.cs').read_text())
-assert len(textures)==13
-for asset in textures:assert P('Assets/Resources/'+asset+'.jpg').exists()
-print('PASS vegetation data, 13 material maps')
+assert len(textures)==22
+for asset in textures:assert any(P("Assets/Resources").glob(asset+".*"))
+print('PASS vegetation data, 22 material maps')
+import math
+names=re.findall(r'"([a-z0-9_]+)"',P('Assets/Scripts/Market.cs').read_text().split('Names={')[1].split('}')[0])
+assert len(names)==10
+market=P('Assets/Resources/Market.bytes').read_bytes()
+assert hashlib.sha256(market).hexdigest() in credits
+cursor=total=0
+for name in names:
+    assert P('Assets/Resources/'+name+'.jpg').exists()
+    n=struct.unpack_from('<i',market,cursor)[0]
+    assert 0<n<65535 and n%3==0
+    total+=n//3
+    cursor+=4
+    assert all(math.isfinite(x) for (x,) in struct.iter_unpack('<f',market[cursor:cursor+n*20]))
+    cursor+=20*n
+assert cursor==len(market)
+for shader in ('Horizon','Monsoon','Sandstone','Bazaar'):
+    code=P('Assets/Resources/'+shader+'.shader').read_text()
+    assert code.count('{')==code.count('}') and 'ENDCG' in code
+for hdr in assets.glob('Resources/*.hdr'):assert hashlib.sha256(hdr.read_bytes()).hexdigest() in credits
+print('PASS 10 prop meshes,',total,'triangles, HDR digest and shader file structure')

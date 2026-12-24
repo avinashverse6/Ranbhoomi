@@ -4,7 +4,7 @@
 
 [MakeHuman HM08 base.obj](https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj) explicitly declares its September 2020 CC0 release in its file header. Credit Data Collection AB, Joel Palmius and Jonas Hauquier. The source SHA-256 is checked in Tools/weave.py. The game contains adapted mesh data only. No MakeHuman program code or tools are included.
 
-Rebuild using Python 3 and NumPy with python3 Tools/weave.py /path/to/base.obj from the project root. The generator selects the human head, hands, eyes and clothing topology, reshapes and colours it, builds layered cloth, headwrap, sash and armour, assigns joint weights and writes Guard.bytes and the clustered Scout.bytes. The custom nine-transform skeleton and procedural movement are in Carving.cs. No third-party motion clips.
+Rebuild using Python 3 and NumPy with python3 Tools/weave.py /path/to/base.obj from the project root. The generator selects the human head, hands, eyes and clothing topology, reshapes and colours it, builds layered cloth, hair, gaiters, sash and armour, assigns joint weights and writes Guard.bytes and the clustered Scout.bytes. The custom eleven-transform skeleton and procedural movement are in Carving.cs. No third-party motion clips.
 
 ## Environment
 
@@ -42,7 +42,7 @@ Tools/Canopy.py reads local 1K glTF and matching BIN pairs named by asset ID. It
 * namaqualand_boulder_03.gltf — 14560936aaad68da0c0fc549b54c67bba4cd573dfe5b07f92835b9ca044a0092
 * namaqualand_boulder_03.bin — d24151021ed310fe3207f1b5964bff22b583e77d2617427a88b5dcbc0447a475
 
-Run Tools/weave.py with the same HM08 source and optional final argument 0, 1 or 2 for the warrior, forest scout and royal guard. The shared distance mesh is generated with option 0. Joint poses are animated with project-authored math. No external motion clips are bundled.
+Run Tools/weave.py with the same HM08 source and optional final argument 0, 1 or 2 for Nilan, Tara and Reva. Each invocation produces a detailed mesh and a corresponding distance mesh (Guard/Scout, Ranger/Runner, Court/Elder). Joint poses are animated with project-authored math. No external motion clips are bundled.
 
 ### Additional bundled texture SHA-256 values
 

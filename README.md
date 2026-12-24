@@ -1,12 +1,12 @@
 # Ranbhoomi • The Nine Valleys
 
-Unity 6000.3.22f1 Android source candidate 0.4.0. The earlier [relay](https://github.com/avinashverse6/Ranbhoomi/commit/f542037a463017334c17e7d09153b8868eb84090) and [fort](https://github.com/avinashverse6/Ranbhoomi/commit/91b668259cda412e3e07d9c84c82f78c521f2868) ran on the owner's Galaxy M02s. This expanded version still needs Unity compilation and a device test.
+Unity 6000.3.22f1 Android source candidate 0.5.0. The earlier [relay](https://github.com/avinashverse6/Ranbhoomi/commit/f542037a463017334c17e7d09153b8868eb84090) and [fort](https://github.com/avinashverse6/Ranbhoomi/commit/91b668259cda412e3e07d9c84c82f78c521f2868) ran on the owner's Galaxy M02s. This expanded version still needs Unity compilation and a device test.
 
 [View the Blender asset gallery](Docs/README.md) · [Asset credits and hashes](ASSET_LICENSES.md)
 
 ## Play
 
-In camp, tap the outfit name to select a valley warrior, forest scout or royal guard. Tap the spawn name to choose a site. Settings starts at 15 rivals, with 5 for lower load and an experimental 30. New installs default to 540p and 30 FPS. Existing preferences carry over. Higher caps appear only for compatible refresh multiples. The FPS meter is optional and local.
+In camp, tap the outfit name to select Nilan the ferryman, Tara the courier or Reva the warden. Tap the spawn name to choose a site. Settings starts at 15 rivals, with 5 for lower load and an experimental 30. New installs default to 540p and 30 FPS. Existing preferences carry over. Higher caps appear only for compatible refresh multiples. The FPS meter is optional and local.
 
 * Left drag to move. Right drag to look. Toggle Sprint, Aim or Crouch. Jump animates a leap without vaulting cover. Hold Strike or Fire to repeat. Ranged targeting assists by horizontal angle and visibility, with immediate damage and a cosmetic trail.
 * Take the nearby bow or find supplies in town. Taking a third weapon drops the equipped one. Tap the weapon name or use Pack to switch. Rarity affects attack power. Armour, helmet and shield reduce damage passively. Carry up to three remedies. Healing takes 1.8 seconds.
@@ -34,10 +34,14 @@ Use .NET 8 and Blender 4.3. The host harness runs the actual Courtyard methods w
 ## Scope and limits
 
 * 2,000 × 2,000 metres, 400 deterministic districts, nine named sites, five bridges, 571 starting caches, two possible shrinking-zone centres. The client recycles up to 25 district meshes and 32 visible loot displays. View distance 191 m. Each district fits 16-bit indices. AI decisions run less often than movement. Simulation supports 50 rivals for tests only.
-* [Character and surface sources](ASSET_LICENSES.md) include CC0 human topology, a custom rig and two mesh resolutions, and 13 CC0 texture maps with Android import settings. A sampled normal map adds inexpensive relief to stone. The rig blends procedural idle, stride, sprint, crouch, airborne and attack poses. Eighteen halls and sixteen archways allow passage. Remaining houses, towers and tents provide exterior cover. Landmark plans vary, but the scenery still repeats and gear is stylized. Watch for clothing seams, camera clipping, crowd overlap, navigation stalls and terrain intersections. No audio, network, ads, analytics or account dependency in gameplay.
-* Standalone flood test reached 157,986 samples with all 400 centres accessible. Tests cover pickups, healing, swap, jumping, game outcomes and seeded matches. Maximum generated district was 50,706 vertices. These are host checks, not measurements of mobile frame rate or RAM. This is an integration candidate, not a stable release.
+* [Character and surface sources](ASSET_LICENSES.md) include CC0 human topology, a custom rig and two mesh resolutions, and 22 scene maps plus ten prop maps with Android import settings. A sampled normal map adds inexpensive relief to stone. The rig blends procedural idle, stride, sprint, crouch, airborne and attack poses. Eighteen halls and sixteen archways allow passage. Remaining houses, towers and tents provide exterior cover. Landmark plans vary, but the scenery still repeats and gear is stylized. Watch for clothing seams, camera clipping, crowd overlap, navigation stalls and terrain intersections. No audio, network, ads, analytics or account dependency in gameplay.
+* Standalone flood test reached 157,986 samples with all 400 centres accessible. Tests cover pickups, healing, swap, jumping, game outcomes and seeded matches. Maximum generated district was 40,632 vertices. These are host checks, not measurements of mobile frame rate or RAM. This is an integration candidate, not a stable release.
 
+
+## Valley craft
+
+Three sets of face and body proportions share an eleven-joint rig. Each has its own distant mesh. The new landscape shader blends grass, mud, rocky slopes and a pebble shore. Wind moves the baked foliage cards. Water uses scrolling ripples and a sky sample. A pool of 36 displays draws nearby set dressing from 1,678 placements within a 62 m search radius. Decorative furniture and closed doors have no independent collision or interactions. The two entrances in each caravan hall stay open.
 
 ## Device risks to check before release
 
-The material uses 13 texture samplers and cutout foliage. Verify shader compilation, foliage edges, overdraw and frame pacing on the target GPU. The CPU harness does not render. Watch for stutter when loading a district, hard stair transitions, clothing intersections, hovering leaves and camera clipping inside halls. The character poses use an authored nine-transform rig with no motion-capture clips or foot locking. The bundled assets are well below the requested size range. There is no measured peak Android memory or FPS figure. The existing single-ABI guard remains unchanged.
+The masonry and costume shader declares 14 texture samplers and cutout foliage. Verify shader compilation, foliage edges, overdraw and frame pacing on the target GPU. The CPU harness does not render. Watch for stutter when loading a district, hard stair transitions, clothing intersections, hovering leaves and camera clipping inside halls. The character poses use an authored eleven-transform rig with no motion-capture clips or foot locking. The bundled assets are well below the requested size range. There is no measured peak Android memory or FPS figure. The existing single-ABI guard remains unchanged.

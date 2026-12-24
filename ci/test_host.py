@@ -26,19 +26,66 @@ class Checks(unittest.TestCase):
             with self.assertRaises(ValueError):
                 host.retrieve('/fixture','dummy',200,send=lambda *_: Response(302,url=bad))
 
-    def test_fetch(self):
+    def exercise(self,annotated=False,bad=None):
+        sha='a'*40
+        refs=[]
+        releases=[]
+        raw=json.dumps(dict(MajorVersion=4,MinorVersion=27,
+                            PatchVersion=1 if bad=='version' else 2)).encode()
         def api(endpoint,token,limit,path=None):
-            if endpoint.startswith('/commits/'):
-                return {'sha':'a'*40}
-            if endpoint.startswith('/releases/tags/'):
-                return dict(tag_name=host.TAG,draft=False,assets=[dict(name='Commit.gitdeps.xml',
-                    id=1,size=4,state='uploaded',digest='sha256:'+hashlib.sha256(b'data').hexdigest())])
-            self.assertIn(endpoint,['/releases/assets/1','/zipball/'+'a'*40])
-            path.write_bytes(b'data')
+            if endpoint=='/git/ref/tags/'+host.TAG:
+                refs.append(endpoint)
+                moved=len(refs)>1 and bad=='moved'
+                return dict(ref='refs/tags/'+host.TAG,object=dict(
+                    type='tree' if bad=='tree' else ('tag' if annotated else 'commit'),
+                    sha='c'*40 if moved else ('b'*40 if annotated else sha)))
+            if endpoint.startswith('/git/tags/'):
+                return dict(sha=endpoint.split('/')[-1],tag='other' if bad=='tag' else host.TAG,
+                            object=dict(type='commit',sha=sha))
+            if endpoint.startswith('/git/commits/'):
+                return dict(sha='0'*40 if bad=='commit' else endpoint.split('/')[-1])
+            if endpoint=='/releases/tags/'+host.TAG:
+                releases.append(endpoint)
+                asset=dict(name='Commit.gitdeps.xml',size=4,state='uploaded',
+                           id=2 if bad=='asset' and len(releases)>1 else 1,updated_at='today',
+                           digest='sha256:'+hashlib.sha256(b'data').hexdigest())
+                return dict(id=42,tag_name='wrong' if bad=='release' else host.TAG,
+                            draft=False,prerelease=False,published_at='today',
+                            target_commitish='e'*40 if bad=='target' else 'release',
+                            assets=[asset,asset] if bad=='duplicate' else [asset])
+            if endpoint=='/contents/Engine/Build/Build.version?ref='+sha:
+                return dict(path='Engine/Build/Build.version',encoding='base64',
+                            content=host.base64.b64encode(raw).decode())
+            if endpoint=='/releases/assets/1':
+                path.write_bytes(b'evil' if bad=='digest' else b'data')
+                return
+            self.assertEqual(endpoint,'/zipball/'+sha)
+            with zipfile.ZipFile(path,'w') as z:
+                z.comment=b'd'*40 if bad=='comment' else sha.encode()
+                z.writestr('engine/Engine/Build/Build.version',raw+b' ' if bad=='bytes' else raw)
         with tempfile.TemporaryDirectory() as folder:
-            with self.assertRaises(ValueError):
-                host.fetch(Path(folder),'b'*40,'dummy',api)
-            host.fetch(Path(folder),'a'*40,'dummy',api)
+            frozen=Path(folder)/'resolved'
+            if bad:
+                with self.assertRaises(ValueError):
+                    host.fetch(Path(folder),'dummy',api)
+                self.assertFalse(frozen.exists())
+            else:
+                host.fetch(Path(folder),'dummy',api)
+                self.assertEqual(frozen.read_text(),sha)
+                self.assertEqual((len(refs),len(releases)),(2,2))
+
+    def test_lightweight(self):
+        self.exercise()
+
+    def test_annotated(self):
+        self.exercise(True)
+
+    def test_mismatch(self):
+        for bad in ['tree','commit','version','release','target','duplicate','digest',
+                    'asset','comment','bytes','moved','tag']:
+            with self.subTest(case=bad):
+                self.exercise(True,bad)
+        self.exercise(False,'moved')
 
     def test_archive(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -83,7 +130,8 @@ class Checks(unittest.TestCase):
         def run(label,args,deadline,cwd,env):
             calls.append(label)
             if label=='private retrieval':
-                self.assertEqual(args[3],'fetch')
+                self.assertEqual(args[3:],['fetch'])
+                (cwd/'resolved').write_text('a'*40)
             else:
                 self.assertNotIn('BUILDKITE_AGENT_ACCESS_TOKEN',env)
             if label in ('archive checks','Android SDK','compile','package'):
@@ -99,7 +147,7 @@ class Checks(unittest.TestCase):
                 patch('host.pwd.getpwnam') as account:
             account.return_value.pw_gid=1001
             with self.assertRaisesRegex(RuntimeError,'fixture stop'):
-                host.build(Path(d),'a'*40,'verify')
+                host.build(Path(d),'verify')
             self.assertLess(calls.index('private retrieval'),calls.index('compile'))
             self.assertNotIn('private APK upload',calls)
 

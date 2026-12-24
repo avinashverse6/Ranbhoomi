@@ -1,4 +1,5 @@
 """One-shot runner for a private, owner-approved, ephemeral Linux job."""
+import base64
 import hashlib
 import http.client
 import json
@@ -45,7 +46,7 @@ def request(url, headers):
 
 def retrieve(endpoint, token, limit, target=None, send=request):
     # Never use ambient proxy credentials, cookies, netrc or automatic redirects.
-    headers = {'User-Agent':'RanProbe-private', 'Authorization':'Bearer '+token,
+    headers = {'Cache-Control':'no-cache', 'User-Agent':'RanProbe-private', 'Authorization':'Bearer '+token,
                'Accept':'application/octet-stream' if target else 'application/vnd.github+json'}
     response = send(BASE + endpoint, headers)
     if response.status == 302:
@@ -73,20 +74,69 @@ def retrieve(endpoint, token, limit, target=None, send=request):
             require(total > 0)
 
 
-def fetch(folder, expected, token, get=retrieve):
-    require(re.fullmatch('[0-9a-f]{40}',expected))
-    commit = get('/commits/'+TAG,token,32*1024**2)
-    require(commit['sha'] == expected)
+def oid(value):
+    require(isinstance(value,str) and re.fullmatch('[0-9a-f]{40}',value))
+    return value
+
+
+def resolve(token,get):
+    ref = get('/git/ref/tags/'+TAG,token,65536)
+    require(ref['ref']=='refs/tags/'+TAG)
+    obj = ref['object']
+    ref_oid = oid(obj['sha'])
+    if obj['type']=='tag':
+        tag = get('/git/tags/'+ref_oid,token,1024**2)
+        require(tag['sha']==ref_oid and tag['tag']==TAG)
+        obj = tag['object']
+    require(obj['type']=='commit')
+    sha = oid(obj['sha'])
+    require(get('/git/commits/'+sha,token,8*1024**2)['sha']==sha)
+    return ref_oid,sha
+
+
+def release_identity(token,get):
     release = get('/releases/tags/'+TAG,token,4*1024**2)
-    require(release['tag_name'] == TAG and not release['draft'])
+    require(release['tag_name']==TAG and release['draft'] is False and
+            release['prerelease'] is False and release['published_at'])
     asset, = [a for a in release['assets'] if a['name']=='Commit.gitdeps.xml']
-    require(type(asset['id']) is int and asset['state']=='uploaded')
+    for item in (release,asset):
+        require(type(item['id']) is int and item['id']>0)
+    require(asset['state']=='uploaded' and 0 < asset['size'] <= 256*1024**2)
+    return (release['id'],release['target_commitish'],release['published_at'],
+            asset['id'],asset['size'],asset['updated_at'],asset.get('digest'))
+
+
+def check_version(data):
+    version=json.loads(data.decode('utf-8-sig'))
+    require([version[k] for k in ('MajorVersion','MinorVersion','PatchVersion')]==[4,27,2])
+
+
+def fetch(folder, token, get=retrieve):
+    # Freeze both the tag object and its peeled commit before fetching any archive.
+    frozen = resolve(token,get)
+    sha = frozen[1]
+    metadata = release_identity(token,get)
+    _,target,_,asset_id,size,_,digest = metadata
+    # GitHub often returns a branch name here. It is never used as a ref.
+    if re.fullmatch('[0-9a-fA-F]{40}',target):
+        require(target.lower()==sha)
+    version = get('/contents/Engine/Build/Build.version?ref='+sha,token,65536)
+    require(version['path']=='Engine/Build/Build.version' and version['encoding']=='base64')
+    raw = base64.b64decode(''.join(version['content'].split()),validate=True)
+    check_version(raw)
     manifest = folder/'manifest.xml'
-    get('/releases/assets/'+str(asset['id']),token,256*1024**2,manifest)
-    require(manifest.stat().st_size == asset['size'])
-    if asset.get('digest'):
-        require('sha256:'+hashlib.sha256(manifest.read_bytes()).hexdigest()==asset['digest'])
-    get('/zipball/'+expected,token,5*GB,folder/'source.zip')
+    get('/releases/assets/'+str(asset_id),token,256*1024**2,manifest)
+    require(manifest.stat().st_size==size)
+    if digest:
+        require('sha256:'+hashlib.sha256(manifest.read_bytes()).hexdigest()==digest)
+    get('/zipball/'+sha,token,5*GB,folder/'source.zip')
+    require(release_identity(token,get)==metadata and resolve(token,get)==frozen)
+    with zipfile.ZipFile(folder/'source.zip') as z:
+        require(z.comment==sha.encode())
+        prefix=z.filelist[0].filename.split('/')[0]
+        info=z.getinfo(prefix+'/Engine/Build/Build.version')
+        require(info.file_size==len(raw) and z.read(info)==raw)
+    (folder/'resolved').write_text(sha)
 
 
 def unpack(archive, output, ceiling, expected=None):
@@ -94,8 +144,7 @@ def unpack(archive, output, ceiling, expected=None):
     with zipfile.ZipFile(archive) as z:
         require(0 < len(z.filelist) < 800000)
         if expected:
-            require(z.comment == expected.encode() or
-                    z.filelist[0].filename.rstrip('/').endswith(expected[:7]))
+            require(z.comment == expected.encode())
         root = z.filelist[0].filename.split('/')[0]
         require(root not in ('','.','..'))
         output.mkdir(mode=0o700,parents=True)
@@ -171,8 +220,7 @@ def prepare(work, sha):
     engine = work/'private/UE427'
     unpack(work/'source.zip',engine,18*GB,sha)
     (work/'source.zip').unlink()
-    version = json.loads((engine/'Engine/Build/Build.version').read_text(encoding='utf-8-sig'))
-    require([version[k] for k in ('MajorVersion','MinorVersion','PatchVersion')]==[4,27,2])
+    check_version((engine/'Engine/Build/Build.version').read_bytes())
     manifest = work/'manifest.xml'
     require(ET.parse(manifest).getroot().tag=='DependencyManifest')
     manifest.replace(engine/'Engine/Build/Commit.gitdeps.xml')
@@ -186,7 +234,7 @@ def prepare(work, sha):
     require((engine/'Engine/Build/BatchFiles/RunUAT.sh').is_file())
 
 
-def build(work,sha,export):
+def build(work,export):
     global PHASE
     start=time.monotonic()
     stop=start+410*60
@@ -196,7 +244,7 @@ def build(work,sha,export):
     require(os.environ.get('OWNER_SDK_TERMS')=='accepted' and os.environ.get('OWNER_TRIAL_OK')=='confirmed')
     require(os.environ.get('BUILDKITE_SOURCE')=='ui' and
             os.environ.get('BUILDKITE_BRANCH')=='feasibility/ue427-armv7')
-    require(re.fullmatch('[a-f0-9]{40}',sha) and export in ('verify','private-apk'))
+    require(export in ('verify','private-apk'))
     watch_capacity()
     me=Path(__file__).resolve()
     root=dict(CLEAN,HOME='/root')
@@ -204,7 +252,9 @@ def build(work,sha,export):
         'https://codeload.github.com/avinashverse6/Ranbhoomi/zip/'+PROJECT,
         '-o',str(work/'project.zip')],setup_end,work,root)
     # Only this child handles secret bytes. It exits before any third-party code runs.
-    run('private retrieval',[sys.executable,'-I',str(me),'fetch',sha],min(setup_end,start+1200),work,dict(os.environ))
+    run('private retrieval',[sys.executable,'-I',str(me),'fetch'],min(setup_end,start+1200),work,dict(os.environ))
+    sha = oid((work/'resolved').read_text())
+    (work/'resolved').unlink()
     print('FETCH COMPLETE. Revoke GitHub token and remove secret when convenient.',flush=True)
     PHASE='archive checks'
     run('base packages',['apt-get','update','-q'],setup_end,work,root)
@@ -252,19 +302,19 @@ def build(work,sha,export):
 def main():
     resource.setrlimit(resource.RLIMIT_CORE,(0,0))
     os.umask(0o077)
-    mode, sha = sys.argv[1:3]
+    mode = sys.argv[1]
     if mode=='fetch':
         secret=sp.check_output(['buildkite-agent','secret','get','RAN_UE_READ'],
                                stderr=sp.DEVNULL,timeout=30).decode().strip()
         require(secret.startswith('github_pat_'))
-        fetch(Path.cwd(),sha,secret)
+        fetch(Path.cwd(),secret)
     elif mode=='prepare':
         require(os.getuid()!=0)
-        prepare(Path.cwd(),sha)
+        prepare(Path.cwd(),oid(sys.argv[2]))
     elif mode=='build':
         signal.signal(signal.SIGTERM,lambda *_: sys.exit(2))
         with tempfile.TemporaryDirectory(prefix='ran-',dir='/tmp') as folder:
-            build(Path(folder),sha,sys.argv[3])
+            build(Path(folder),sys.argv[2])
     else:
         raise ValueError()
 

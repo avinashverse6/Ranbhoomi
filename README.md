@@ -1,1 +1,20 @@
-# Ranbhoomi
+# Ranbhoomi | Courtyard Relay
+
+Unity feasibility branch for the Galaxy M02s. Reach six flags in order in 35 seconds. Follow the cyan arrow. Drag left to run, drag right to look, or use WASD and mouse drag. Pause, change resolution and run again. This is a movement test with original procedural geometry, not a battle royale release. No third-party art, audio, accounts, ads or network features in the game.
+
+## One manual Android test from a phone
+
+Use Chrome desktop site if the dashboard clips. Only the project owner should sign in. No Epic credentials, Buildkite or local editor needed.
+
+1. Open [Unity Cloud](https://cloud.unity.com/), select your organization and create a project called RanRelay. Check [Personal eligibility](https://unity.com/legal/editor-terms-of-service/software) including the USD 200,000 trailing 12-month financial threshold and [Unity terms](https://unity.com/legal/terms-of-service). Use the official managed service manually. No automated editor activation, agent login or self-hosted Build Server license assumed.
+2. Under Development → Build Automation → Configurations choose Get started. Check [DevOps Free](https://docs.unity.com/en-us/devops/pricing/free-plan) and [current allowances](https://unity.com/products). Proceed only on nonmetered Free with at least 40 Windows Micro minutes left. Published allowances include 200 Windows Micro or 100 Linux Micro minutes subject to shared usage. Stop at any payment, card, trial, paid plan or overage prompt. Account availability is unverified.
+3. [Connect source](https://docs.unity.com/en-us/build-automation/get-started-with-build-automation/connect-your-version-control-system) manually as public Git using https://github.com/avinashverse6/Ranbhoomi.git without credentials. Select feasibility/unity-armv7 and leave project subfolder empty. Check the latest commit against GitHub before building.
+4. [Configure](https://docs.unity.com/en-us/build-automation/basic-build-configuration/overview) Android, [Windows 11 24H2](https://docs.unity.com/en-us/build-automation/reference/supported-platforms-on-each-builder-os), Micro, Unity [6000.3.22f1](https://unity.com/releases/editor/whats-new/6000.3.22f1), [SDK image 36](https://docs.unity.com/en-us/build-automation/reference/available-android-sdk-versions), APK, [auto-generated debug keystore](https://docs.unity.com/en-us/build-automation/sign-build-artifacts/sign-an-android-application). Keep project scenes, no AAB, asset packs, profiler, automatic triggers, schedules or retries. Stop if unavailable.
+5. Set timeout to 30 minutes if offered. Start one Build Now, monitor and cancel at 30 minutes if still running. This is a manual limit. Check build history for RAN_RELAY_APK and download the APK from that build only. If it fails, save the first sanitized error. Do not share credentials or full logs.
+6. Extract if zipped. In Files allow this install temporarily, then revoke permission. Debug keys can change. Uninstalling a previous org.avinashverse.ranrelay build erases its settings. In airplane mode test landscape launch, simultaneous movement and orbit, sliding along walls, all three resolution options, background/resume, timeout, retry and a win. Record clipping, stutter and heat after three runs.
+
+## Verification
+
+[Unity 6.3 Android requirements](https://docs.unity3d.com/6000.3/Documentation/Manual/system-requirements.html) include ARMv7 NEON and GLES3. This probe targets only ARMv7 IL2CPP, minimum API 25, target 35, JDK 17, [NDK r27c and build tools 36](https://docs.unity3d.com/6000.3/Documentation/Manual/android-supported-dependency-versions.html). Android 12 is API 31. The 30 FPS cap is a target. Editor checks inspect architecture, renderer and the final package for unwanted permissions and native libraries.
+
+Run python3 Tests/SourceCheck.py and dotnet run --project Tests/Check.csproj with .NET 8. These check source wiring, C# syntax and standalone gameplay logic. Unity import, API compilation, Android packaging, actual image quality, frame rate and touch response still require verification.

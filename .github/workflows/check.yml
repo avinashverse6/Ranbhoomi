@@ -13,6 +13,7 @@ jobs:
         with:
           persist-credentials: false
       - run: |
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
           mkdir -p assets
           bash build.sh

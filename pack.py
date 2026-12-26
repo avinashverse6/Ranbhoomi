@@ -1,0 +1,143 @@
+"""Bake portable Dhara mesh data into self-contained glTF 2.0 cells and skinned cast."""
+from pathlib import Path
+from math import *
+import numpy as np
+from PIL import Image,ImageEnhance
+import io,json,struct,zlib
+D=Path("data");A=Path("assets");A.mkdir(exist_ok=True)
+def packed(fmt,*args):return struct.pack('<'+fmt,*args)
+textures={}
+def texture(name,size):
+ if name not in textures:
+  image=Image.open(D/name);image.thumbnail((size,size))
+  if name.endswith('jpg'):
+   image=ImageEnhance.Color(image).enhance(.35).convert("RGB")
+   image=Image.blend(image,Image.new("RGB",image.size,"white"),.42)
+  out=io.BytesIO();image.save(out,"PNG" if name.endswith("png") else "JPEG",quality=84)
+  textures[name]=out.getvalue()
+ return textures[name]
+class Model:
+ def __init__(self):
+  self.b=bytearray()
+  self.p=[]
+  self.g=dict(asset=dict(version="2.0"),scene=0,scenes=[dict(nodes=[0])],nodes=[dict(mesh=0)],meshes=[dict(primitives=self.p)],accessors=[],bufferViews=[],materials=[])
+ def add(self,k,v):
+  a=self.g.setdefault(k,[]);a.append(v);return len(a)-1
+ def buffer(self,b):
+  i=self.add('bufferViews',dict(buffer=0,byteOffset=len(self.b),byteLength=len(b)))
+  self.b+=b;self.b+=bytes(-len(b)%4);return i
+ def acc(self,v,fmt='f',kind=None):
+  a=np.ascontiguousarray(v,dtype=fmt)
+  k=kind or ['SCALAR','VEC2','VEC3','VEC4'][a.shape[1]-1]
+  z=dict(type=k,count=len(a),componentType={'f':5126,'H':5123,'B':5121,'I':5125}[fmt],bufferView=self.buffer(a.tobytes()))
+  if k=='VEC3':z.update(min=a.min(0).tolist(),max=a.max(0).tolist())
+  return self.add('accessors',z)
+ def mesh(self,v,c,idx=None,uv=None,tex=None,n=None,alpha=False):
+  v=np.asarray(v,dtype='f')
+  if not len(v):return
+  f=np.arange(len(v)).reshape(-1,3) if idx is None else np.asarray(idx,dtype=int).reshape(-1,3)
+  if n is None:
+   t=v[f];normal=np.cross(t[:,1]-t[:,0],t[:,2]-t[:,0]);n=np.zeros_like(v)
+   for col in f.T:np.add.at(n,col,normal)
+  n=n/np.maximum(1.e-10,np.linalg.norm(n,axis=1)[:,None])
+  n[np.linalg.norm(n,axis=1)<.5]=[0,1,0]
+  rgb=np.clip((np.broadcast_to(c,(len(v),3))/255.)**1.8*255,1,255)
+  color=self.acc(np.column_stack((rgb,np.full(len(v),255))),'B')
+  self.g['accessors'][color]['normalized']=True
+  attrib=dict(POSITION=self.acc(v),NORMAL=self.acc(n),COLOR_0=color)
+  pbr=dict(metallicFactor=0,roughnessFactor=.88)
+  mat=dict(doubleSided=True,pbrMetallicRoughness=pbr)
+  if tex:
+   a=self.add('images',dict(bufferView=self.buffer(texture(tex,512 if 'fabric' in tex else 128)),mimeType='image/png' if tex.endswith('png') else 'image/jpeg'))
+   pbr['baseColorTexture']=dict(index=self.add('textures',dict(source=a)))
+   attrib['TEXCOORD_0']=self.acc(uv)
+  if alpha:mat.update(alphaMode='MASK',alphaCutoff=.33)
+  self.p.append(dict(attributes=attrib,indices=self.acc(f.reshape(-1,1),'H' if len(v)<65535 else 'I','SCALAR'),material=self.add('materials',mat)))
+  return attrib
+ def save(self,name):
+  self.g['buffers']=[dict(byteLength=len(self.b))]
+  j=json.dumps(self.g,separators=(',',':')).encode();j+=b' '*(-len(j)%4)
+  (A/(name+'.glb')).write_bytes(b'glTF'+packed('III',2,len(j)+len(self.b)+28,len(j))+b'JSON'+j+packed('I',len(self.b))+b'BIN\0'+self.b)
+def actor(name):
+ data=(D/(name+'.bytes')).read_bytes();n,t=struct.unpack_from('<ii',data)
+ a=np.array(list(struct.iter_unpack('<fffIBBf',data[8:8+n*22])))
+ v=a[:,:3].copy();v[:,2]*=-1
+ c=(a[:,3:4].astype(int)>>[16,8,0])&255
+ m=Model();at=m.mesh(v,np.clip(c*1.16,0,255),np.frombuffer(data,'<u2',t*3,8+n*22).reshape(-1,3)[:,::-1],v[:,[0,1]]*[2,-2],'fabric_pattern_07_col_1.jpg')
+ at['JOINTS_0']=m.acc(np.column_stack((a[:,4:6],np.zeros((n,2)))),'B')
+ at['WEIGHTS_0']=m.acc(np.column_stack((a[:,6],1-a[:,6],np.zeros((n,2)))))
+ joints=np.array([[0,0,0],[-.118,.932,.014],[.118,.932,.014],[-.18,1.44,.011],[.18,1.44,.011],[-.169,.485,-.007],[.169,.485,-.007],[-.335,1.25,.013],[.335,1.25,.013],[0,1.54,0],[0,1.02,0]])
+ parents=[0,0,0,10,10,1,2,3,4,10,0]
+ inv=[]
+ for i,j in enumerate(joints):
+  node=dict(name='joint'+str(i),translation=(j-joints[parents[i]]).tolist())
+  kids=[k+1 for k in range(1,11) if parents[k]==i]
+  if kids:node['children']=kids
+  m.add('nodes',node)
+  matrix=np.eye(4);matrix[3,:3]=-j;inv.append(matrix.flatten())
+ m.g['scenes'][0]['nodes'].append(1);m.g['nodes'][0]['skin']=0
+ m.g['skins']=[dict(joints=list(range(1,12)),inverseBindMatrices=m.acc(inv,'f','MAT4'))]
+ m.save(name)
+for name in ('Guard','Court','Ranger','Scout','Runner','Elder'):actor(name)
+p=zlib.decompress((D/'Dhara.bytes').read_bytes(),-15)
+grid=np.frombuffer(p,dtype=[('height','<i2'),('color','3u1'),('surface','u1'),('margin','u1')],count=501**2,offset=4).reshape(501,501)
+cursor=4+501*501*7
+def get(n):
+ global cursor
+ cursor+=n;return p[cursor-n:cursor]
+def number():return struct.unpack('<I',get(4))[0]
+objects=[[] for _ in range(400)]
+for o in struct.iter_unpack('<B7f',get(number()*29)):
+ k,x,z,y,w,d,a,h=o
+ objects[int((x+1000)//100)+20*int((z+1000)//100)].append(o)
+(A/'basin').write_bytes(p[:cursor])
+furn=list(struct.iter_unpack('<B5f',get(21*number())))
+market=io.BytesIO((D/'Market.bytes').read_bytes())
+shapes=[]
+for i in range(10):
+ n=struct.unpack('<i',market.read(4))[0]
+ shapes.append(np.frombuffer(market.read(n*20),'<f').reshape(-1,5))
+props=['wooden_crate_01','wooden_stool_02','small_wooden_table_01','brass_pot_01','wicker_basket_01','large_castle_door','barrel_03','ceramic_pot','wooden_ladder_02','rock_07']
+for i,shape in enumerate(shapes):
+ m=Model();m.mesh(shape[:,:3]*[1,1,-1],[235,221,207],None,shape[:,3:],props[i]+'.jpg');m.save('prop'+str(i))
+with (A/'placements').open('wb') as out:
+ for k,x,y,z,a,s in furn:out.write(packed('B5f',k,x,y,z,radians(a),s))
+ground=grid['height']*.01
+gy,gx=np.gradient(ground,4)
+def cell(i):
+ m=Model();ix=i%20;iz=i//20
+ Z,X=np.mgrid[iz*25:iz*25+26,ix*25:ix*25+26].reshape(2,-1)
+ v=np.stack((X*4-1000,ground[Z,X],1000-Z*4),1)
+ n=np.stack((-gx[Z,X],np.ones(len(X)),gy[Z,X]),1)
+ idx=np.arange(676).reshape(26,26)[:-1,:-1].ravel()[:,None]+[0,1,26,1,27,26]
+ m.mesh(v,grid['color'][Z,X],idx,v[:,[0,2]]/9,'grass_path_2.jpg',n)
+ if v[:,1].min()<0:
+  water=v[[0,25,650,675]].copy();water[:,1]=0
+  water[abs(water)==1000]*=1.4
+  m.mesh(water,[51,125,133],[0,1,2,1,3,2])
+ count=number()
+ faces=np.frombuffer(zlib.decompress(get(number()),-15),dtype=[('xyz','<i2',(3,3)),('color','4u1')])
+ assert len(faces)==count
+ for mask,tex in [(faces['color'][:,3]<110,'sandstone_blocks_05.jpg'),(faces['color'][:,3]==115,'plastered_wall_03_Diffuse.jpg'),(faces['color'][:,3]>=120,'wood_table_001.jpg')]:
+  if not mask.any():continue
+  pts=faces['xyz'][mask][:,:,[0,2,1]]*[.01,.01,-.01]+[ix*100-950,0,950-iz*100]
+  a,b,c=pts.transpose(1,0,2);d=abs(np.cross(b-a,c-a)).argmax(1)
+  uv=np.stack((np.where((d==0)[:,None],pts[:,:,2],pts[:,:,0]),np.where((d==1)[:,None],pts[:,:,2],-pts[:,:,1])),2)
+  m.mesh(pts.reshape(-1,3),faces['color'][mask,:3].repeat(3,0),None,uv.reshape(-1,2)*.23,tex)
+ for kinds,tex in [([0],'Canopy.png'),([2],'Thicket.png'),([3,4],'Tuft.png')]:
+  pts=[];uv=[];rgb=[]
+  for k,x,z,y,w,d,a,h in objects[i]:
+   if k not in kinds:continue
+   y=ground[round((z+1000)/4),round((x+1000)/4)]-.14
+   for ang in [a,a+pi/2]:
+    for side,top in [(-1,0),(1,0),(-1,1),(1,0),(1,1),(-1,1)]:
+     pts.append([x+side*w*cos(ang),y+(h+.24)*top,-z+side*w*sin(ang)])
+     uv.append([(side+1)/2,1-top]);rgb.append([255,201,109] if k==4 else [232,249,202])
+  if pts:m.mesh(pts,rgb,None,uv,tex,np.tile([0,1,0],(len(pts),1)),True)
+ rocks=[(x,y,z,a,h) for k,x,z,y,w,d,a,h in objects[i] if k==5]
+ for x,y,z,a,h in rocks:
+  with (A/'placements').open('ab') as out:out.write(packed('B5f',9,x,y,z,a,h))
+ m.save(str(i))
+for i in range(400):cell(i)
+assert cursor==len(p)
+print('Districts',len(objects),'furniture',len(furn),'GLB bytes',sum(f.stat().st_size for f in A.glob('*.glb')))

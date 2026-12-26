@@ -15,6 +15,8 @@ jobs:
       - run: |
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
-          mkdir -p assets
+          python3.12 -m venv out/venv
+          out/venv/bin/pip install --only-binary=:all: --require-hashes -r requirements.txt
+          out/venv/bin/python pack.py
           bash build.sh
       - run: bash smoke.sh

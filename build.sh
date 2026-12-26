@@ -15,7 +15,7 @@ javac --release 11 -cp "$sdk:out/*" -d out/bin src/game/dhara/*.java
 jar cf out/app.jar -C out/bin .
 d8 --min-api 26 --lib "$sdk" --output out/dex out/*.jar
 keytool -genkeypair -keystore out/local.jks -storepass android -keypass android -keyalg RSA -alias qa -dname CN=LocalTest -validity 365 >/dev/null 2>&1
-for abi in x86_64;do
+for abi in armeabi-v7a arm64-v8a x86_64;do
  mkdir -p lib/$abi
  for n in filament gltfio;do unzip -p out/$n.aar "jni/$abi/*.so" > lib/$abi/lib$n-jni.so;done
  aapt package -f -M AndroidManifest.xml -I "$sdk" -A assets -F out/raw.apk

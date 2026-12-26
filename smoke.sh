@@ -3,7 +3,7 @@ set -eu
 image='system-images;android-30;default;x86_64'
 sdkmanager "$image" emulator >/dev/null
 echo no | avdmanager create avd -n dhara -k "$image"
-sudo chmod 666 /dev/kvm
+sudo setfacl -m u:$(id -un):rw /dev/kvm
 "$ANDROID_HOME/emulator/emulator" -avd dhara -no-window -gpu swiftshader_indirect -no-audio -no-snapshot -no-boot-anim -cores 2 >out/boot.log 2>&1 &
 trap 'tail -20 out/boot.log; adb logcat -d -s Dhara AndroidRuntime Filament | tail -55; adb emu kill' EXIT
 timeout 240 adb wait-for-device

@@ -1,6 +1,6 @@
 # Ranbhoomi • Dhara Valley
 
-Unity 6000.3.22f1 Android source candidate 0.6.0. The earlier [relay](https://github.com/avinashverse6/Ranbhoomi/commit/f542037a463017334c17e7d09153b8868eb84090) and [fort](https://github.com/avinashverse6/Ranbhoomi/commit/91b668259cda412e3e07d9c84c82f78c521f2868) ran on the owner's Galaxy M02s. This expanded version still needs Unity compilation and a device test.
+Unity 6000.3.22f1 Android source candidate 0.6.0. The earlier [relay](https://github.com/avinashverse6/Ranbhoomi/commit/f542037a463017334c17e7d09153b8868eb84090) and [fort](https://github.com/avinashverse6/Ranbhoomi/commit/91b668259cda412e3e07d9c84c82f78c521f2868) ran on an Android test device. This expanded version still needs Unity compilation and a device test.
 
 [Historical Android renderer investigation, GLES preview and hand inspection](Docs/AndroidRendering.md)
 
@@ -15,7 +15,7 @@ In camp, tap the outfit name to select Nilan the ferryman, Tara the courier or R
 * On the north-up map, white dots mark caches, cyan marks the safe centre and boundary, amber marks a custom destination. Tap the minimap and choose a spot. Follow the turn guidance. Rivers slow movement away from bridges. The zone starts closing at 45 seconds. Be the last guard alive.
 * Desktop checks use WASD, mouse drag, Shift, Space, C, F, E, Q, H, M and Escape. Settings, match count, wins and best eliminations are device-local. In-progress rounds are not saved.
 
-## One owner-controlled Android check
+## Manual Android check
 
 After confirming sufficient free minutes in [Unity Cloud](https://cloud.unity.com/), reuse the existing manual target on feasibility/unity-armv7. Verify the intended commit, use a clean import and preserve existing signing, and start one build only. Do not enable automatic triggers or billing. Stop at a payment or upgrade request. Check RAN_RELAY_APK in the build log. The unchanged guard requires ARMv7 IL2CPP, GLES3 and an offline manifest screen. Target SDK 35, minimum 25, package org.avinashverse.ranrelay. ARM64 would need separate guard and device verification. A different debug key may block upgrade. Uninstalling erases local preferences and statistics.
 

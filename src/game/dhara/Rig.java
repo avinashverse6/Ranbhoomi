@@ -10,7 +10,7 @@ final class Rig {
  final float[][] rest=new float[11][16];
  final float[] m=new float[16],world=new float[16];
  final int[] joints;
- float stride,swing,run,crouch,ranged;
+ float stride,swing,run,crouch,ranged,seat;
  Rig(FilamentInstance actor,TransformManager tm){
   this.tm=tm;body=actor;joints=actor.getJointsAt(0);
   for(int i=0;i<11;i++){
@@ -22,21 +22,23 @@ final class Rig {
   Matrix.rotateM(m,0,y,0,1,0);Matrix.rotateM(m,0,x,1,0,0);Matrix.rotateM(m,0,z,0,0,1);
   tm.setTransform(joints[i],m);
  }
- void pose(float t,float dt,float speed,float jump,boolean low,boolean bow,float attack,int prop,int style){
+ void pose(float t,float dt,float speed,float jump,boolean seated,boolean low,boolean bow,float attack,int prop,int style){
   float f=1-(float)exp(-12*dt);
+  seat+=((seated?1:0)-seat)*f;
+  if(seated)speed=0;
   stride+=(min(speed/4,1)-stride)*f;run+=(max(0,min(1,(speed-4)/4))-run)*f;
   crouch+=((low?1:0)-crouch)*f;ranged+=((bow?1:0)-ranged)*f;
   swing+=dt*speed*(2.76f-run*.86f);
   float airborne=min(1,jump*3),phase=stride*(float)sin(swing)*(1-.75f*airborne);
   float hit=(float)sin(PI*min(1,attack/.36f)),breath=(float)sin(t*2.32);
-  bend(10,-8*run-17*crouch-breath,phase*9+hit*17,phase*2);
-  bend(9,7*run+14*crouch,-phase*7-hit*10,-phase*2);
+  bend(10,-8*run-17*crouch-breath,phase*9+hit*17+breath*.94f,phase*2);
+  bend(9,7*run+14*crouch+.8f*breath,-phase*7-hit*10+2*(float)sin(t*.69),-phase*2);
   for(int side=-1;side<=1;side+=2){
    int hip=side<0?1:2;
    float leg=phase*side*(27+run*13);
-   bend(hip,-leg+44*crouch+airborne*(side>0?48:18),0,-side*6);
-   bend(hip+4,-max(0,(float)cos(swing)*side)*stride*(26+run*33)-crouch*84-airborne*40,0,0);
-   float hand=side>0?5+hit*56:6+16*hit;
+   bend(hip,-leg+82*seat+44*crouch+airborne*(side>0?48:18),0,-side*(6-19*seat));
+   bend(hip+4,-max(0,(float)cos(swing)*side)*stride*(26+run*33)-seat*98-crouch*84-airborne*40,0,0);
+   float hand=side>0?3+hit*56:1+16*hit;hand+=seat*47;
    bend(hip+2,(leg*(side>0?.37f:.69f)+hand)*(1-ranged)+ranged*(side>0?53:62),
      side>0?-10+hit*39:0,-side*(31-6*run));
    bend(hip+6,(side>0?10+15*stride+hit*14:18+30*stride)*(1-ranged)+ranged*(side>0?59-28*hit:15),0,0);

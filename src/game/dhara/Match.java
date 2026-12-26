@@ -141,6 +141,13 @@ final class Match {
   boolean run=m>.12&&fast&&a.energy>1&&!a.low&&a.heal<=0&&!a.riding;
   a.energy=min(100,max(0,a.energy+dt*(run?-7:6)));
   float v=(a.riding?17:run?8.5f:a.low?2.35f:5.1f)*(b.wet(a.x,a.z)?.52f:1);
+  if(a.riding&&m>.13f){
+   float steer=(float)atan2(x,z)-a.yaw;
+   float delta=(float)atan2(sin(steer),cos(steer));
+   a.yaw+=max(-dt*3.8f,min(dt*3.8f,delta));
+   v*=.3f+.7f*max(0,cosf(delta));
+   x=sinf(a.yaw)*min(1,m);z=cosf(a.yaw)*min(1,m);
+  }
   float ox=a.x,oz=a.z;
   int steps=max(1,(int)ceil(v*dt/.32f));float d=dt*v/steps;
   for(int i=0;i<steps;i++){
@@ -203,7 +210,7 @@ final class Match {
    if(a.hp<=0)continue;
    if(i==0){
     a.jump=max(0,a.jump+a.vy*dt);a.vy=a.jump>0?a.vy-dt*14:0;
-    a.yaw=yaw;
+    if(!a.riding)a.yaw=yaw;
     walk(a,moveX*cosf(yaw)+moveZ*sinf(yaw),moveZ*cosf(yaw)-moveX*sinf(yaw),sprint,dt);
     if(fire)attack(a);
    }else if(elapsed>=.085f){

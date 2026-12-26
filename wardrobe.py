@@ -21,6 +21,11 @@ def dress(name,a,v,c,uv,faces):
  ear=spot(.074,1.64,.016,.038)
  c+=ear[:,None]*[8,-2,0]
  if look==2:c*=1-.16*spot(.034,1.583,.021,.024)[:,None]
+ # Taper the lip shading toward the cheek, preserve a fine cupid line.
+ mouth=(a[:,3]==[0x743f34,0x914942,0x5e3026][look])
+ c[mouth]=c[mouth]*.53+np.array([[154,89,64],[183,122,89],[110,66,47]][look])*.47
+ c[face]*=1+.05*np.sin(380*x[face,None]+48*y[face,None])
+ c[face]*=1-.13*spot(.031,1.671,.022,.009)[face,None]
  # Field-worn seams at elbow and boot joints, material-dependent colour blocking.
  for h,w in [(1.27,.085),(.45,.066),(.23,.032)]:
   edge=np.exp(-((y-h)/w)**2)*np.minimum(1,np.abs(x)*6)
@@ -45,9 +50,9 @@ def dress(name,a,v,c,uv,faces):
  hem=[[168,128,85],[193,181,131],[149,119,81]][look]
  def mantle(t,s):
   q=t*tau;drop=[.175,.128,.209][look]
-  r=.085+s*(.154+.012*cos(q*9))
-  return r*sin(q),1.544-drop*s*s-.049*s*cos(q)-.027*sin(q+look),-.009-(.092+.085*s+.004*sin(14*q))*cos(q)
- patch(80,24,mantle,lambda t,s:hem if .90<s<.96 else np.multiply(cloth,1+.1*cos(13*tau*t+4*s)))
+  r=.085+s*(.146+.009*cos(q*9))
+  return r*sin(q),1.527-drop*s*s-.049*s*cos(q)-.027*sin(q+look),-.009-(.092+.085*s+.004*sin(14*q))*cos(q)
+ patch(80,24,mantle,lambda t,s:hem if .90<s<.96 or .16<s<.18 else np.multiply(cloth,1+.16*cos(13*tau*t+4*s)))
  # Leather shoulder straps, dark bound edges, brass studs and a shaped flap.
  leather=[[101,62,41],[86,53,42],[72,50,34]][look]
  for side in [-1,1]:
@@ -76,11 +81,11 @@ def dress(name,a,v,c,uv,faces):
   eye=v[sel]/size
   if not len(eye):continue
   cx,cy,cz=eye[eye[:,2].argsort()[:6]].mean(0)
-  c[sel]=[171,151,132]
+  c[sel]=[143,122,101]
   def iris(t,s):
-   r=.0056*s
+   r=.00635*s
    return cx+r*cos(tau*t),cy+.0003+r*sin(tau*t),cz-.0011+r*r/.032
-  patch(26,8,iris,lambda t,s:[162,145,123] if .34<t<.41 and .34<s<.58 else [25,20,17] if s<.5 or s>.88 else [85,51,29],9)
+  patch(26,8,iris,lambda t,s:[162,145,123] if .34<t<.41 and .34<s<.58 else [25,20,17] if s<.63 or s>.88 else [85,51,29],9)
  e=np.array(extras);n=len(e);weights=np.zeros((n,7));weights[:,4]=weights[:,5]=e[:,8];weights[:,6]=1
  # Project pack leather into its own quadrant of the garment atlas.
  e[81*25:,6:8]=.52+.46*e[81*25:,6:8]

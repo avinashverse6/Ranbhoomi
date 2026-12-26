@@ -13,7 +13,7 @@ def texture(name,size):
   image=Image.open(D/name);image.thumbnail((size,size))
   if name.endswith('png'):image=sunlight.foliage(image)
   if 'fabric' in name:
-   image=ImageOps.grayscale(image).point(lambda x:170+.31*x).convert('RGB')
+   image=ImageOps.grayscale(image).point(lambda x:182+.27*x).convert('RGB')
    hide=Image.open(D/'leather_red_02_coll1.jpg').convert('L').resize((256,256))
    image.paste(hide.point(lambda x:142+.38*x).convert('RGB'),(256,256))
    image.paste((255,255,255),(0,0,32,32))
@@ -101,7 +101,7 @@ def actor(name):
  close_hand(a,name)
  v=a[:,:3].copy();v[:,2]*=-1
  c=(a[:,3:4].astype(int)>>[16,8,0])&255
- uv=v[:,[0,1]]*[3.1,-3.1]
+ uv=v[:,[0,1]]*[4.9,-4.9]
  exposed=(a[:,4]==9)|(abs(v[:,0])>.426)
  uv[exposed]=.022
  c=c.astype(float)
@@ -247,12 +247,17 @@ def equipment(id):
   for i in range(1,sides-1):indices.extend([start,start+i,start+i+1,end,end+i+1,end+i])
  def rod(a,b,r,c,axis=1,origin=(0,0,0)):
   loft([(a,r,r,0),(b,r,r,0)],c,10,axis,origin)
- brass=[209,152,83];iron=[173,191,197];dark=[61,47,38];oak=[138,82,49]
+ brass=[209,152,83];iron=[127,148,154];dark=[61,47,38];oak=[138,82,49]
  if id<3:
   rod(-.13,.10,.019,dark)
   for j in range(6):rod(-.1+j*.032,-.094+j*.032,.02,brass)
   rod(-.095,.095,.016,brass,0,(0,.103,0))
-  if id==0:loft([(.11,.032,.011,0),(.41,.029,.009,.017),(.66,.023,.008,.08),(.74,.001,.001,.13)],iron,6)
+  if id==0:
+   loft([(.11,.025,.009,0),(.41,.024,.007,.018),(.62,.018,.006,.065),(.7,.001,.001,.093)],iron,8)
+   for j in range(8):
+    rod(-.096+j*.024,-.089+j*.024,.0205,[98,66,39])
+   for side in [-1,1]:
+    loft([(.112,.012,.002,0),(.41,.011,.002,.018),(.62,.002,.001,.065)],[76,89,97],6,1,(0,0,.007*side))
   if id==1:
    rod(.1,.91,.018,oak);loft([(.91,.023,.023,0),(.99,.056,.021,0),(1.19,.001,.001,0)],iron,6)
   if id==2:
@@ -313,6 +318,8 @@ def equipment(id):
  if id==7:
   coord=np.array(points)
   m.mesh(points,np.minimum(255,np.array(colors)*1.27),indices,coord[:,[0,1]]*.5+coord[:,2:3]*.65,'wood_table_001.jpg')
+ elif id==5:
+  m.mesh(points,colors,indices,np.array(points)[:,[0,1]]*2,'leather_red_02_coll1.jpg')
  else:m.mesh(points,colors,indices)
  m.save('gear'+str(id))
 for i in range(8):equipment(i)

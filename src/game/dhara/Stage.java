@@ -40,11 +40,12 @@ final class Stage {
    int j=bodyCount[group]++;
    Rig rig=actors[group][j];
    if(rig==null)rig=actors[group][j]=new Rig(app.instance(cast[group]),app.engine.getTransformManager());
-   float y=g.b.floor(u.x,u.z),yaw=camp?18:(float)toDegrees(u.yaw);
+   float y=g.b.floor(u.x,u.z),yaw=camp?-3:(float)toDegrees(u.yaw);
    if(d<24)show(8,u.x,y+.029f,u.z,yaw,u.riding?2.3f:1);
-   float root=y+u.jump+(u.riding?.77f:u.low?-.27f:0);
+   float bob=.016f*(float)Math.abs(Math.sin(rig.swing))*rig.stride;
+   float root=y+bob+u.jump+(u.riding?.76f:u.low?-.27f:0);
    app.place(rig.body.getRoot(),u.x,root,u.z,yaw,1);
-   rig.pose(clock+i,dt,u.speed,u.jump,u.low,u.weapon==3,u.attack,u.riding?0:prop(u.weapon),look);
+   rig.pose(clock+i,dt,u.speed,u.jump,u.riding,u.low,!u.riding&&u.weapon==3,u.attack,u.riding?0:prop(u.weapon),look);
    if(u.vest)show(5,u.x,root+1.26f,u.z,yaw,1);
    if(u.riding)show(7,u.x,y,u.z,yaw,1);
    if(u.attack>.16&&u.weapon==3){
@@ -66,8 +67,9 @@ final class Stage {
    }
    for(Match.Item it:nearby)if(it!=null&&it.live){
     boolean cart=it.kind==7;
+    if(!cart&&h.dist(it.x,it.z)<.62f)continue;
     if(cart)show(8,it.x,g.b.floor(it.x,it.z)+.026f,it.z,90,2.45f);
-    show(it.kind,it.x,g.b.floor(it.x,it.z)+(cart?0:it.kind<4?.55f:.26f),it.z,cart?0:clock*34,cart||it.kind<4?1:1.35f);
+    show(it.kind,it.x,g.b.floor(it.x,it.z)+(cart?0:it.kind==3?.72f:it.kind<4?.29f:.21f),it.z,cart?0:clock*34,cart||it.kind<4?1:1.35f);
    }
   }
   for(int i=0;i<6;i++){
@@ -78,10 +80,10 @@ final class Stage {
    for(int j=used[i];j<shown[i];j++)app.place(props[i][j],0,-500,0,0,1);
    shown[i]=used[i];
   }
-  float y=g.b.floor(h.x,h.z)+h.jump+(h.low?1.21f:h.riding?2.2f:1.49f);
-  if(camp){app.camera.lookAt(h.x-.53,y+.04,-h.z-2.7,h.x-.53,y-.56,-h.z,0,1,0);return;}
+  float y=g.b.floor(h.x,h.z)+h.jump+(h.low?1.21f:h.riding?2.2f:1.4f);
+  if(camp){app.camera.lookAt(h.x-.61,y+.13,-h.z-2.89,h.x-.61,y-.48,-h.z,0,1,0);return;}
   zoom+=((g.aim?1:0)-zoom)*min(1,dt*12);
-  float dx=Match.sinf(g.yaw),dz=Match.cosf(g.yaw),length=(h.riding?5.4f:3.46f)-zoom*1.9f;
+  float dx=Match.sinf(g.yaw),dz=Match.cosf(g.yaw),length=(h.riding?5.4f:3.85f)-zoom*1.9f;
   float back=length*Match.cosf(g.pitch),ox=-dx*back+.46f*dz,oz=-dz*back-.46f*dx,oy=length*Match.sinf(g.pitch),k=.05f;
   for(int n=1;n<=24;n++){
    float t=n/24f,x=h.x+t*ox,z=h.z+t*oz;

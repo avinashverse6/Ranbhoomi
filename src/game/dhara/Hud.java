@@ -163,7 +163,9 @@ final class Hud extends View {
   if(!draw&&hit(10,10,129,129)){enter(MAP);return;}
   if(button("Pause",W-93,14,78,46,false)){pause();return;}
   if(button("Pack",W-177,14,78,46,false)){enter(BAG);return;}
-  if(button(Match.names[h.weapon]+(h.weapon==3?"  "+h.arrows:"")+"    /    Swap",C-104,470,208,53,false)){h.swap();return;}
+  if(button(h.riding?"Riding  /  Exit":Match.names[h.weapon]+(h.weapon==3?"  "+h.arrows:"")+(h.other<0?"":"   /   Swap"),C-99,481,198,49,false)){
+   if(h.riding)g.dismount();else h.swap();return;
+  }
   if(control(h.riding?"Exit":h.weapon==3?"Fire":"Strike",78,352,46,attack>=0)){
    if(h.riding)g.dismount();else{attack=finger;g.fire=true;g.attack(h);}return;
   }
@@ -187,13 +189,20 @@ final class Hud extends View {
   float angle=(float)atan2(px-h.x,pz-h.z)-g.yaw;
   box(C-144,12,288,62,INK);
   label(g.alive+" ALIVE     "+h.kills+" OUT     "+(int)g.time/60+":"+((int)g.time%60<10?"0":"")+(int)g.time%60,C,30,17,PAPER);
-  label((danger?"OUTSIDE":g.marked?"Marker":"Refuge")+"   "+(cos(angle)>.94?"Ahead":sin(angle)>0?"Right":"Left")+" "+(int)h.dist(px,pz)+"m   R "+(int)g.radius,C,57,14,danger?RED:MINT);
+  if(h.dist(px,pz)<3)label((g.marked?"Marker reached":"Inside refuge")+"   /   Radius "+(int)g.radius+"m",C,57,14,MINT);
+  else label((danger?"OUTSIDE":g.marked?"Marker":"Refuge")+"   "+(cos(angle)>.94?"Ahead":sin(angle)>0?"Right":"Left")+" "+(int)h.dist(px,pz)+"m   R "+(int)g.radius,C,57,14,danger?RED:MINT);
   if(stats){box(12,142,100,29,INK);label(fps+" FPS",62,156,14,MINT);}
   if(g.time<45){box(C-96,79,192,25,INK);label("Circle closes in "+(int)ceil(45-g.time)+"s",C,91,14,GOLD);}
-  box(C-110,419,220,45,INK);
-  label("HP "+(int)ceil(h.hp)+"     STA "+(int)ceil(h.energy)+(h.vest?"    VEST":""),C,430,13,PAPER);
-  box(C-104,441,2.08f*h.hp,8,h.hp<30?RED:MINT);box(C-104,452,2.08f*h.energy,5,GOLD);
-  if(h.heal>0)label("Healing",C,394,16,PAPER);
+  box(C-110,432,220,44,INK);
+  label("HP "+(int)ceil(h.hp)+"     STA "+(int)ceil(h.energy)+(h.vest?"    VEST":""),C,443,13,PAPER);
+  box(C-104,454,2.08f*h.hp,8,h.hp<30?RED:MINT);box(C-104,465,2.08f*h.energy,5,GOLD);
+  if(h.heal>0||h.weapon==3&&h.arrows==0||h.riding){
+   box(C-113,392,226,28,INK);
+   label(h.heal>0?"Healing":h.riding?"Drag stick to drive":"No arrows  /  Swap weapon",C,406,13,GOLD);
+  }
+  if(g.fire||h.delay>0){
+   box(C-38,288,76,4,INK);box(C-38,288,76*(1-min(1,h.delay/Match.cooldown[h.weapon])),4,GOLD);
+  }
   float x=move<0?(left?W-117:117):mx,y=move<0?397:my;
   dot(x,y,59,0x88091c28);dot(x+g.moveX*49,y-g.moveZ*49,18,GOLD);
   line(C-8,270,C+8,270,2,PAPER);line(C,262,C,278,2,PAPER);

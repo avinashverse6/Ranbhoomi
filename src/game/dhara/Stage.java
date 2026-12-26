@@ -1,0 +1,92 @@
+package game.dhara;
+import com.google.android.filament.gltfio.*;
+import static java.lang.Math.*;
+
+/** Mesh and animation pools are bounded even when all rivals converge. */
+final class Stage {
+ final Main app;
+ final Districts districts;
+ final String[] cast={"Guard","Ranger","Court","Scout","Runner","Elder"};
+ final Rig[][] actors=new Rig[6][11];
+ final int[][] props=new int[8][24];
+ final int[] used=new int[8],shown=new int[8],bodyCount=new int[6],previous=new int[6];
+ final Match.Item[] nearby=new Match.Item[22];
+ final float[] distances=new float[22];
+ final float[] scratch=new float[16];
+ float zoom,refresh,clock;
+ Match last;
+ Stage(Main app){
+  this.app=app;districts=new Districts(app,app.bytes("placements"));
+ }
+ int prop(int kind){
+  if(used[kind]>=props[kind].length)return 0;
+  int index=used[kind]++;
+  if(props[kind][index]==0)props[kind][index]=app.instance("gear"+kind).getRoot();
+  return props[kind][index];
+ }
+ void show(int kind,float x,float y,float z,float yaw,float scale){
+  int id=prop(kind);if(id!=0)app.place(id,x,y,z,yaw,scale);
+ }
+ void draw(Match g,float dt,int style,boolean camp,boolean ready){
+  Match.Unit h=g.hero;clock+=dt;
+  if(last!=g){last=g;refresh=0;zoom=0;}
+  java.util.Arrays.fill(used,0);java.util.Arrays.fill(bodyCount,0);
+  int detailed=1;
+  for(int i=0;i<(camp?1:g.units.length);i++){
+   Match.Unit u=g.units[i];float d=u.dist(h.x,h.z);
+   if(i>0&&(u.hp<=0||d>103))continue;
+   int look=(style+i)%3;
+   int group=i==0||d<7&&detailed-- >0?look:look+3;
+   int j=bodyCount[group]++;
+   Rig rig=actors[group][j];
+   if(rig==null)rig=actors[group][j]=new Rig(app.instance(cast[group]),app.engine.getTransformManager());
+   float y=g.b.floor(u.x,u.z),yaw=camp?164:(float)toDegrees(u.yaw);
+   float root=y+u.jump+(u.riding?.77f:u.low?-.27f:0);
+   app.place(rig.body.getRoot(),u.x,root,u.z,yaw,1);
+   rig.pose(clock+i,dt,u.speed,u.jump,u.low,u.weapon==3,u.attack,u.riding?0:prop(u.weapon),look);
+   if(u.vest)show(5,u.x,root+1.26f,u.z,yaw,1);
+   if(u.riding)show(7,u.x,y,u.z,yaw,1);
+   if(u.attack>.16&&u.weapon==3){
+    float t=1-(u.attack-.16f)*5;
+    float x=u.x+t*(u.shotX-u.x),z=u.z+t*(u.shotZ-u.z);
+    show(4,x,y+1.35f+t*(g.b.floor(u.shotX,u.shotZ)-y)+1.8f*t*(1-t),z,yaw,.7f);
+   }
+  }
+  if(!camp&&ready){
+   refresh-=dt;
+   if(refresh<=0){
+    refresh=.21f;java.util.Arrays.fill(nearby,null);java.util.Arrays.fill(distances,53);
+    for(Match.Item it:g.loot)if(it.live){
+     float d=h.dist(it.x,it.z);int i=nearby.length-1;
+     if(d>=distances[i])continue;
+     while(i>0&&distances[i-1]>d){nearby[i]=nearby[i-1];distances[i]=distances[i-1];i--;}
+     nearby[i]=it;distances[i]=d;
+    }
+   }
+   for(Match.Item it:nearby)if(it!=null&&it.live){
+    boolean cart=it.kind==7;
+    show(it.kind,it.x,g.b.floor(it.x,it.z)+(cart?0:it.kind<4?.55f:.26f),it.z,cart?0:clock*34,cart||it.kind<4?1:1.35f);
+   }
+  }
+  for(int i=0;i<6;i++){
+   for(int j=bodyCount[i];j<previous[i];j++)app.place(actors[i][j].body.getRoot(),0,-500,0,0,1);
+   previous[i]=bodyCount[i];
+  }
+  for(int i=0;i<8;i++){
+   for(int j=used[i];j<shown[i];j++)app.place(props[i][j],0,-500,0,0,1);
+   shown[i]=used[i];
+  }
+  float y=g.b.floor(h.x,h.z)+h.jump+(h.low?1.21f:h.riding?2.2f:1.55f);
+  if(camp){app.camera.lookAt(h.x+.53,y+.04,-h.z+2.7,h.x+.53,y-.56,-h.z,0,1,0);return;}
+  zoom+=((g.aim?1:0)-zoom)*min(1,dt*12);
+  float dx=Match.sinf(g.yaw),dz=Match.cosf(g.yaw),length=(h.riding?5.4f:3.7f)-zoom*1.9f;
+  float back=length*Match.cosf(g.pitch),ox=-dx*back+.46f*dz,oz=-dz*back-.46f*dx,oy=length*Match.sinf(g.pitch),k=.05f;
+  for(int n=1;n<=24;n++){
+   float t=n/24f,x=h.x+t*ox,z=h.z+t*oz;
+   if(g.b.blocked(x,z,.13f)||g.b.floor(x,z)+.16f>y+t*oy)break;
+   k=t;
+  }
+  float x=h.x+k*ox,z=h.z+k*oz;
+  app.camera.lookAt(x,y+k*oy,-z,x+dx,y+k*oy-tan(g.pitch),-z-dz,0,1,0);
+ }
+}

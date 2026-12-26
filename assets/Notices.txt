@@ -1,0 +1,2 @@
+Filament and gltfio 1.56.0, Copyright Google LLC and contributors. Apache License 2.0, see Filament.txt.
+Dhara cast derived from the CC0 MakeHuman HM08 topology. Textures and prop sources from Poly Haven, CC0. Credits in the source registers.

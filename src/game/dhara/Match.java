@@ -1,0 +1,221 @@
+package game.dhara;
+
+import java.util.ArrayList;
+import java.util.Random;
+import static java.lang.Math.*;
+
+/** Fixed-step local survival simulation. Coordinates in metres, yaw in radians. */
+final class Match {
+ static final String[] names={"Crescent","Thorn","Bell","Reed bow","Remedy","Vest","Quiver","Wind cart"};
+ static final float[] reach={2.8f,4.1f,2.6f,78};
+ static final float[] cooldown={.48f,.81f,1.02f,1.08f};
+ static final float[] power={26,36,48,34};
+ static final class Unit {
+  float x,z,yaw,hp=100,energy=100,speed,delay,attack,jump,vy,hit,heal,think,tx,tz,stuck;
+  float shotX,shotZ;
+  int weapon,other=-1,rank,otherRank,meds=1,kills,arrows=18,target=-1;
+  boolean vest,low,riding;
+  Unit(float x,float z,int w){this.x=x;this.z=z;weapon=w;}
+  float dist(float px,float pz){return length(px-x,pz-z);}
+  void swap(){
+   if(other<0)return;
+   int v=weapon;weapon=other;other=v;v=rank;rank=otherRank;otherRank=v;delay=max(delay,.24f);
+  }
+  void remedy(){if(meds>0&&hp<100&&heal<=0)heal=1.75f;}
+  void leap(){if(!low&&!riding&&energy>=15&&jump==0&&vy==0){vy=5;energy-=15;}}
+ }
+ static final class Item {
+  float x,z;int kind,rank;boolean live=true;
+  Item(float x,float z,int k,int rank){this.x=x;this.z=z;kind=k;this.rank=rank;}
+ }
+ static float length(float x,float z){return (float)sqrt(x*x+z*z);}
+ static float sinf(float a){return (float)sin(a);}
+ static float cosf(float a){return (float)cos(a);}
+ final Basin b;
+ final Random rng;
+ final ArrayList<Item> loot=new ArrayList<>();
+ final Unit[] units;final Unit hero;
+ int alive,seed;float cx,cz,radius=1600,time,elapsed,accum;
+ float moveX,moveZ,yaw,pitch=.21f,markX,markZ;
+ boolean aim,fire,sprint,marked;
+ Item cart;
+ Match(Basin b,int seed,int site,int bots){
+  this.b=b;this.seed=seed;rng=new Random(seed);
+  units=new Unit[1+bots];alive=units.length;
+  float[] centre=Basin.sites[rng.nextInt(100)<50?2:0];cx=centre[0];cz=centre[1];
+  for(int i=0;i<units.length;i++){
+   float[] p=Basin.sites[(site+i)%9];
+   if(i==1)p=Basin.sites[site];
+   float r=i==0?0:i==1?72:i<9?16:48+i*2;
+   Item point=clear(p[0]+r*sinf(i*2.4f),p[1]+r*cosf(i*2.4f),0,0);
+   units[i]=new Unit(point.x,point.z,i%4);units[i].think=i*.01f;
+  }
+  hero=units[0];
+  loot.add(new Item(hero.x,hero.z,3,1));
+  loot.add(clear(hero.x+1,hero.z+3,7,0));
+  for(float[] p:Basin.sites){
+   for(int i=0;i<21;i++)loot.add(clear(p[0]+rng.nextInt(73)-36,p[1]+rng.nextInt(73)-36,i%7,grade()));
+   loot.add(clear(p[0]+10,p[1]-10,7,0));
+  }
+  for(int x=-950;x<1000;x+=100)for(int z=-950;z<1000;z+=100)
+   if(b.sample(x,z,true)>12)loot.add(clear(x+rng.nextInt(31)-15,z+rng.nextInt(31)-15,rng.nextInt(7),grade()));
+  for(ArrayList<Basin.Feature> group:b.grid)for(Basin.Feature f:group)
+   if(f.kind==6&&b.near(f.x,f.z)==group)loot.add(clear(f.x,f.z,rng.nextInt(7),2));
+ }
+ int grade(){int r=rng.nextInt(100);return r<55?0:r<83?1:r<96?2:3;}
+ Item clear(float x,float z,int kind,int rank){
+  for(int i=0;i<3000;i++){
+   float r=i*.13f,a=i*2.4f,u=x+sinf(a)*r,v=z+cosf(a)*r;
+   if(!b.blocked(u,v,kind==7?1.25f:.54f)&&!b.wet(u,v))return new Item(u,v,kind,rank);
+  }
+  return new Item(-350,-186,kind,rank);
+ }
+ boolean over(){return alive<=1||hero.hp<=0;}
+ boolean won(){return alive==1&&hero.hp>0;}
+ boolean visible(Unit a,float x,float z){
+  float d=a.dist(x,z),h=b.floor(a.x,a.z)+1.42f,end=b.floor(x,z)+1.22f;
+  for(float k=.55f;k<d;k+=.64f){
+   float u=a.x+(x-a.x)*k/d,v=a.z+(z-a.z)*k/d;
+   if(b.blocked(u,v,.09f)||b.floor(u,v)>h+(end-h)*k/d)return false;
+  }
+  return true;
+ }
+ Item nearest(Unit a,float limit){
+  Item best=null;
+  for(int i=0;i<loot.size();i++){
+   Item p=loot.get(i);
+   if(!p.live||p.kind==4&&a.meds>=4||p.kind==5&&a.vest||p.kind==6&&a.arrows>=48)continue;
+   if(a!=hero&&(p.kind==7||p.kind<4&&(a.other>=0||a.weapon==p.kind)))continue;
+   float d=a.dist(p.x,p.z);
+   if(d<limit&&visible(a,p.x,p.z)){best=p;limit=d;}
+  }
+  return best;
+ }
+ void dismount(){
+  if(cart==null)return;
+  Item exit=clear(hero.x,hero.z,7,0);
+  cart.x=exit.x;cart.z=exit.z;cart.live=true;cart=null;hero.riding=false;
+ }
+ void take(Unit a,Item p){
+  if(p==null||!p.live||a.dist(p.x,p.z)>2.8||!visible(a,p.x,p.z)||a.riding)return;
+  if(p.kind<4){
+   if(a.other<0){a.other=a.weapon;a.otherRank=a.rank;}
+   else loot.add(new Item(a.x,a.z,a.weapon,a.rank));
+   a.weapon=p.kind;a.rank=p.rank;a.delay=.24f;
+  }else if(p.kind==4){if(a.meds>=4)return;a.meds++;}
+  else if(p.kind==5){if(a.vest)return;a.vest=true;}
+  else if(p.kind==6){if(a.arrows>=48)return;a.arrows=min(48,a.arrows+12);}
+  else {if(a!=hero)return;a.riding=true;a.low=false;cart=p;}
+  p.live=false;
+ }
+ void hurt(Unit a,float damage,Unit source){
+  if(a.hp<=0)return;
+  if(source!=null){a.hit=.25f;if(a.vest)damage*=.72f;}
+  a.hp=max(0,a.hp-damage);
+  if(a.hp>0)return;
+  alive--;if(source!=null)source.kills++;
+  loot.add(new Item(a.x,a.z,a.weapon,a.rank));loot.add(new Item(a.x,a.z,4,0));
+  if(a.vest)loot.add(new Item(a.x,a.z,5,0));
+ }
+ void attack(Unit a){
+  if(a.delay>0||a.heal>0||a.riding||a.weapon==3&&a.arrows<=0)return;
+  int id=a.weapon;if(id==3)a.arrows--;
+  float dx=sinf(a.yaw),dz=cosf(a.yaw),best=reach[id];
+  Unit victim=null;
+  for(Unit u:units)if(u!=a&&u.hp>0){
+   float d=a.dist(u.x,u.z);
+   if(d>best||(dx*(u.x-a.x)+dz*(u.z-a.z))<d*(id==3?(a==hero&&aim?.996f:.965f):-.15f)||!visible(a,u.x,u.z))continue;
+   victim=u;best=d;
+  }
+  a.delay=cooldown[id]*(a==hero?1:1.45f);a.attack=.36f;
+  if(a!=hero&&id==3&&rng.nextFloat()<.38f)victim=null;
+  a.shotX=victim==null?a.x+dx*best:victim.x;a.shotZ=victim==null?a.z+dz*best:victim.z;
+  if(victim!=null)hurt(victim,power[id]*(1+.13f*a.rank)*(a==hero?1:.59f),a);
+ }
+ boolean fits(Unit a,float x,float z){
+  return !b.blocked(x,z,a.riding?.95f:.38f)&&(!a.riding||!b.wet(x,z));
+ }
+ void walk(Unit a,float x,float z,boolean fast,float dt){
+  float m=length(x,z);
+  if(m>1){x/=m;z/=m;}
+  boolean run=m>.12&&fast&&a.energy>1&&!a.low&&a.heal<=0&&!a.riding;
+  a.energy=min(100,max(0,a.energy+dt*(run?-7:6)));
+  float v=(a.riding?17:run?8.5f:a.low?2.35f:5.1f)*(b.wet(a.x,a.z)?.52f:1);
+  float ox=a.x,oz=a.z;
+  int steps=max(1,(int)ceil(v*dt/.32f));float d=dt*v/steps;
+  for(int i=0;i<steps;i++){
+   float px=a.x+x*d,pz=a.z+z*d;
+   if(fits(a,px,pz)){a.x=px;a.z=pz;}
+   else if(a==hero){
+    if(fits(a,px,a.z))a.x=px;
+    if(fits(a,a.x,pz))a.z=pz;
+   }else{
+    float theta=(float)atan2(x,z);int sign=((int)a.stuck%4<2)?1:-1;
+    for(int j=1;j<=6;j++){
+     px=a.x+sinf(theta+j*.43f*sign)*d;pz=a.z+cosf(theta+j*.43f*sign)*d;
+     if(fits(a,px,pz)){a.x=px;a.z=pz;break;}
+    }
+    a.stuck+=dt/steps;
+   }
+  }
+  a.speed=a.dist(ox,oz)/dt;
+ }
+ void route(Unit a){
+  a.tx=cx;a.tz=cz;
+  float sign=signum(cx);int[] gate=null;float min=Float.MAX_VALUE;
+  for(int[] p:Basin.bridges){
+   float cost=a.dist(p[0],p[1])+length(p[0]-cx,p[1]-cz);
+   if(cost<min){min=cost;gate=p;}
+   if(abs(a.z-p[1])<3.25&&abs(a.x-p[0])<61){a.tx=p[0]+sign*63;a.tz=p[1];return;}
+  }
+  if(a.x*cx<0&&sign*(a.x-gate[0])<0){a.tx=gate[0]-sign*60;a.tz=gate[1];}
+ }
+ void decide(Unit a,int index){
+  a.target=-1;float d=102;
+  for(int j=0;j<units.length;j++){
+   Unit u=units[j];if(u==a||u.hp<=0)continue;
+   float range=a.dist(u.x,u.z);
+   if(range<d&&(!u.low||range<36)&&(u!=hero||time>24||range<15)&&visible(a,u.x,u.z)){a.target=j;d=range;}
+  }
+  if(a.hp<56&&d>12)a.remedy();
+  if(a.dist(cx,cz)>radius-26||a.dist(cx,cz)>145&&time>36&&d>42){
+   a.target=-1;route(a);return;
+  }
+  if(a.target>=0){
+   Unit u=units[a.target];a.tx=u.x;a.tz=u.z;
+   if(a.other>=0&&((d>7&&a.other==3&&a.arrows>0)||(a.weapon==3&&(d<3||a.arrows==0))))a.swap();
+   return;
+  }
+  Item p=time<38?nearest(a,54):null;
+  if(p!=null){a.tx=p.x;a.tz=p.z;if(a.dist(p.x,p.z)<2.6)take(a,p);}
+  else if(a.dist(cx,cz)>140)route(a);
+  else {float t=index*2.37f+time*.032f;a.tx=cx+min(90,radius*.44f)*sinf(t);a.tz=cz+min(90,radius*.44f)*cosf(t);}
+ }
+ void tick(float dt){
+  if(over()||dt<=0)return;
+  time+=dt;radius=time<45?1600:time<245?1600-(time-45)*7.2f:max(0,160-(time-245)*2);
+  elapsed+=dt;
+  for(int i=0;i<units.length&&!over();i++){
+   Unit a=units[i];if(a.hp<=0)continue;
+   a.delay=max(0,a.delay-dt);a.hit=max(0,a.hit-dt);a.attack=max(0,a.attack-dt);
+   if(a.heal>0&&(a.heal-=dt)<=0){a.meds--;a.hp=min(100,a.hp+47);}
+   if(a.dist(cx,cz)>radius||radius==0)hurt(a,dt*(radius==0?30:time<245?1.75f:7),null);
+   if(a.hp<=0)continue;
+   if(i==0){
+    a.jump=max(0,a.jump+a.vy*dt);a.vy=a.jump>0?a.vy-dt*14:0;
+    a.yaw=yaw;
+    walk(a,moveX*cosf(yaw)+moveZ*sinf(yaw),moveZ*cosf(yaw)-moveX*sinf(yaw),sprint,dt);
+    if(fire)attack(a);
+   }else if(elapsed>=.085f){
+    a.think-=elapsed;
+    if(a.think<=0){decide(a,i);a.think=a.dist(hero.x,hero.z)>155?.57f:.22f;}
+    Unit u=a.target>=0?units[a.target]:null;
+    if(u!=null&&u.hp>0){a.tx=u.x;a.tz=u.z;}
+    a.yaw=(float)atan2(a.tx-a.x,a.tz-a.z);
+    if(u!=null&&u.hp>0&&a.dist(u.x,u.z)<reach[a.weapon]*.94&&visible(a,u.x,u.z)){attack(a);a.speed=0;}
+    else walk(a,a.tx-a.x,a.tz-a.z,a.dist(a.tx,a.tz)>30,elapsed);
+   }
+  }
+  if(elapsed>=.085f)elapsed=0;
+ }
+}

@@ -23,7 +23,24 @@ jobs:
           bash ktx.sh
           out/venv/bin/python pack.py
           out/venv/bin/python check.py
-          javac -d out/tests src/game/dhara/Basin.java test/Survey.java
+          javac -d out/tests src/game/dhara/{Match,Basin}.java test/*.java
           java -ea -cp out/tests game.dhara.Survey
+          java -ea -cp out/tests game.dhara.Round
           bash build.sh
       - run: bash smoke.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Dhara-armv7
+          path: |
+            out/armeabi-v7a.apk
+            out/armeabi-v7a.sha256
+          retention-days: 14
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Dhara-arm64
+          path: |
+            out/arm64-v8a.apk
+            out/arm64-v8a.sha256
+          retention-days: 14
+          if-no-files-found: error

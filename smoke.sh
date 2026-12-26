@@ -18,12 +18,44 @@ for i in {1..50}; do if adb devices | grep -q emulator;then break;fi; sleep 1;do
 timeout 45 adb wait-for-device
 for i in {1..100};do [ "$(timeout 5 adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break;sleep 2;done
 timeout 10 adb shell input keyevent 82
+adb shell wm size 540x960
 timeout 90 adb install out/x86_64.apk
 for i in 1 2;do
  adb logcat -c
  timeout 45 adb shell am start -W -n game.dhara/.Main
  for j in {1..35};do if adb logcat -d -s Filament AndroidRuntime | grep -E "reason:|FATAL EXCEPTION"; then exit 1;fi; adb logcat -d -s Dhara | grep FRAME_OK && break;sleep 2;done
  adb logcat -d -s Dhara | grep FRAME_OK
+ adb exec-out screencap -p >out/frame.png
+ out/venv/bin/python pixels.py out/frame.png
  adb shell input keyevent HOME
  sleep 2
 done
+adb logcat -c
+adb shell am start -W -n game.dhara/.Main
+await_event(){
+ for j in {1..60};do
+  if adb logcat -d -s Filament AndroidRuntime | grep -E "reason:|FATAL EXCEPTION";then exit 1;fi
+  if adb logcat -d -s Dhara | grep "$1";then return;fi
+  sleep 1
+ done
+ exit 1
+}
+await_event FRAME_OK
+adb shell input tap 756 418
+await_event 'PAGE 2'
+sleep 2
+adb exec-out screencap -p >out/match.png
+out/venv/bin/python pixels.py out/match.png
+adb shell input tap 821 165
+await_event 'EQUIPPED 3'
+adb shell input swipe 105 401 105 298 1200
+adb shell input swipe 572 214 649 224 480
+adb shell input tap 879 352
+adb shell input tap 56 62
+await_event 'PAGE 4'
+adb shell input tap 498 233
+adb shell input tap 907 41
+await_event 'PAGE 3'
+adb shell input tap 480 149
+sleep 2
+adb logcat -d -s Dhara | grep 'PAGE 2' | wc -l | grep -E '^[3-9]$'

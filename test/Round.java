@@ -1,0 +1,50 @@
+package game.dhara;
+import java.nio.file.*;
+public class Round {
+ public static void main(String[] args)throws Exception{
+  Basin b=new Basin(Files.readAllBytes(Paths.get("assets/basin")));
+  for(int site=0;site<9;site++){
+   Match g=new Match(b,71,site,30);
+   for(Match.Unit a:g.units)assert !b.blocked(a.x,a.z,.38f)&&!b.wet(a.x,a.z);
+   for(Match.Item p:g.loot)assert !b.blocked(p.x,p.z,.38f)&&!b.wet(p.x,p.z);
+   Match.Unit h=g.hero;g.take(h,g.nearest(h,2.78f));assert h.weapon==3&&h.other==0;
+   h.swap();assert h.weapon==0&&h.other==3;
+   h.hp=30;h.remedy();h.leap();g.tick(.02f);assert h.jump>0;
+   for(int i=0;i<110;i++)g.tick(.016667f);
+   assert h.hp==77&&h.meds==0;
+   Match.Item cart=g.loot.get(1);h.x=cart.x;h.z=cart.z;g.take(h,cart);assert h.riding;
+   g.moveZ=1;g.tick(.04f);assert h.speed>0;g.dismount();assert !h.riding&&cart.live;
+  }
+  Match g=new Match(b,17,0,1);
+  Match.Unit a=g.units[1];a.z=g.hero.z+1;a.x=g.hero.x;
+  g.fire=true;
+  for(int j=0;j<200&&!g.over();j++)g.tick(1f/60);
+  assert g.won()&&g.hero.kills==1;
+  int wins=0,loss=0,kills=0;
+  for(int bots:new int[]{5,15,30})for(int seed=0;seed<6;seed++){
+   g=new Match(b,seed*4159+31,seed%3,bots);
+   Match.Unit h=g.hero;g.take(h,g.nearest(h,2.7f));
+   for(int tick=0;tick<340*60&&!g.over();tick++){
+    if(seed!=0&&tick%8==0){
+     float dx=g.cx-h.x-Math.min(180,g.radius*.68f),dz=g.cz-h.z;
+     float direction=(float)Math.atan2(dx,dz),near=70;
+     g.yaw=direction;g.fire=false;g.sprint=true;
+     for(Match.Unit u:g.units)if(u!=h&&u.hp>0&&h.dist(u.x,u.z)<near&&g.visible(h,u.x,u.z)){
+      near=h.dist(u.x,u.z);g.yaw=(float)Math.atan2(u.x-h.x,u.z-h.z);g.fire=true;
+     }
+     if(h.hp<54)h.remedy();if(h.weapon==3&&h.arrows==0)h.swap();
+     if(g.fire&&near<53&&h.dist(g.cx,g.cz)<g.radius-18)direction=g.yaw+2.2f;
+     if(b.blocked(h.x+Match.sinf(direction),h.z+Match.cosf(direction),.38f))direction+=1.38f;
+     g.moveX=Match.sinf(direction-g.yaw);g.moveZ=Match.cosf(direction-g.yaw);
+    }
+    g.tick(1f/60);
+    if(tick%60==0)for(Match.Unit u:g.units)assert !b.blocked(u.x,u.z,.38f);
+   }
+   int alive=0;
+   for(Match.Unit u:g.units){if(u.hp>0)alive++;if(u!=h)kills+=u.kills;}
+   assert g.over()&&g.alive==alive;if(g.won())wins++;else loss++;
+   System.out.println(bots+" rivals, seed "+seed+", "+(int)g.time+" sec, won "+g.won());
+  }
+  assert wins>0&&loss>0&&kills>0;System.out.println("Full matches: "+wins+" wins "+loss+" losses, bot eliminations "+kills);
+ }
+}

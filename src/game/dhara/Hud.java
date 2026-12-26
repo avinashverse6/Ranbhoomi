@@ -1,0 +1,230 @@
+package game.dhara;
+import android.graphics.*;
+import android.view.*;
+import android.content.SharedPreferences;
+import java.util.Random;
+import static java.lang.Math.*;
+
+/** Controls and hit testing share a 540-unit landscape canvas. */
+final class Hud extends View {
+ static final int CAMP=0,LOAD=1,PLAY=2,PAUSE=3,MAP=4,BAG=5,END=6,SETTINGS=7;
+ static final int INK=0xe2132429,GOLD=0xffedba6c,MINT=0xff63daca,PAPER=0xfff5f0da,RED=0xffed735b;
+ static final String[] cast={"Nilan","Tara","Reva"},ranks={"Common","Rare","Epic","Legendary"};
+ static final int[] sizes={5,15,30},rates={30,60,90,120};
+ final Main app;final SharedPreferences prefs;final Paint p=new Paint(3);
+ final Bitmap chart=Bitmap.createBitmap(501,501,Bitmap.Config.ARGB_8888);
+ int page,style,cap,site,count,sensitivity,played,wins,best,record,scale;
+ boolean left,stats;
+ int move=-1,look=-1,attack=-1;
+ float W,C,mx,my,lx,ly,ratio,tx,ty;
+ int fps,frames;long stamp;
+ Canvas canvas;
+ Hud(Main app){
+  super(app);this.app=app;setFocusable(true);setClickable(true);
+  prefs=app.getSharedPreferences("local",0);
+  count=prefs.getInt("count",1);style=prefs.getInt("style",0);site=prefs.getInt("site",0);scale=prefs.getInt("scale",1);
+  cap=prefs.getInt("cap",30);sensitivity=prefs.getInt("sensitivity",3);left=prefs.getBoolean("left",false);
+  played=prefs.getInt("played",0);wins=prefs.getInt("wins",0);best=prefs.getInt("best",0);
+  stats=prefs.getBoolean("stats",false);
+  if(!supports(cap))cap=30;
+  int[] colors=new int[501*501];byte[] map=app.basin.map;
+  for(int i=0;i<colors.length;i++){
+   int j=4+7*i;float x=i%501*4-1000,z=i/501*4-1000;
+   colors[(500-i/501)*501+i%501]=(map[j+6]&255)<106?0xff154155:app.basin.wet(x,z)?0xff3991aa:Color.rgb(map[j+2]&255,map[j+3]&255,map[j+4]&255);
+  }
+  chart.setPixels(colors,0,501,0,0,501,501);
+ }
+ boolean supports(int rate){
+  float hz=app.getWindowManager().getDefaultDisplay().getRefreshRate();
+  return rate==30||abs(hz-rate*round(hz/rate))<1&&hz>=rate-.5f;
+ }
+ void save(){
+  prefs.edit().putInt("style",style).putInt("site",site).putInt("count",count).putInt("cap",cap)
+    .putInt("scale",scale).putBoolean("stats",stats).putInt("sensitivity",sensitivity).putBoolean("left",left)
+    .putInt("played",played).putInt("wins",wins).putInt("best",best).apply();
+ }
+ void clear(){
+  move=look=attack=-1;app.game.fire=false;app.game.moveX=app.game.moveZ=0;
+ }
+ void enter(int n){clear();page=n;invalidate();android.util.Log.i("Dhara","PAGE "+n);}
+ void pause(){if(page==PLAY||page==MAP||page==BAG)enter(PAUSE);else clear();}
+ void back(){
+  if(page==CAMP)app.finish();
+  else if(page==PLAY)pause();
+  else if(page==MAP||page==BAG||page==PAUSE)enter(PLAY);
+  else if(page!=LOAD)camp();
+ }
+ void camp(){app.game=new Match(app.basin,3,0,5);enter(CAMP);}
+ void start(){
+  save();app.game=new Match(app.basin,new Random().nextInt(),site,sizes[count]);enter(LOAD);
+  android.util.Log.i("Dhara","MATCH_LOAD");
+ }
+ void result(){record=app.game.hero.kills;played++;if(app.game.won())wins++;best=max(best,record);save();enter(END);}
+ void box(float x,float y,float w,float h,int color){p.setColor(color);canvas.drawRoundRect(x,y,x+w,y+h,5,5,p);}
+ void dot(float x,float y,float r,int col){p.setColor(col);canvas.drawCircle(x,y,r,p);}
+ void line(float x,float y,float u,float v,float width,int color){p.setColor(color);p.setStrokeWidth(width);canvas.drawLine(x,y,u,v,p);}
+ void label(String s,float x,float y,float size,int color){
+  p.setTextAlign(Paint.Align.CENTER);p.setTextSize(size);p.setColor(color);p.setFakeBoldText(size>16);
+  canvas.drawText(s,x,y+size*.35f,p);
+ }
+ boolean hit(float x,float y,float w,float h){return tx>=x&&ty>=y&&tx<x+w&&ty<y+h;}
+ boolean button(String s,float x,float y,float w,float h,boolean selected){
+  if(canvas==null)return hit(x,y,w,h);
+  box(x,y,w,h,selected?GOLD:INK);label(s,x+w/2,y+h/2,w<100?14:17,selected?INK:PAPER);return false;
+ }
+ boolean row(String s,int n,boolean main){return button(s,C-146,126+n*59,292,50,main);}
+ boolean control(String s,float offset,float y,float r,boolean active){
+  float x=left?offset:W-offset;r*=.88f+.12f*scale;
+  if(canvas==null)return hypot(tx-x,ty-y)<r+3;
+  dot(x,y,r+1,active?GOLD:0x8cffffff);dot(x,y,r,active?0xff99552b:0xe016292d);label(s,x,y,14,PAPER);return false;
+ }
+ void map(float x,float y,float side,boolean full){
+  Match g=app.game;Match.Unit h=g.hero;
+  float unit=side/2000,u=x+side/2,v=y+side/2;
+  box(x-2,y-2,side+4,side+4,INK);
+  canvas.drawBitmap(chart,null,new RectF(x,y,x+side,y+side),p);
+  canvas.save();canvas.clipRect(x,y,x+side,y+side);
+  float cx=u+g.cx*unit,cz=v-g.cz*unit;
+  p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2);dot(cx,cz,g.radius*unit,MINT);p.setStyle(Paint.Style.FILL);dot(cx,cz,3,MINT);
+  for(int[] b:Basin.bridges)line(u+(b[0]-57)*unit,v-b[1]*unit,u+(b[0]+57)*unit,v-b[1]*unit,3,GOLD);
+  if(full){
+   for(Match.Item it:g.loot)if(it.live)dot(u+it.x*unit,v-it.z*unit,it.kind==7?3:1.35f,it.kind==7?GOLD:PAPER);
+   for(int i=0;i<9;i++){
+    float[] location=Basin.sites[i];float a=u+location[0]*unit,b=v-location[1]*unit;
+    box(a-33,b-8,66,16,INK);label(Basin.names[i],a,b,11,PAPER);
+   }
+  }
+  float hx=u+h.x*unit,hz=v-h.z*unit;
+  if(g.marked){float a=u+g.markX*unit,b=v-g.markZ*unit;line(hx,hz,a,b,2,GOLD);dot(a,b,5,GOLD);}
+  dot(hx,hz,6,INK);dot(hx,hz,3,PAPER);
+  line(hx,hz,hx+Match.sinf(g.yaw)*12,hz-Match.cosf(g.yaw)*12,3,PAPER);
+  canvas.restore();
+ }
+ void layout(int finger){
+  Match g=app.game;Match.Unit h=g.hero;
+  boolean draw=canvas!=null;
+  if(page==CAMP){
+   float x=W-346;
+   if(draw){
+    box(x-22,25,342,490,0xe8112429);
+    label("DHARA",x+149,82,46,GOLD);label("VALLEY     /     SURVIVAL",x+149,126,16,PAPER);
+    label("Wins "+wins+"    Matches "+played+"    Best "+best,x+149,480,14,MINT);
+   }
+   if(button("Outfit    /    "+cast[style],x,158,298,46,false)){style=(style+1)%3;save();}
+   if(button("Start    /    "+Basin.names[site],x,212,298,46,false)){site=(site+1)%9;save();}
+   if(button(sizes[count]+" rivals"+(count==2?"  (experimental)":""),x,266,298,46,false)){count=(count+1)%3;save();}
+   if(button("Controls & display",x,320,298,46,false))enter(SETTINGS);
+   if(button("ENTER VALLEY",x,388,298,62,true))start();
+   return;
+  }
+  if(page==LOAD){if(draw){canvas.drawColor(INK);label("Entering "+Basin.names[site],C,267,24,GOLD);}return;}
+  if(page==MAP){
+   if(draw){canvas.drawColor(INK);map(C-228,25,456,true);label("Tap to mark     /     Gold carts    ·    White caches    ·    Green refuge",C,506,15,PAPER);}
+   else if(hit(C-228,25,456,456)){
+    float x=(tx-C)*2000/456,z=(253-ty)*2000/456;
+    if(g.b.sample(x,z,true)>6){g.marked=true;g.markX=x;g.markZ=z;}enter(PLAY);
+   }
+   if(button("Close",W-112,24,96,50,false))enter(PLAY);
+   return;
+  }
+  if(page!=PLAY){
+   if(draw){
+    canvas.drawColor(0xac08161d);
+    label(page==END?(g.won()?"LAST STANDING":"DEFEATED"):page==PAUSE?"PAUSED":page==SETTINGS?"SETTINGS":"PACK",C,68,30,GOLD);
+   }
+   if(page==SETTINGS){
+    if(row("Look sensitivity    "+sensitivity,0,false))sensitivity=sensitivity%5+1;
+    if(row(left?"Left hand attack":"Right hand attack",1,false))left=!left;
+    if(row("Button size    "+(scale+1),2,false))scale=(scale+1)%3;
+    if(row("Frame cap    "+cap,3,false)){
+     for(int i=1;i<=4;i++){int v=rates[((cap/30)-1+i)%4];if(supports(v)){cap=v;break;}}
+    }
+    if(row("FPS meter    "+(stats?"On":"Off"),4,false))stats=!stats;
+    if(row("Save",5,true)){save();enter(CAMP);}
+   }else if(page==PAUSE){
+    if(row("Continue",0,true))enter(PLAY);
+    if(row("Restart",1,false))start();
+    if(row("Return to camp",2,false))camp();
+   }else if(page==END){
+    if(draw)label("Place "+(g.won()?1:g.alive+1)+"    /    "+record+" eliminations    /    "+(int)g.time+"s",C,154,18,PAPER);
+    if(row("Play again",2,true))start();
+    if(row("Return to camp",3,false))camp();
+   }else{
+    if(draw){
+     label(ranks[h.rank]+"  "+Match.names[h.weapon],C,141,22,PAPER);
+     label("Arrows "+h.arrows+"    Remedies "+h.meds+"    Armour "+(h.vest?"ON":"OFF"),C,183,16,MINT);
+    }
+    if(row(h.other>=0?"Swap to "+Match.names[h.other]:"Empty slot",2,false))h.swap();
+    if(row("Use remedy",3,false))h.remedy();
+    if(row("Close",4,true))enter(PLAY);
+   }
+   return;
+  }
+  if(!draw&&hit(10,10,129,129)){enter(MAP);return;}
+  if(button("Pause",W-93,14,78,46,false)){pause();return;}
+  if(button("Pack",W-177,14,78,46,false)){enter(BAG);return;}
+  if(button(Match.names[h.weapon]+(h.weapon==3?"  "+h.arrows:"")+"    /    Swap",C-104,470,208,53,false)){h.swap();return;}
+  if(control(h.riding?"Exit":h.weapon==3?"Fire":"Strike",78,352,46,attack>=0)){
+   if(h.riding)g.dismount();else{attack=finger;g.fire=true;g.attack(h);}return;
+  }
+  if(control("Aim",79,246,32,g.aim)){g.aim=!g.aim;return;}
+  if(control("Jump",179,355,32,false)){h.leap();return;}
+  if(control("Low",162,455,32,h.low)){if(!h.riding){h.low=!h.low;g.sprint=false;}return;}
+  if(control("Heal "+h.meds,72,455,32,h.heal>0)){h.remedy();return;}
+  if(control("Sprint",W-90,246,34,g.sprint)){g.sprint=!g.sprint;h.low=false;return;}
+  Match.Item near=h.riding?null:g.nearest(h,2.78f);
+  if(near!=null&&button(near.kind==7?"Ride cart":"Take "+Match.names[near.kind]+(near.kind<4?"  "+ranks[near.rank]:""),left?18:W-238,136,220,54,true)){
+   g.take(h,near);android.util.Log.i("Dhara","EQUIPPED "+h.weapon);return;
+  }
+  if(!draw){
+   if((left?W-tx:tx)<W*.38f&&ty>263&&move<0){move=finger;mx=tx;my=ty;}
+   else if(look<0){look=finger;lx=tx;ly=ty;}
+   return;
+  }
+  map(12,12,124,false);
+  boolean danger=h.dist(g.cx,g.cz)>g.radius;
+  float px=g.marked&&!danger?g.markX:g.cx,pz=g.marked&&!danger?g.markZ:g.cz;
+  float angle=(float)atan2(px-h.x,pz-h.z)-g.yaw;
+  box(C-144,12,288,62,INK);
+  label(g.alive+" ALIVE     "+h.kills+" OUT     "+(int)g.time/60+":"+((int)g.time%60<10?"0":"")+(int)g.time%60,C,30,17,PAPER);
+  label((danger?"OUTSIDE":g.marked?"Marker":"Refuge")+"   "+(cos(angle)>.94?"Ahead":sin(angle)>0?"Right":"Left")+" "+(int)h.dist(px,pz)+"m   R "+(int)g.radius,C,57,14,danger?RED:MINT);
+  if(stats){box(12,142,100,29,INK);label(fps+" FPS",62,156,14,MINT);}
+  if(g.time<45){box(C-96,79,192,25,INK);label("Circle closes in "+(int)ceil(45-g.time)+"s",C,91,14,GOLD);}
+  box(C-110,419,220,45,INK);
+  label("HP "+(int)ceil(h.hp)+"     STA "+(int)ceil(h.energy)+(h.vest?"    VEST":""),C,430,13,PAPER);
+  box(C-104,441,2.08f*h.hp,8,h.hp<30?RED:MINT);box(C-104,452,2.08f*h.energy,5,GOLD);
+  if(h.heal>0)label("Healing",C,394,16,PAPER);
+  float x=move<0?(left?W-117:117):mx,y=move<0?397:my;
+  dot(x,y,59,0x88091c28);dot(x+g.moveX*49,y-g.moveZ*49,18,GOLD);
+  line(C-8,270,C+8,270,2,PAPER);line(C,262,C,278,2,PAPER);
+  if(danger||h.hit>0)canvas.drawColor(h.hit>0?0x32ee271c:0x1add3c23);
+ }
+ protected void onDraw(Canvas out){
+  ratio=getHeight()/540f;if(ratio==0)return;W=getWidth()/ratio;C=W/2;
+  long now=System.nanoTime();if(now-stamp>1000000000L){fps=frames;stamp=now;frames=0;}frames++;
+  out.save();out.scale(ratio,ratio);canvas=out;layout(-1);canvas=null;out.restore();
+ }
+ public boolean onTouchEvent(MotionEvent e){
+  if(ratio<=0)return true;
+  int a=e.getActionMasked(),j=e.getActionIndex(),id=e.getPointerId(j);
+  Match g=app.game;
+  if(a==MotionEvent.ACTION_CANCEL){clear();return true;}
+  if(a==0||a==5){tx=e.getX(j)/ratio;ty=e.getY(j)/ratio;layout(id);}
+  if(a==1||a==6){
+   if(id==attack){attack=-1;g.fire=false;}
+   if(id==move){move=-1;g.moveX=g.moveZ=0;}
+   if(id==look)look=-1;
+  }
+  if(a==2)for(int i=0;i<e.getPointerCount();i++){
+   float x=e.getX(i)/ratio,y=e.getY(i)/ratio;
+   if(e.getPointerId(i)==move){
+    float d=max(49,Match.length(x-mx,y-my));g.moveX=(x-mx)/d;g.moveZ=(my-y)/d;
+   }
+   if(e.getPointerId(i)==look){
+    float f=(.0014f+sensitivity*.00071f)*(g.aim?.49f:1);
+    g.yaw+=(x-lx)*f;g.pitch=max(-.24f,min(.86f,g.pitch+(y-ly)*f));lx=x;ly=y;
+   }
+  }
+  return true;
+ }
+}

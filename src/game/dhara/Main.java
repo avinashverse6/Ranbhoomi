@@ -12,24 +12,37 @@ public final class Main extends Activity implements SurfaceHolder.Callback,Chore
  Engine engine;Renderer renderer;Camera camera;Scene scene;SwapChain chain;
  com.google.android.filament.View view;
  AssetLoader loader;ResourceLoader resources;UbershaderProvider materials;
+ Match game; Basin basin; Stage stage; Hud hud;
+ long lastTime; int width,height;boolean ready;
  int cam,frames,sun;Skybox sky;IndirectLight ambient;
  final Map<String,FilamentAsset> pool=new HashMap<>();
+ byte[] bytes(String name){
+  try(DataInputStream in=new DataInputStream(getAssets().open(name))){
+   byte[] data=new byte[in.available()];in.readFully(data);return data;
+  }catch(IOException e){throw new IllegalStateException(e);}
+ }
+ FilamentInstance instance(String name){
+  if(!pool.containsKey(name))return load(name).getInstance();
+  FilamentInstance copy=loader.createInstance(pool.get(name));
+  scene.addEntities(copy.getEntities());return copy;
+ }
  FilamentAsset load(String name){
   try(InputStream in=getAssets().open(name+".glb")){
    byte[] raw=new byte[in.available()];new DataInputStream(in).readFully(raw);
    ByteBuffer data=ByteBuffer.allocateDirect(raw.length);data.put(raw);data.flip();
    FilamentAsset asset=loader.createAsset(data);
    if(asset==null)throw new IllegalStateException("Asset "+name);
-   resources.loadResources(asset);asset.releaseSourceData();pool.put(name,asset);
+   resources.loadResources(asset);if(Character.isDigit(name.charAt(0)))asset.releaseSourceData();pool.put(name,asset);
    scene.addEntities(asset.getEntities());return asset;
   }catch(IOException e){throw new IllegalStateException(e);}
  }
  void drop(String name){
   FilamentAsset asset=pool.remove(name);scene.removeEntities(asset.getEntities());loader.destroyAsset(asset);
  }
- void place(int id,float x,float y,float z,float yaw){
-  float[] m=new float[16];android.opengl.Matrix.setIdentityM(m,0);
+ void place(int id,float x,float y,float z,float yaw,float scale){
+  float[] m=stage.scratch;android.opengl.Matrix.setIdentityM(m,0);
   android.opengl.Matrix.translateM(m,0,x,y,-z);android.opengl.Matrix.rotateM(m,0,-yaw,0,1,0);
+  android.opengl.Matrix.scaleM(m,0,scale,scale,scale);
   TransformManager tm=engine.getTransformManager();tm.setTransform(tm.getInstance(id),m);
  }
  protected void onCreate(Bundle state){
@@ -46,21 +59,44 @@ public final class Main extends Activity implements SurfaceHolder.Callback,Chore
   sun=EntityManager.get().create();
   new LightManager.Builder(LightManager.Type.SUN).direction(.46f,-.78f,-.38f).color(1,.91f,.76f).intensity(74000).build(engine,sun);
   scene.addEntity(sun);camera.setExposure(16,1f/125,100);
-  load("166");FilamentAsset body=load("Guard");place(body.getRoot(),-350,15,-186,0);
-  body.getInstance().getAnimator().updateBoneMatrices();
-  SurfaceView panel=new SurfaceView(this);panel.getHolder().addCallback(this);setContentView(panel);
+  basin=new Basin(bytes("basin"));stage=new Stage(this);
+  game=new Match(basin,3,0,5);hud=new Hud(this);
+  SurfaceView panel=new SurfaceView(this);panel.getHolder().addCallback(this);
+  android.widget.FrameLayout layout=new android.widget.FrameLayout(this);layout.addView(panel);layout.addView(hud);
+  setContentView(layout);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+  getWindow().getDecorView().setSystemUiVisibility(5894);
+  android.util.DisplayMetrics metrics=new android.util.DisplayMetrics();
+  getWindowManager().getDefaultDisplay().getRealMetrics(metrics);
+  int vh=Math.min(540,Math.min(metrics.widthPixels,metrics.heightPixels));
+  panel.getHolder().setFixedSize(vh*Math.max(metrics.widthPixels,metrics.heightPixels)/Math.min(metrics.widthPixels,metrics.heightPixels),vh);
  }
+ @Override public void onBackPressed(){hud.back();}
  public void surfaceCreated(SurfaceHolder h){chain=engine.createSwapChain(h.getSurface());}
  public void surfaceChanged(SurfaceHolder h,int fmt,int w,int height){
   view.setViewport(new Viewport(0,0,w,height));camera.setProjection(58,(double)w/height,.08,225,Camera.Fov.VERTICAL);
-  camera.lookAt(-350,16.9,189,-350,16,186,0,1,0);
+  width=w;this.height=height;
  }
  public void surfaceDestroyed(SurfaceHolder h){if(chain!=null){engine.destroySwapChain(chain);engine.flushAndWait();chain=null;}}
- protected void onResume(){super.onResume();frames=0;Choreographer.getInstance().postFrameCallback(this);}
- protected void onPause(){Choreographer.getInstance().removeFrameCallback(this);super.onPause();}
+ protected void onResume(){super.onResume();lastTime=0;frames=0;Choreographer.getInstance().postFrameCallback(this);}
+ protected void onPause(){if(hud!=null)hud.pause();Choreographer.getInstance().removeFrameCallback(this);super.onPause();}
  public void doFrame(long now){
   Choreographer.getInstance().postFrameCallback(this);
-  if(chain!=null && renderer.beginFrame(chain,now)){
+  if(chain==null||height==0)return;
+  long delta=now-lastTime;
+  if(lastTime>0 && delta<970000000L/hud.cap)return;
+  float dt=lastTime==0?.033f:Math.min(.09f,delta*1e-9f);lastTime=now;
+  if(hud.page==Hud.PLAY){
+   game.accum+=dt;
+   while(game.accum>=1f/60){game.tick(1f/60);game.accum-=1f/60;}
+   if(game.over())hud.result();
+  }
+  ready=stage.districts.stream(game.hero.x,game.hero.z);
+  if(hud.page==Hud.LOAD&&ready){hud.enter(Hud.PLAY);}
+  boolean camp=hud.page==Hud.CAMP||hud.page==Hud.SETTINGS;
+  stage.draw(game,dt,hud.style,camp,ready);
+  camera.setProjection(camp?43:58-22*stage.zoom,(double)width/height,.09,109,Camera.Fov.VERTICAL);
+  hud.invalidate();
+  if(renderer.beginFrame(chain,now)){
    renderer.render(view);renderer.endFrame();
    if(++frames==8){engine.flushAndWait();Log.i("Dhara","FRAME_OK "+engine.getBackend());}
   }

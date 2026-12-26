@@ -1,4 +1,7 @@
 name: Native Android check
+concurrency:
+  group: dhara-native-check
+  cancel-in-progress: true
 on:
   push:
     branches: [feasibility/filament-armv7]
@@ -18,5 +21,6 @@ jobs:
           python3.12 -m venv out/venv
           out/venv/bin/pip install --only-binary=:all: --require-hashes -r requirements.txt
           out/venv/bin/python pack.py
+          out/venv/bin/python check.py
           bash build.sh
       - run: bash smoke.sh

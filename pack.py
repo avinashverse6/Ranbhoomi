@@ -40,7 +40,7 @@ class Model:
    t=v[f];normal=np.cross(t[:,1]-t[:,0],t[:,2]-t[:,0]);n=np.zeros_like(v)
    for col in f.T:np.add.at(n,col,normal)
   n=n/np.maximum(1.e-10,np.linalg.norm(n,axis=1)[:,None])
-  n[np.linalg.norm(n,axis=1)<.5]=[0,1,0]
+  n[np.linalg.norm(n,axis=1)<.9999]=[0,1,0]
   rgb=np.clip((np.broadcast_to(c,(len(v),3))/255.)**1.8*255,1,255)
   color=self.acc(np.column_stack((rgb,np.full(len(v),255))),'B')
   self.g['accessors'][color]['normalized']=True
@@ -141,3 +141,58 @@ def cell(i):
 for i in range(400):cell(i)
 assert cursor==len(p)
 print('Districts',len(objects),'furniture',len(furn),'GLB bytes',sum(f.stat().st_size for f in A.glob('*.glb')))
+# Original diegetic pickups and wind cart. Loft cross sections around a local spine.
+def equipment(id):
+ points=[];colors=[];indices=[]
+ def loft(sections,color,sides=12,axis=1,origin=(0,0,0)):
+  start=len(points)
+  for i,(height,width,depth,offset) in enumerate(sections):
+   for j in range(sides):
+    angle=(j+.5)*tau/sides
+    p=[offset+width*cos(angle),height,depth*sin(angle)]
+    p[axis],p[1]=p[1],p[axis]
+    points.append(np.add(origin,p));colors.append(color)
+    if i:
+     k=start+i*sides+j;l=start+i*sides+(j+1)%sides
+     indices.extend([k-sides,k,l,l,l-sides,k-sides])
+  end=len(points)-sides
+  for i in range(1,sides-1):indices.extend([start,start+i,start+i+1,end,end+i+1,end+i])
+ def rod(a,b,r,c,axis=1,origin=(0,0,0)):
+  loft([(a,r,r,0),(b,r,r,0)],c,10,axis,origin)
+ brass=[209,152,83];iron=[173,191,197];dark=[61,47,38];oak=[138,82,49]
+ if id<3:
+  rod(-.13,.10,.019,dark)
+  for j in range(6):rod(-.1+j*.032,-.094+j*.032,.02,brass)
+  rod(-.095,.095,.016,brass,0,(0,.103,0))
+  if id==0:loft([(.11,.032,.011,0),(.41,.029,.009,.017),(.66,.023,.008,.08),(.74,.001,.001,.13)],iron,6)
+  if id==1:
+   rod(.1,.91,.018,oak);loft([(.91,.023,.023,0),(.99,.056,.021,0),(1.19,.001,.001,0)],iron,6)
+  if id==2:
+   rod(.1,.46,.024,oak);loft([(.43,.035,.035,0),(.49,.097,.097,0),(.57,.111,.111,0),(.66,.034,.034,0)],brass,9)
+ elif id==3:
+  loft([(x,.018,.015,.28*x*x) for x in np.linspace(-.68,.68,24)],oak)
+  rod(-.68,.68,.0025,iron,1,(.129,0,0))
+ elif id==4:
+  loft([(-.12,.072,.072,0),(-.08,.111,.111,0),(.035,.108,.108,0),(.082,.045,.045,0),(.105,.046,.046,0)],[153,48,37])
+  rod(-.021,.022,.112,brass);rod(.106,.136,.042,oak)
+ elif id==5:
+  loft([(-.19,.16,.116,0),(-.12,.178,.128,0),(.145,.232,.16,0),(.195,.121,.094,0)],iron)
+  rod(-.21,.21,.019,brass,0,(0,.125,.13))
+ elif id==6:
+  loft([(-.15,.143,.128,0),(.08,.135,.125,0),(.13,.077,.073,0)],oak)
+  rod(-.029,.025,.145,brass)
+ else:
+  for s in [-1,1]:
+   for z in (-.81,.81):
+    ox=s*.79
+    for r,c in [(.37,dark),(.34,oak),(.073,brass)]:
+     loft([(-.043,r,r,0),(.043,r,r,0)],c,24,0,(ox,.38,z))
+    rod(-.8,.8,.044,iron,0,(0,.38,z))
+   rod(-1.12,1.12,.088,oak,2,(s*.53,.55,0))
+   rod(-1,1,.047,brass,2,(s*.53,.96,0))
+   for z in [-.93,.93]:rod(.54,.96,.045,oak,1,(s*.53,0,z))
+  for z in np.linspace(-.96,.96,12):rod(-.61,.61,.091,oak,0,(0,.62,z))
+  rod(.59,2.5,.052,oak,1,(0,0,.91))
+  loft([(.96,.61,.06,0),(1.42,.55,.12,0),(2.46,.12,.036,0)],[179,88,47],12,1,(0,0,.91))
+ m=Model();m.mesh(points,colors,indices);m.save('gear'+str(id))
+for i in range(8):equipment(i)

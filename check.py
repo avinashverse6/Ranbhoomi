@@ -1,0 +1,27 @@
+"""Offline glTF indices, finite attributes, normals, weights and bounds checks."""
+from pathlib import Path
+import numpy as np,struct,json
+total=0;peak=0
+for path in Path("assets").glob("*.glb"):
+ raw=path.read_bytes()
+ magic,version,length,n,tag=struct.unpack_from('<4sIII4s',raw)
+ assert magic==b'glTF' and tag==b'JSON' and version==2 and length==len(raw)
+ g=json.loads(raw[20:20+n]);data=raw[28+n:]
+ assert all('uri' not in x for x in g.get('images',[])+g['buffers'])
+ def get(i):
+  acc=g['accessors'][i];v=g['bufferViews'][acc['bufferView']]
+  s=v['byteOffset'];a=np.frombuffer(data[s:s+v['byteLength']],{5126:'<f',5123:'<H',5121:'B',5125:'<I'}[acc['componentType']])
+  assert np.isfinite(a).all() and s%4==0
+  return a.reshape(acc['count'],-1)
+ for mesh in g['meshes']:
+  for prim in mesh['primitives']:
+   at=prim['attributes'];v=get(at['POSITION']);idx=get(prim['indices'])
+   assert idx.max()<len(v) and len(idx)%3==0
+   assert np.abs(np.linalg.norm(get(at['NORMAL']),axis=1)-1).max()<.001
+   if 'WEIGHTS_0' in at:
+    assert np.allclose(get(at['WEIGHTS_0']).sum(axis=1),1)
+    assert get(at['JOINTS_0']).max()<len(g['skins'][0]['joints'])
+   total+=len(idx)//3
+ peak=max(peak,len(raw))
+assert all(Path(f'assets/{i}.glb').exists() for i in range(400))
+print("GLB verified",total,"triangles, largest packed cell or object",peak)

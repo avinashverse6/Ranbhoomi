@@ -14,7 +14,7 @@ public final class Main extends Activity implements SurfaceHolder.Callback,Chore
  AssetLoader loader;ResourceLoader resources;UbershaderProvider materials;
  Match game; Basin basin; Stage stage; Hud hud;
  long lastTime; int width,height;boolean ready;
- int cam,frames,sun;Skybox sky;IndirectLight ambient;
+ int cam,frames,sun;Skybox sky;Texture skyTexture;IndirectLight ambient;
  final Map<String,FilamentAsset> pool=new HashMap<>();
  byte[] bytes(String name){
   try(DataInputStream in=new DataInputStream(getAssets().open(name))){
@@ -33,6 +33,11 @@ public final class Main extends Activity implements SurfaceHolder.Callback,Chore
    FilamentAsset asset=loader.createAsset(data);
    if(asset==null)throw new IllegalStateException("Asset "+name);
    resources.loadResources(asset);if(Character.isDigit(name.charAt(0)))asset.releaseSourceData();pool.put(name,asset);
+   RenderableManager render=engine.getRenderableManager();
+   for(int entity:asset.getRenderableEntities()){
+    int handle=render.getInstance(entity);
+    render.setCastShadows(handle,true);render.setReceiveShadows(handle,true);
+   }
    scene.addEntities(asset.getEntities());return asset;
   }catch(IOException e){throw new IllegalStateException(e);}
  }
@@ -51,14 +56,28 @@ public final class Main extends Activity implements SurfaceHolder.Callback,Chore
   engine=Engine.create(Engine.Backend.OPENGL);
   renderer=engine.createRenderer();scene=engine.createScene();view=engine.createView();
   cam=EntityManager.get().create();camera=engine.createCamera(cam);
-  view.setCamera(camera);view.setScene(scene);view.setPostProcessingEnabled(false);
-  sky=new Skybox.Builder().color(.19f,.48f,.73f,1).build(engine);scene.setSkybox(sky);
+  view.setCamera(camera);view.setScene(scene);view.setPostProcessingEnabled(true);
+  view.setAntiAliasing(com.google.android.filament.View.AntiAliasing.FXAA);
+  com.google.android.filament.View.FogOptions mist=new com.google.android.filament.View.FogOptions();
+  mist.enabled=true;mist.distance=21;mist.density=.028f;mist.heightFalloff=0;
+  mist.cutOffDistance=125;mist.color=new float[]{.48f,.60f,.68f};view.setFogOptions(mist);
+  byte[] cloud=bytes("sky");
+  ByteBuffer faces=ByteBuffer.allocateDirect(cloud.length);faces.put(cloud);faces.flip();
+  skyTexture=new Texture.Builder().width(512).height(512).levels(1)
+    .sampler(Texture.Sampler.SAMPLER_CUBEMAP).format(Texture.InternalFormat.RGBA8).build(engine);
+  int face=512*512*4;
+  skyTexture.setImage(engine,0,new Texture.PixelBufferDescriptor(faces,Texture.Format.RGBA,Texture.Type.UBYTE),
+      new int[]{0,face,2*face,3*face,4*face,5*face});
+  sky=new Skybox.Builder().environment(skyTexture).build(engine);scene.setSkybox(sky);
   materials=new UbershaderProvider(engine);
   loader=new AssetLoader(engine,materials,EntityManager.get());resources=new ResourceLoader(engine);
-  ambient=new IndirectLight.Builder().irradiance(1,new float[]{.84f,.88f,1}).intensity(28500).build(engine);scene.setIndirectLight(ambient);
+  ambient=new IndirectLight.Builder().irradiance(1,new float[]{.84f,.88f,1}).intensity(37500).build(engine);scene.setIndirectLight(ambient);
   sun=EntityManager.get().create();
-  new LightManager.Builder(LightManager.Type.SUN).direction(.46f,-.78f,-.38f).color(1,.91f,.76f).intensity(74000).build(engine,sun);
-  scene.addEntity(sun);camera.setExposure(16,1f/125,100);
+  LightManager.ShadowOptions shadows=new LightManager.ShadowOptions();
+  shadows.mapSize=1024;shadows.shadowFar=34;
+  new LightManager.Builder(LightManager.Type.SUN).direction(.55f,-.76f,-.35f).color(1,.91f,.78f)
+    .intensity(81000).castShadows(true).shadowOptions(shadows).build(engine,sun);
+  scene.addEntity(sun);camera.setExposure(13,1f/125,100);
   basin=new Basin(bytes("basin"));stage=new Stage(this);
   game=new Match(basin,3,0,5);hud=new Hud(this);
   SurfaceView panel=new SurfaceView(this);panel.getHolder().addCallback(this);
@@ -107,7 +126,7 @@ public final class Main extends Activity implements SurfaceHolder.Callback,Chore
   scene.removeEntity(sun);engine.destroyEntity(sun);EntityManager.get().destroy(sun);
   scene.setIndirectLight(null);engine.destroyIndirectLight(ambient);
   resources.destroy();loader.destroy();materials.destroyMaterials();materials.destroy();
-  engine.destroyView(view);engine.destroyRenderer(renderer);engine.destroyScene(scene);engine.destroySkybox(sky);
+  engine.destroyView(view);engine.destroyRenderer(renderer);engine.destroyScene(scene);engine.destroySkybox(sky);engine.destroyTexture(skyTexture);
   engine.destroyCameraComponent(cam);EntityManager.get().destroy(cam);engine.destroy();super.onDestroy();
  }
 }

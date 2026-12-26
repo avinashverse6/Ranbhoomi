@@ -52,7 +52,7 @@ final class Match {
   }
   hero=units[0];
   loot.add(new Item(hero.x,hero.z,3,1));
-  loot.add(clear(hero.x+1,hero.z+3,7,0));
+  loot.add(clear(hero.x+4,hero.z+5,7,0));
   for(float[] p:Basin.sites){
    for(int i=0;i<21;i++)loot.add(clear(p[0]+rng.nextInt(73)-36,p[1]+rng.nextInt(73)-36,i%7,grade()));
    loot.add(clear(p[0]+10,p[1]-10,7,0));

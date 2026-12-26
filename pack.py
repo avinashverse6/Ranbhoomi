@@ -2,7 +2,8 @@
 from pathlib import Path
 from math import *
 import numpy as np
-from PIL import Image,ImageEnhance
+import sunlight
+from PIL import Image,ImageEnhance,ImageOps
 import subprocess,io,json,struct,zlib
 D=Path("data");A=Path("assets");A.mkdir(exist_ok=True)
 def packed(fmt,*args):return struct.pack('<'+fmt,*args)
@@ -10,9 +11,13 @@ textures={}
 def texture(name,size):
  if name not in textures:
   image=Image.open(D/name);image.thumbnail((size,size))
-  if name.endswith('jpg'):
-   image=ImageEnhance.Color(image).enhance(.35).convert("RGB")
-   image=Image.blend(image,Image.new("RGB",image.size,"white"),.42)
+  if name.endswith('png'):image=sunlight.foliage(image)
+  if 'fabric' in name:
+   image=ImageOps.grayscale(image).point(lambda x:170+.31*x).convert('RGB')
+   image.paste((255,255,255),(0,0,32,32))
+  elif name.endswith('jpg'):
+   image=ImageEnhance.Color(image).enhance(.69).convert("RGB")
+   image=Image.blend(image,Image.new("RGB",image.size,"white"),.28)
   out=io.BytesIO();image.save(out,"PNG" if name.endswith("png") else "JPEG",quality=84)
   if name.endswith('png'):
    textures[name]=out.getvalue()
@@ -55,7 +60,11 @@ class Model:
   pbr=dict(metallicFactor=0,roughnessFactor=.88)
   mat=dict(doubleSided=True,pbrMetallicRoughness=pbr)
   if tex:
-   a=self.add('images',dict(bufferView=self.buffer(texture(tex,512 if 'fabric' in tex else 128)),mimeType='image/png' if tex.endswith('png') else 'image/ktx2'))
+   if isinstance(tex,bytes):
+    a=self.add('images',dict(bufferView=self.buffer(tex),mimeType='image/jpeg'));tex='atlas.png'
+   else:
+    resolution=512 if 'fabric' in tex or 'Canopy' in tex or 'wall' in tex else 256
+    a=self.add('images',dict(bufferView=self.buffer(texture(tex,resolution)),mimeType='image/png' if tex.endswith('png') else 'image/ktx2'))
    if tex.endswith('png'):slot=dict(source=a)
    else:
     self.g['extensionsRequired']=self.g['extensionsUsed']=['KHR_texture_basisu']
@@ -90,7 +99,16 @@ def actor(name):
  close_hand(a,name)
  v=a[:,:3].copy();v[:,2]*=-1
  c=(a[:,3:4].astype(int)>>[16,8,0])&255
- m=Model();at=m.mesh(v,np.clip(c*1.16,0,255),np.frombuffer(data,'<u2',t*3,8+n*22).reshape(-1,3)[:,::-1],v[:,[0,1]]*[2,-2],'fabric_pattern_07_col_1.jpg')
+ uv=v[:,[0,1]]*[3.1,-3.1]
+ exposed=(a[:,4]==9)|(abs(v[:,0])>.426)
+ uv[exposed]=.022
+ c=c.astype(float)
+ c[exposed]*=[1.13,1.21,1.23]
+ body=(abs(v[:,0])<.31)&(v[:,1]>.62)&(v[:,1]<1.47)
+ folds=np.cos(v[:,1]*96+np.sin(v[:,0]*24)*2+v[:,2]*14)*np.exp(-((v[:,1]-1.14)/.22)**2)
+ c[body]*=1+.088*folds[body,None]
+ v[body,2]+=.0045*folds[body]*np.sign(v[body,2])
+ m=Model();at=m.mesh(v,np.clip(c*1.07,0,255),np.frombuffer(data,'<u2',t*3,8+n*22).reshape(-1,3)[:,::-1],uv,'fabric_pattern_07_col_1.jpg')
  at['JOINTS_0']=m.acc(np.column_stack((a[:,4:6],np.zeros((n,2)))),'B')
  at['WEIGHTS_0']=m.acc(np.column_stack((a[:,6],1-a[:,6],np.zeros((n,2)))))
  joints=np.array([[0,0,0],[-.118,.932,.014],[.118,.932,.014],[-.18,1.44,.011],[.18,1.44,.011],[-.169,.485,-.007],[.169,.485,-.007],[-.335,1.25,.013],[.335,1.25,.013],[0,1.54,0],[0,1.02,0]])
@@ -131,13 +149,18 @@ with (A/'placements').open('wb') as out:
  for k,x,y,z,a,s in furn:out.write(packed('B5f',k,x,y,z,radians(a),s))
 ground=grid['height']*.01
 gy,gx=np.gradient(ground,4)
+slope=np.hypot(gy,gx)
+sunlight.sky();sunlight.palette()
 def cell(i):
  m=Model();ix=i%20;iz=i//20
  Z,X=np.mgrid[iz*25:iz*25+26,ix*25:ix*25+26].reshape(2,-1)
  v=np.stack((X*4-1000,ground[Z,X],1000-Z*4),1)
  n=np.stack((-gx[Z,X],np.ones(len(X)),gy[Z,X]),1)
  idx=np.arange(676).reshape(26,26)[:-1,:-1].ravel()[:,None]+[0,1,26,1,27,26]
- m.mesh(v,grid['color'][Z,X],idx,v[:,[0,2]]/9,'grass_path_2.jpg',n)
+ if v[:,1].max()>=0:
+  tint=np.minimum(255,grid['color'][Z,X].astype(float)*.49+[145,153,152])
+  atlas=sunlight.paint(grid,ground,slope,i)
+  m.mesh(v,tint,idx,np.stack((X-ix*25,Z-iz*25),1)/25,atlas,n)
  if v[:,1].min()<0:
   water=v[[0,25,650,675]].copy();water[:,1]=0
   water[abs(water)==1000]*=1.4
@@ -145,21 +168,28 @@ def cell(i):
  count=number()
  faces=np.frombuffer(zlib.decompress(get(number()),-15),dtype=[('xyz','<i2',(3,3)),('color','4u1')])
  assert len(faces)==count
- for mask,tex in [(faces['color'][:,3]<110,'sandstone_blocks_05.jpg'),(faces['color'][:,3]==115,'plastered_wall_03_Diffuse.jpg'),(faces['color'][:,3]>=120,'wood_table_001.jpg')]:
+ for mask,tex in [(faces['color'][:,3]<94,'sandstone_blocks_05.jpg'),(faces['color'][:,3]==96,'red_sandstone_wall.jpg'),(faces['color'][:,3]==115,'plastered_wall_03_Diffuse.jpg'),(faces['color'][:,3]>=120,'wood_table_001.jpg')]:
   if not mask.any():continue
   pts=faces['xyz'][mask][:,:,[0,2,1]]*[.01,.01,-.01]+[ix*100-950,0,950-iz*100]
   a,b,c=pts.transpose(1,0,2);d=abs(np.cross(b-a,c-a)).argmax(1)
   uv=np.stack((np.where((d==0)[:,None],pts[:,:,2],pts[:,:,0]),np.where((d==1)[:,None],pts[:,:,2],-pts[:,:,1])),2)
-  m.mesh(pts.reshape(-1,3),faces['color'][mask,:3].repeat(3,0),None,uv.reshape(-1,2)*.23,tex)
+  color=faces['color'][mask,:3].astype(float)
+  level=pts[:,:,1].mean(1)-ground[np.rint((1000-pts[:,:,2].mean(1))/4).astype(int),np.rint((1000+pts[:,:,0].mean(1))/4).astype(int)]
+  color*=1-.26*np.exp(-np.maximum(0,level[:,None]))
+  if tex.startswith('red'):color=color*.68+[65,73,76]
+  if tex.startswith('wood'):color=color*.88+[36,29,19]
+  m.mesh(pts.reshape(-1,3),color.repeat(3,0),None,uv.reshape(-1,2)*(.62 if tex.startswith('red') else .42),tex)
  for kinds,tex in [([0],'Canopy.png'),([2],'Thicket.png'),([3,4],'Tuft.png')]:
   pts=[];uv=[];rgb=[]
   for k,x,z,y,w,d,a,h in objects[i]:
    if k not in kinds:continue
    y=ground[round((z+1000)/4),round((x+1000)/4)]-.14
-   for ang in [a,a+pi/2]:
+   if k==0:
+    w*=.79+.18*sin(a*9+x);h*=.90+.13*cos(z)
+   for ang in ([a,a+pi/3,a+2*pi/3] if k==0 else [a,a+pi/2]):
     for side,top in [(-1,0),(1,0),(-1,1),(1,0),(1,1),(-1,1)]:
      pts.append([x+side*w*cos(ang),y+(h+.24)*top,-z+side*w*sin(ang)])
-     uv.append([(side+1)/2,1-top]);rgb.append([255,201,109] if k==4 else [232,249,202])
+     uv.append([(side+1)/2,1-top]);rgb.append([255,201,109] if k==4 else [216+28*sin(x),235+18*cos(z),201+40*cos(x)])
   if pts:m.mesh(pts,rgb,None,uv,tex,np.tile([0,1,0],(len(pts),1)),True)
  rocks=[(x,y,z,a,h) for k,x,z,y,w,d,a,h in objects[i] if k==5]
  for x,y,z,a,h in rocks:
@@ -209,17 +239,49 @@ def equipment(id):
   loft([(-.15,.143,.128,0),(.08,.135,.125,0),(.13,.077,.073,0)],oak)
   rod(-.029,.025,.145,brass)
  else:
+  def beam(a,b,r,c):
+   a,b=np.array(a),np.array(b);axis=b-a;axis/=np.linalg.norm(axis)
+   u=np.cross([0,0,1] if abs(axis[2])<.92 else [0,1,0],axis)
+   u/=np.linalg.norm(u);v=np.cross(axis,u)
+   start=len(points)
+   for end in (a,b):
+    for j in range(6):
+     points.append(end+r*(cos(j*pi/3)*u+sin(j*pi/3)*v));colors.append(c)
+   for j in range(6):
+    k=start+j;l=start+(j+1)%6;indices.extend([k,l,l+6,k,l+6,k+6])
   for s in [-1,1]:
    for z in (-.81,.81):
     ox=s*.79
-    for r,c in [(.37,dark),(.34,oak),(.073,brass)]:
+    def rim(q):return (ox,.38+.34*cos(q),z+.34*sin(q))
+    for j in range(28):
+     q=tau*j/28
+     beam(rim(q),rim(q+tau/28),.043,dark)
+     if j%2==0:beam((ox,.38,z),rim(q),.019,oak)
+    for r,c in [(.074,brass)]:
      loft([(-.043,r,r,0),(.043,r,r,0)],c,24,0,(ox,.38,z))
     rod(-.8,.8,.044,iron,0,(0,.38,z))
    rod(-1.12,1.12,.088,oak,2,(s*.53,.55,0))
-   rod(-1,1,.047,brass,2,(s*.53,.96,0))
+   for height in [.79,.9,1.01]:rod(-1,1,.052,oak,2,(s*.57,height,0))
+   for z in [-.84,-.33,.47,.88]:
+    rod(.56,1.1,.037,dark,1,(s*.61,0,z))
+    rod(.95,1.02,.04,brass,1,(s*.61,0,z))
+   beam((s*.46,.56,-1),(s*.34,.72,-1.72),.042,oak)
    for z in [-.93,.93]:rod(.54,.96,.045,oak,1,(s*.53,0,z))
   for z in np.linspace(-.96,.96,12):rod(-.61,.61,.091,oak,0,(0,.62,z))
-  rod(.59,2.5,.052,oak,1,(0,0,.91))
-  loft([(.96,.61,.06,0),(1.42,.55,.12,0),(2.46,.12,.036,0)],[179,88,47],12,1,(0,0,.91))
- m=Model();m.mesh(points,colors,indices);m.save('gear'+str(id))
+  # Low curved canvas over the rear cargo rack, open at the driver's seat.
+  for j in range(15):
+   s=j/14;z=.21+.84*s
+   for k in range(19):
+    angle=k*pi/18
+    x=.635*cos(angle);y=1.06+(.52+.018*cos(6*pi*s))*sin(angle)
+    idx=len(points);points.append((x,y,z))
+    colors.append([201,172,122] if j not in (0,2,12,14) else [79,111,101])
+    if j*k:indices.extend([idx-20,idx-1,idx,idx-20,idx,idx-19])
+
+ m=Model()
+ if id==7:
+  coord=np.array(points)
+  m.mesh(points,np.minimum(255,np.array(colors)*1.27),indices,coord[:,[0,1]]*.5+coord[:,2:3]*.65,'wood_table_001.jpg')
+ else:m.mesh(points,colors,indices)
+ m.save('gear'+str(id))
 for i in range(8):equipment(i)

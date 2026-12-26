@@ -11,7 +11,7 @@ if [ ! -f "$ANDROID_AVD_HOME/dhara.ini" ]; then
 fi
 "$ANDROID_HOME/emulator/emulator" -list-avds | grep dhara
 sudo chown "$(id -u)" /dev/kvm
-"$ANDROID_HOME/emulator/emulator" -avd dhara -no-window -gpu swangle -no-audio -no-snapshot -no-boot-anim -cores 2 >out/boot.log 2>&1 &
+"$ANDROID_HOME/emulator/emulator" -avd dhara -no-window -gpu swangle -no-audio -no-snapshot -no-boot-anim -cores 2 -memory 3072 >out/boot.log 2>&1 &
 trap 'tail -35 out/boot.log; timeout 10 adb logcat -d -s Dhara AndroidRuntime Filament DEBUG | tail -140; timeout 10 adb emu kill' EXIT
 adb start-server
 for i in {1..50}; do if adb devices | grep -q emulator;then break;fi; sleep 1;done
@@ -19,7 +19,7 @@ timeout 45 adb wait-for-device
 for i in {1..100};do [ "$(timeout 5 adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break;sleep 2;done
 timeout 10 adb shell input keyevent 82
 adb shell wm size 540x960
-timeout 90 adb install out/x86_64.apk
+timeout 160 adb install out/x86_64.apk
 for i in 1 2;do
  adb logcat -c
  timeout 45 adb shell am start -W -n game.dhara/.Main

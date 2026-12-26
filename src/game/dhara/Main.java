@@ -29,7 +29,7 @@ public final class Main extends Activity implements SurfaceHolder.Callback,Chore
  }
  void place(int id,float x,float y,float z,float yaw){
   float[] m=new float[16];android.opengl.Matrix.setIdentityM(m,0);
-  android.opengl.Matrix.translateM(m,0,x,y,-z);android.opengl.Matrix.rotateM(m,0,180-yaw,0,1,0);
+  android.opengl.Matrix.translateM(m,0,x,y,-z);android.opengl.Matrix.rotateM(m,0,-yaw,0,1,0);
   TransformManager tm=engine.getTransformManager();tm.setTransform(tm.getInstance(id),m);
  }
  protected void onCreate(Bundle state){
@@ -46,7 +46,7 @@ public final class Main extends Activity implements SurfaceHolder.Callback,Chore
   sun=EntityManager.get().create();
   new LightManager.Builder(LightManager.Type.SUN).direction(.46f,-.78f,-.38f).color(1,.91f,.76f).intensity(74000).build(engine,sun);
   scene.addEntity(sun);camera.setExposure(16,1f/125,100);
-  load("166");FilamentAsset body=load("Guard");place(body.getRoot(),-350,15,-186,180);
+  load("166");FilamentAsset body=load("Guard");place(body.getRoot(),-350,15,-186,0);
   body.getInstance().getAnimator().updateBoneMatrices();
   SurfaceView panel=new SurfaceView(this);panel.getHolder().addCallback(this);setContentView(panel);
  }

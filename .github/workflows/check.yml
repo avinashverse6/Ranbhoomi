@@ -20,7 +20,10 @@ jobs:
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
           python3.12 -m venv out/venv
           out/venv/bin/pip install --only-binary=:all: --require-hashes -r requirements.txt
+          bash ktx.sh
           out/venv/bin/python pack.py
           out/venv/bin/python check.py
+          javac -d out/tests src/game/dhara/Basin.java test/Survey.java
+          java -ea -cp out/tests game.dhara.Survey
           bash build.sh
       - run: bash smoke.sh

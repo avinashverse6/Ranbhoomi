@@ -25,3 +25,4 @@ for abi in armeabi-v7a arm64-v8a x86_64;do
  apksigner sign --ks out/local.jks --ks-pass pass:android --out out/$abi.apk out/aligned.apk
  apksigner verify out/$abi.apk
 done
+python3 verify.py

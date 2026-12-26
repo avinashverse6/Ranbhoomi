@@ -3,7 +3,7 @@ from pathlib import Path
 from math import *
 import numpy as np
 from PIL import Image,ImageEnhance
-import io,json,struct,zlib
+import subprocess,io,json,struct,zlib
 D=Path("data");A=Path("assets");A.mkdir(exist_ok=True)
 def packed(fmt,*args):return struct.pack('<'+fmt,*args)
 textures={}
@@ -14,7 +14,14 @@ def texture(name,size):
    image=ImageEnhance.Color(image).enhance(.35).convert("RGB")
    image=Image.blend(image,Image.new("RGB",image.size,"white"),.42)
   out=io.BytesIO();image.save(out,"PNG" if name.endswith("png") else "JPEG",quality=84)
-  textures[name]=out.getvalue()
+  if name.endswith('png'):
+   textures[name]=out.getvalue()
+  else:
+   src=Path("out")/(name+".png")
+   image=Image.frombytes("RGB",image.size,image.tobytes()).resize((size,size));image.save(src)
+   result=src.with_suffix(".ktx2")
+   subprocess.run(["out/k/bin/toktx","--t2","--assign_oetf","srgb","--assign_primaries","bt709","--genmipmap","--encode","etc1s","--qlevel","186","--threads","2",str(result),str(src)],check=True)
+   textures[name]=result.read_bytes()
  return textures[name]
 class Model:
  def __init__(self):
@@ -48,8 +55,12 @@ class Model:
   pbr=dict(metallicFactor=0,roughnessFactor=.88)
   mat=dict(doubleSided=True,pbrMetallicRoughness=pbr)
   if tex:
-   a=self.add('images',dict(bufferView=self.buffer(texture(tex,512 if 'fabric' in tex else 128)),mimeType='image/png' if tex.endswith('png') else 'image/jpeg'))
-   pbr['baseColorTexture']=dict(index=self.add('textures',dict(source=a)))
+   a=self.add('images',dict(bufferView=self.buffer(texture(tex,512 if 'fabric' in tex else 128)),mimeType='image/png' if tex.endswith('png') else 'image/ktx2'))
+   if tex.endswith('png'):slot=dict(source=a)
+   else:
+    self.g['extensionsRequired']=self.g['extensionsUsed']=['KHR_texture_basisu']
+    slot=dict(extensions=dict(KHR_texture_basisu=dict(source=a)))
+   pbr['baseColorTexture']=dict(index=self.add('textures',slot))
    attrib['TEXCOORD_0']=self.acc(uv)
   if alpha:mat.update(alphaMode='MASK',alphaCutoff=.33)
   self.p.append(dict(attributes=attrib,indices=self.acc(f.reshape(-1,1),'H' if len(v)<65535 else 'I','SCALAR'),material=self.add('materials',mat)))
@@ -58,9 +69,25 @@ class Model:
   self.g['buffers']=[dict(byteLength=len(self.b))]
   j=json.dumps(self.g,separators=(',',':')).encode();j+=b' '*(-len(j)%4)
   (A/(name+'.glb')).write_bytes(b'glTF'+packed('III',2,len(j)+len(self.b)+28,len(j))+b'JSON'+j+packed('I',len(self.b))+b'BIN\0'+self.b)
+def close_hand(a,name):
+ scale=np.array([.894/1.01,.102/.107,.915/1.018] if name in ('Runner','Ranger') else [1.13/1.01,.11/.107,1.114/1.018] if name in ('Court','Elder') else [1,1,1])
+ palm=np.array([.49,1.08,.233]);along=np.array([.504,-.649,.564]);outer=np.array([.701,.689,.167]);axis=np.array([-.497,.310,.802])
+ for p in a:
+  if p[5]!=8 or p[6]>0:continue
+  delta=p[:3]/scale-palm;t,y,z=delta@along,delta@outer,delta@axis
+  if t<-.075 or abs(z)>.098 or abs(y)>.064:continue
+  blend=min(1,(t+.075)/.038)
+  if t>0:
+   q=min(3.87,t*42);r=max(.0156,.025+y+t*.119)
+   t,y,z=r*sin(q),r*cos(q)-.025,z*.91
+  elif z>.035:
+   f=min(1,(z-.035)/.025);q=f*1.55
+   t,z,y=-.031+(t+.031)*cos(q)+(z-.035)*sin(q),.035+(z-.035)*cos(q)-(t+.031)*sin(q),y-f*.04
+  p[:3]+=blend*(palm*scale+along*t+outer*y+axis*z-p[:3])
 def actor(name):
  data=(D/(name+'.bytes')).read_bytes();n,t=struct.unpack_from('<ii',data)
  a=np.array(list(struct.iter_unpack('<fffIBBf',data[8:8+n*22])))
+ close_hand(a,name)
  v=a[:,:3].copy();v[:,2]*=-1
  c=(a[:,3:4].astype(int)>>[16,8,0])&255
  m=Model();at=m.mesh(v,np.clip(c*1.16,0,255),np.frombuffer(data,'<u2',t*3,8+n*22).reshape(-1,3)[:,::-1],v[:,[0,1]]*[2,-2],'fabric_pattern_07_col_1.jpg')

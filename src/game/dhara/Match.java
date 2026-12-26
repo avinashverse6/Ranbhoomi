@@ -50,9 +50,9 @@ final class Match {
    Item point=clear(p[0]+r*sinf(i*2.4f),p[1]+r*cosf(i*2.4f),0,0);
    units[i]=new Unit(point.x,point.z,i%4);units[i].think=i*.01f;
   }
-  hero=units[0];
+  hero=units[0];if(site==0)yaw=(float)PI;
   loot.add(new Item(hero.x,hero.z,3,1));
-  loot.add(clear(hero.x+4,hero.z+5,7,0));
+  loot.add(clear(hero.x-4,hero.z-5,7,0));
   for(float[] p:Basin.sites){
    for(int i=0;i<21;i++)loot.add(clear(p[0]+rng.nextInt(73)-36,p[1]+rng.nextInt(73)-36,i%7,grade()));
    loot.add(clear(p[0]+10,p[1]-10,7,0));

@@ -103,3 +103,7 @@ SHA-256 values of new bundled art files
 * brown_mud_03.jpg — 57a87dae26769677578ab53b8829fe9b1e4dfec1ae1726f2942ce99fc73f400b
 * kloofendal_48d_partly_cloudy_puresky.hdr — 5244534e9cf5b606f2ff513aa00ddb161b0a4826ffd88a0d3bd03ac29247d198
 * Market.bytes — cca88949c4dd84d8d5362f35f0f71503255742e0a7fde39f70b61297fd176eba
+
+## Native field build
+
+This register also covers earlier authoring work. Native inputs are the files in data/. The sky, leaf and fern masks, ground scans and leather crop retain the CC0 terms cited above. Additional eye relief, folds, woven travel mantles and leather pack meshes are original adaptations generated in wardrobe.py. District, body, cart and item geometry is packaged by pack.py. The build includes no runtime from the prior engine.

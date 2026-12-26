@@ -12,7 +12,7 @@ final class Districts {
  final List<List<Decoration>> cells=new ArrayList<>();
  final List<List<FilamentInstance>> props=new ArrayList<>();
  final List<Decoration> candidates=new ArrayList<>();
- final int[] used=new int[10];
+ final int[] used=new int[12];
  int previous=-1;
  float east=9000,north=9000;
  static final class Decoration {
@@ -24,7 +24,7 @@ final class Districts {
  Districts(Main main,byte[] data){
   app=main;
   for(int i=0;i<400;i++)cells.add(new ArrayList<>());
-  for(int i=0;i<10;i++)props.add(new ArrayList<>());
+  for(int i=0;i<12;i++)props.add(new ArrayList<>());
   ByteBuffer b=ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN);
   while(b.hasRemaining()){Decoration d=new Decoration(b);cells.get(cell(d.x,d.z)).add(d);}
  }
@@ -47,10 +47,10 @@ final class Districts {
   east=x;north=z;candidates.clear();Arrays.fill(used,0);
   for(int i=0;i<400;i++)if(resident[i])for(Decoration d:cells.get(i)){
    d.distance=(d.x-x)*(d.x-x)+(d.z-z)*(d.z-z);
-   if(d.distance<48*48)candidates.add(d);
+   if(d.distance<(d.kind<10?48*48:28*28))candidates.add(d);
   }
   candidates.sort((a,b)->Float.compare(a.distance,b.distance));
-  for(int i=0;i<Math.min(30,candidates.size());i++){
+  for(int i=0;i<Math.min(40,candidates.size());i++){
    Decoration d=candidates.get(i);
    List<FilamentInstance> slots=props.get(d.kind);
    int j=used[d.kind]++;
@@ -58,7 +58,7 @@ final class Districts {
    if(j==slots.size())slots.add(app.instance("prop"+d.kind));
    app.place(slots.get(j).getRoot(),d.x,d.h,d.z,(float)Math.toDegrees(d.a),d.s);
   }
-  for(int k=0;k<10;k++)for(int i=used[k];i<props.get(k).size();i++)app.place(props.get(k).get(i).getRoot(),0,-500,0,0,1);
+  for(int k=0;k<12;k++)for(int i=used[k];i<props.get(k).size();i++)app.place(props.get(k).get(i).getRoot(),0,-500,0,0,1);
   return true;
  }
 }

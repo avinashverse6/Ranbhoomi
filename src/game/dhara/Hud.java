@@ -211,9 +211,9 @@ final class Hud extends View {
   if(a==MotionEvent.ACTION_CANCEL){clear();return true;}
   if(a==0||a==5){tx=e.getX(j)/ratio;ty=e.getY(j)/ratio;layout(id);}
   if(a==1||a==6){
-   if(id==attack){attack=-1;g.fire=false;}
-   if(id==move){move=-1;g.moveX=g.moveZ=0;}
-   if(id==look)look=-1;
+   if(id==attack){android.util.Log.i("Dhara","ATTACK_UP");attack=-1;g.fire=false;}
+   if(id==move){if(Match.length(g.moveX,g.moveZ)>.1f)android.util.Log.i("Dhara","MOVE_OK");move=-1;g.moveX=g.moveZ=0;}
+   if(id==look){android.util.Log.i("Dhara","LOOK_UP");look=-1;}
   }
   if(a==2)for(int i=0;i<e.getPointerCount();i++){
    float x=e.getX(i)/ratio,y=e.getY(i)/ratio;

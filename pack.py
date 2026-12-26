@@ -2,7 +2,7 @@
 from pathlib import Path
 from math import *
 import numpy as np
-import sunlight
+import sunlight,wardrobe
 from PIL import Image,ImageEnhance,ImageOps
 import subprocess,io,json,struct,zlib
 D=Path("data");A=Path("assets");A.mkdir(exist_ok=True)
@@ -14,6 +14,8 @@ def texture(name,size):
   if name.endswith('png'):image=sunlight.foliage(image)
   if 'fabric' in name:
    image=ImageOps.grayscale(image).point(lambda x:170+.31*x).convert('RGB')
+   hide=Image.open(D/'leather_red_02_coll1.jpg').convert('L').resize((256,256))
+   image.paste(hide.point(lambda x:142+.38*x).convert('RGB'),(256,256))
    image.paste((255,255,255),(0,0,32,32))
   elif name.endswith('jpg'):
    image=ImageEnhance.Color(image).enhance(.69).convert("RGB")
@@ -108,7 +110,10 @@ def actor(name):
  folds=np.cos(v[:,1]*96+np.sin(v[:,0]*24)*2+v[:,2]*14)*np.exp(-((v[:,1]-1.14)/.22)**2)
  c[body]*=1+.088*folds[body,None]
  v[body,2]+=.0045*folds[body]*np.sign(v[body,2])
- m=Model();at=m.mesh(v,np.clip(c*1.07,0,255),np.frombuffer(data,'<u2',t*3,8+n*22).reshape(-1,3)[:,::-1],uv,'fabric_pattern_07_col_1.jpg')
+ faces=np.frombuffer(data,'<u2',t*3,8+n*22).reshape(-1,3)[:,::-1]
+ a,v,c,uv,faces=wardrobe.dress(name,a,v,c,uv,faces)
+ n=len(a)
+ m=Model();at=m.mesh(v,np.clip(c*1.07,0,255),faces,uv,'fabric_pattern_07_col_1.jpg')
  at['JOINTS_0']=m.acc(np.column_stack((a[:,4:6],np.zeros((n,2)))),'B')
  at['WEIGHTS_0']=m.acc(np.column_stack((a[:,6],1-a[:,6],np.zeros((n,2)))))
  joints=np.array([[0,0,0],[-.118,.932,.014],[.118,.932,.014],[-.18,1.44,.011],[.18,1.44,.011],[-.169,.485,-.007],[.169,.485,-.007],[-.335,1.25,.013],[.335,1.25,.013],[0,1.54,0],[0,1.02,0]])
@@ -145,8 +150,34 @@ for i in range(10):
 props=['wooden_crate_01','wooden_stool_02','small_wooden_table_01','brass_pot_01','wicker_basket_01','large_castle_door','barrel_03','ceramic_pot','wooden_ladder_02','rock_07']
 for i,shape in enumerate(shapes):
  m=Model();m.mesh(shape[:,:3]*[1,1,-1],[235,221,207],None,shape[:,3:],props[i]+'.jpg');m.save('prop'+str(i))
+def foliage_models():
+ with open(D/'Grove.bytes','rb') as f:
+  def read():
+   n=struct.unpack('<i',f.read(4))[0]
+   return np.frombuffer(f.read(n*20),'<f').reshape(-1,5)
+  trunk,crown,rock,fern=[read() for _ in range(4)]
+ for number,name,diffuse,cutout,shape in [(10,'Broadleaf.png','island_tree_01_leaves_diff','island_tree_01_leaves_alpha',crown),(11,'Bracken.png','fern_02_Diffuse','fern_02_Alpha',fern)]:
+  tex=Image.open(D/(diffuse+'.jpg')).convert('RGBA')
+  tex.putalpha(Image.open(D/(cutout+'.jpg')).convert('L'))
+  tex=sunlight.foliage(tex.resize((512,512)))
+  buf=io.BytesIO();tex.save(buf,format='PNG');textures[name]=buf.getvalue()
+  m=Model()
+  if number==10:
+   m.mesh(trunk[:,:3],[190,169,135],None,trunk[:,3:],'wood_table_001.jpg')
+  pts=shape[:,:3].copy()
+  if number==10:
+   pts[:,1]=2.55+(pts[:,1]-2.55)*.82
+   pts[:,[0,2]]*=.87
+  m.mesh(pts,[242,245,221],None,shape[:,3:],name,np.tile([0,1,0],(len(pts),1)),True)
+  m.save('prop'+str(number))
+foliage_models()
 with (A/'placements').open('wb') as out:
  for k,x,y,z,a,s in furn:out.write(packed('B5f',k,x,y,z,radians(a),s))
+ for tile in objects:
+  for k,x,z,y,w,d,a,h in tile:
+   if k in (0,2):
+    floor=grid['height'][round((z+1000)/4),round((x+1000)/4)]*.01
+    out.write(packed('B5f',10 if k==0 else 11,x,floor-.07,z,a,h/4.28 if k==0 else 2.84))
 ground=grid['height']*.01
 gy,gx=np.gradient(ground,4)
 slope=np.hypot(gy,gx)
@@ -159,7 +190,7 @@ def cell(i):
  idx=np.arange(676).reshape(26,26)[:-1,:-1].ravel()[:,None]+[0,1,26,1,27,26]
  if v[:,1].max()>=0:
   tint=np.minimum(255,grid['color'][Z,X].astype(float)*.49+[145,153,152])
-  atlas=sunlight.paint(grid,ground,slope,i)
+  atlas=sunlight.paint(grid,ground,slope,i,objects)
   m.mesh(v,tint,idx,np.stack((X-ix*25,Z-iz*25),1)/25,atlas,n)
  if v[:,1].min()<0:
   water=v[[0,25,650,675]].copy();water[:,1]=0
@@ -285,3 +316,18 @@ def equipment(id):
  else:m.mesh(points,colors,indices)
  m.save('gear'+str(id))
 for i in range(8):equipment(i)
+# Soft ambient occlusion beneath dynamic subjects, separate from sunlight.
+m=Model();p=[];tri=[];rgba=[]
+for j,(rad,opacity) in enumerate([(.001,145),(.46,96),(.74,42),(1,0)]):
+ for k in range(24):
+  t=tau*k/24
+  p.append((rad*.49*sin(t),0,rad*.31*cos(t)))
+  rgba.append([8,5,4,opacity])
+  if j:
+   i=j*24+k;l=j*24+(k+1)%24
+   tri.extend([i-24,i,l,l,l-24,i-24])
+a=m.mesh(p,[12,9,8],tri)
+a['COLOR_0']=m.acc(rgba,'B');m.g['accessors'][a['COLOR_0']]['normalized']=True
+m.g['materials'][0].update(alphaMode='BLEND',extensions={'KHR_materials_unlit':{}})
+m.g['extensionsUsed']=['KHR_materials_unlit']
+m.save('gear8')

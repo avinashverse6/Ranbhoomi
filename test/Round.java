@@ -17,7 +17,7 @@ public class Round {
   }
   Match g=new Match(b,17,0,1);
   Match.Unit a=g.units[1];a.z=g.hero.z+1;a.x=g.hero.x;
-  g.fire=true;
+  g.yaw=0;g.fire=true;
   for(int j=0;j<200&&!g.over();j++)g.tick(1f/60);
   assert g.won()&&g.hero.kills==1;
   int wins=0,loss=0,kills=0;

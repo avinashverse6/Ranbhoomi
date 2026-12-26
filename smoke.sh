@@ -51,6 +51,9 @@ await_event 'EQUIPPED 3'
 adb shell input swipe 105 401 105 298 1200
 adb shell input swipe 572 214 649 224 480
 adb shell input tap 879 352
+await_event MOVE_OK
+await_event LOOK_UP
+await_event ATTACK_UP
 adb shell input tap 56 62
 await_event 'PAGE 4'
 adb shell input tap 498 233

@@ -59,8 +59,8 @@ public final class Main extends Activity implements SurfaceHolder.Callback,Chore
   view.setCamera(camera);view.setScene(scene);view.setPostProcessingEnabled(true);
   view.setAntiAliasing(com.google.android.filament.View.AntiAliasing.FXAA);
   com.google.android.filament.View.FogOptions mist=new com.google.android.filament.View.FogOptions();
-  mist.enabled=true;mist.distance=21;mist.density=.028f;mist.heightFalloff=0;
-  mist.cutOffDistance=125;mist.color=new float[]{.48f,.60f,.68f};view.setFogOptions(mist);
+  mist.enabled=true;mist.distance=19;mist.density=.011f;mist.heightFalloff=.0001f;mist.maximumOpacity=.86f;
+  mist.cutOffDistance=195;mist.color=new float[]{.48f,.60f,.68f};view.setFogOptions(mist);
   byte[] cloud=bytes("sky");
   ByteBuffer faces=ByteBuffer.allocateDirect(cloud.length);faces.put(cloud);faces.flip();
   skyTexture=new Texture.Builder().width(512).height(512).levels(1)
@@ -71,13 +71,13 @@ public final class Main extends Activity implements SurfaceHolder.Callback,Chore
   sky=new Skybox.Builder().environment(skyTexture).build(engine);scene.setSkybox(sky);
   materials=new UbershaderProvider(engine);
   loader=new AssetLoader(engine,materials,EntityManager.get());resources=new ResourceLoader(engine);
-  ambient=new IndirectLight.Builder().irradiance(1,new float[]{.84f,.88f,1}).intensity(37500).build(engine);scene.setIndirectLight(ambient);
+  ambient=new IndirectLight.Builder().irradiance(1,new float[]{.84f,.88f,1}).intensity(24500).build(engine);scene.setIndirectLight(ambient);
   sun=EntityManager.get().create();
   LightManager.ShadowOptions shadows=new LightManager.ShadowOptions();
-  shadows.mapSize=1024;shadows.shadowFar=34;
+  shadows.mapSize=1024;shadows.shadowFar=34;view.setShadowingEnabled(true);
   new LightManager.Builder(LightManager.Type.SUN).direction(.55f,-.76f,-.35f).color(1,.91f,.78f)
     .intensity(81000).castShadows(true).shadowOptions(shadows).build(engine,sun);
-  scene.addEntity(sun);camera.setExposure(13,1f/125,100);
+  scene.addEntity(sun);camera.setExposure(15,1f/125,100);
   basin=new Basin(bytes("basin"));stage=new Stage(this);
   game=new Match(basin,3,0,5);hud=new Hud(this);
   SurfaceView panel=new SurfaceView(this);panel.getHolder().addCallback(this);
@@ -113,7 +113,7 @@ public final class Main extends Activity implements SurfaceHolder.Callback,Chore
   if(hud.page==Hud.LOAD&&ready){hud.enter(Hud.PLAY);}
   boolean camp=hud.page==Hud.CAMP||hud.page==Hud.SETTINGS;
   stage.draw(game,dt,hud.style,camp,ready);
-  camera.setProjection(camp?43:58-22*stage.zoom,(double)width/height,.09,109,Camera.Fov.VERTICAL);
+  camera.setProjection(camp?43:58-22*stage.zoom,(double)width/height,.09,106,Camera.Fov.VERTICAL);
   hud.invalidate();
   if(renderer.beginFrame(chain,now)){
    renderer.render(view);renderer.endFrame();

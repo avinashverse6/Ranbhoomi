@@ -8,8 +8,8 @@ final class Stage {
  final Districts districts;
  final String[] cast={"Guard","Ranger","Court","Scout","Runner","Elder"};
  final Rig[][] actors=new Rig[6][11];
- final int[][] props=new int[8][24];
- final int[] used=new int[8],shown=new int[8],bodyCount=new int[6],previous=new int[6];
+ final int[][] props=new int[9][24];
+ final int[] used=new int[9],shown=new int[9],bodyCount=new int[6],previous=new int[6];
  final Match.Item[] nearby=new Match.Item[22];
  final float[] distances=new float[22];
  final float[] scratch=new float[16];
@@ -40,7 +40,8 @@ final class Stage {
    int j=bodyCount[group]++;
    Rig rig=actors[group][j];
    if(rig==null)rig=actors[group][j]=new Rig(app.instance(cast[group]),app.engine.getTransformManager());
-   float y=g.b.floor(u.x,u.z),yaw=camp?164:(float)toDegrees(u.yaw);
+   float y=g.b.floor(u.x,u.z),yaw=camp?18:(float)toDegrees(u.yaw);
+   if(d<24)show(8,u.x,y+.029f,u.z,yaw,u.riding?2.3f:1);
    float root=y+u.jump+(u.riding?.77f:u.low?-.27f:0);
    app.place(rig.body.getRoot(),u.x,root,u.z,yaw,1);
    rig.pose(clock+i,dt,u.speed,u.jump,u.low,u.weapon==3,u.attack,u.riding?0:prop(u.weapon),look);
@@ -65,6 +66,7 @@ final class Stage {
    }
    for(Match.Item it:nearby)if(it!=null&&it.live){
     boolean cart=it.kind==7;
+    if(cart)show(8,it.x,g.b.floor(it.x,it.z)+.026f,it.z,90,2.45f);
     show(it.kind,it.x,g.b.floor(it.x,it.z)+(cart?0:it.kind<4?.55f:.26f),it.z,cart?0:clock*34,cart||it.kind<4?1:1.35f);
    }
   }
@@ -72,14 +74,14 @@ final class Stage {
    for(int j=bodyCount[i];j<previous[i];j++)app.place(actors[i][j].body.getRoot(),0,-500,0,0,1);
    previous[i]=bodyCount[i];
   }
-  for(int i=0;i<8;i++){
+  for(int i=0;i<9;i++){
    for(int j=used[i];j<shown[i];j++)app.place(props[i][j],0,-500,0,0,1);
    shown[i]=used[i];
   }
-  float y=g.b.floor(h.x,h.z)+h.jump+(h.low?1.21f:h.riding?2.2f:1.55f);
-  if(camp){app.camera.lookAt(h.x+.53,y+.04,-h.z+2.7,h.x+.53,y-.56,-h.z,0,1,0);return;}
+  float y=g.b.floor(h.x,h.z)+h.jump+(h.low?1.21f:h.riding?2.2f:1.49f);
+  if(camp){app.camera.lookAt(h.x-.53,y+.04,-h.z-2.7,h.x-.53,y-.56,-h.z,0,1,0);return;}
   zoom+=((g.aim?1:0)-zoom)*min(1,dt*12);
-  float dx=Match.sinf(g.yaw),dz=Match.cosf(g.yaw),length=(h.riding?5.4f:3.7f)-zoom*1.9f;
+  float dx=Match.sinf(g.yaw),dz=Match.cosf(g.yaw),length=(h.riding?5.4f:3.46f)-zoom*1.9f;
   float back=length*Match.cosf(g.pitch),ox=-dx*back+.46f*dz,oz=-dz*back-.46f*dx,oy=length*Match.sinf(g.pitch),k=.05f;
   for(int n=1;n<=24;n++){
    float t=n/24f,x=h.x+t*ox,z=h.z+t*oz;

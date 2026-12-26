@@ -36,9 +36,9 @@ final class Rig {
    float leg=phase*side*(27+run*13);
    bend(hip,-leg+44*crouch+airborne*(side>0?48:18),0,-side*6);
    bend(hip+4,-max(0,(float)cos(swing)*side)*stride*(26+run*33)-crouch*84-airborne*40,0,0);
-   float hand=side>0?11+hit*50:11+16*hit;
+   float hand=side>0?5+hit*56:6+16*hit;
    bend(hip+2,(leg*(side>0?.37f:.69f)+hand)*(1-ranged)+ranged*(side>0?53:62),
-     side>0?-16+hit*33:0,-side*27);
+     side>0?-10+hit*39:0,-side*(31-6*run));
    bend(hip+6,(side>0?10+15*stride+hit*14:18+30*stride)*(1-ranged)+ranged*(side>0?59-28*hit:15),0,0);
   }
   body.getAnimator().updateBoneMatrices();

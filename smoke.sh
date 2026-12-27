@@ -25,7 +25,7 @@ timeout 160 adb install out/Dhara.apk
 for variant in reference light medium high;do
  tier=0
  if [ "$variant" = medium ];then tier=1;fi
- if [ "$variant" = high ];then tier=2;adb shell wm size 720x1280;sleep 1;fi
+ if [ "$variant" = high ];then tier=2;adb shell wm size 800x1280;sleep 1;fi
  echo "BENCH $variant"
  adb shell am force-stop game.dhara
  adb logcat -c
@@ -36,7 +36,8 @@ for variant in reference light medium high;do
   if adb logcat -d -s Dhara | grep FRAME_OK;then break;fi
   sleep 1
  done
- if [ "$tier" = 2 ];then adb shell input tap 1008 558;else adb shell input tap 756 418;fi
+ read -r x y < <(adb logcat -d -s Dhara | tr -d '\r' | awk '/ENTER_AT/{x=$(NF-1); y=$NF} END{print x,y}')
+ adb shell input tap "$x" "$y"
  for step in {1..60};do
   if adb logcat -d -s Dhara | grep 'PAGE 2';then break;fi
   sleep 1
@@ -101,10 +102,11 @@ adb shell input tap 821 165
 await_event 'EQUIPPED 3'
 adb shell screenrecord --size 640x360 --bit-rate 1000000 --time-limit 10 /sdcard/traverse.mp4 >out/record.log 2>&1 &
 capture=$!
-adb shell input swipe 105 401 105 298 2300
+adb shell input swipe 105 401 143 284 5200
 adb shell input swipe 572 214 649 224 480
 adb shell input tap 879 352
 await_event MOVE_OK
+await_event "CELL_CHANGE cached=true"
 await_event LOOK_UP
 await_event ATTACK_UP
 adb shell dumpsys SurfaceFlinger --timestats -dump | grep -Ei "SurfaceView|averageFPS|totalFrames|droppedFrames" | head -40 || true

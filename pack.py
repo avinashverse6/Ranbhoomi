@@ -391,7 +391,7 @@ def travel_lod():
  g['accessors']+=l['accessors'];g['bufferViews']+=l['bufferViews']
  base+=data
  for m in g['materials']:
-  m.pop('normalTexture',None)
+  # Retain source weave maps for the offline fabric shading pass.
   p=m.get('pbrMetallicRoughness',{});p.pop('metallicRoughnessTexture',None)
   p['roughnessFactor']=.79
  # Compact accessors and views. Keep animation samplers and skin bindings intact.

@@ -6,6 +6,7 @@ import android.opengl.Matrix;
 final class Rig {
  static final String[] rides={"Mare","Tusker","Rath"},bots={"Scout","Runner","Elder"};
  static final String[] gear={"gear0","gear1","gear2","gear3","gear4","gear5","gear6","gear7","gear8"};
+ static final String[] pickups={"pickup0","pickup1","pickup2","pickup3"};
  static final String[] action={"CrescentArc","ReedReach","BellRise","BowDraw"};
  static final float[] seats={1.618f,2.728f,1.006f};
  static class Draw {
@@ -60,7 +61,7 @@ final class Rig {
     float y=g.b.floor(u.x,u.z);
     if(d<22&&!u.riding)f.add("gear8",u.x,y+.045f,u.z,u.yaw,u.riding?2.2f:1);
     if(u.riding){
-     f.ride(u.mount,u.x,y,u.z,u.yaw,u.speed,clock);
+     f.ride(u.mount,u.x,y-(u.mount==1&&u.speed>.2f?.03f:0),u.z,u.yaw,u.speed,clock);
      f.list[f.count-1].phase=ridePhase;
     }
     if(u.attack>.16f&&u.weapon==3){
@@ -77,9 +78,9 @@ final class Rig {
      face=f.camp?-.05f:u.riding?u.yaw:heading;
     }
     if(detailed){
-     String clip=f.camp?"Idle":u.riding?"Seated":u.attack>0?action[u.weapon]:u.jump>.01?"JumpLand":u.low&&!moving?"Crouch":moving?(u.speed>2?"Run":"Walk"):"Idle";
+     String clip=f.camp?"Idle":u.riding?"Seated":u.attack>0?action[u.weapon]:u.jump>.01?"JumpLand":u.low&&!moving?"Crouch":u.weapon==3&&!moving?"ArcHold":moving?(u.speed>2.4f?"Run":"Walk"):"Idle";
      float phase=u.attack>0?min(.998f,1-u.attack/.36f):u.jump>0?min(.998f,(5-u.vy)/10):moving?stride[i]:clock*.5f;
-     float height=y+u.jump+(u.riding?seats[u.mount]-.37f:u.low&&moving?-.13f:0);
+     float height=y+u.jump+(u.riding?seats[u.mount]-.37f:0);
      if(u.riding)height+=min(1,u.speed*.25f)*(.017f*(float)sin(ridePhase*12.566f));
      if(i==0&&equip>0&&u.attack==0&&!u.riding&&!moving&&u.jump==0&&!u.low){
       clip="Equip";phase=1-equip/.42f;
@@ -99,7 +100,9 @@ final class Rig {
      float floor=g.b.floor(it.x,it.z);
      if(it.kind==7){f.ride(it.rank,it.x,floor,it.z,1.1f,0,clock);continue;}
      if(h.dist(it.x,it.z)<.62f||budget<=0)continue;
-     f.add(gear[it.kind],it.x,floor+(it.kind==3?.72f:it.kind<4?.29f:.21f),it.z,it.x+it.z,it.kind<4?1:1.35f);budget--;
+     if(it.kind<4&&h.dist(it.x,it.z)<12)f.add(pickups[it.kind],it.x,floor+.025f,it.z,it.x+it.z,1);
+     else f.add(gear[it.kind],it.x,floor+(it.kind==3?.72f:it.kind<4?.29f:.21f),it.z,it.x+it.z,1.35f);
+     budget--;
     }
    }
    float floor=g.b.floor(h.x,h.z);ground+=(floor-ground)*(1-(float)exp(-dt*16));

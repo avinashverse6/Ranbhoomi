@@ -32,19 +32,19 @@ final class Stage implements GLSurfaceView.Renderer {
  static final String ATTR="layout(location=0) in vec3 pos; layout(location=1) in vec2 uv;layout(location=2) in vec4 tint;layout(location=3) in vec3 normal;uniform mat4 vp,model; out vec2 st;out vec4 color;out float fog;out vec3 world;out float slope;";
  static final String SKIN="layout(location=4) in vec4 ids;layout(location=5) in vec4 weights;layout(std140) uniform Palette{vec4 rows[240];};";
  static final String VS="vec4 w=model*vec4(p,1.);world=w.xyz;vec3 N=normalize(mat3(model)*n);slope=N.y;float a=.78+.42*max(0.,dot(N,vec3(-.64,.67,.38)))+.075*N.y;color=vec4(tint.rgb*a,tint.a);gl_Position=vp*w;st=uv;fog=smoothstep(29.,92.,gl_Position.w);}";
- static final String BONE="mat3x4 b=mat3x4(0.);for(int i=0;i<4;i++){int j=int(ids[i])*3;b+=weights[i]*mat3x4(rows[j],rows[j+1],rows[j+2]);}vec3 p=vec4(pos,1.)*b;vec3 n=vec4(normal,0.)*b;";
+ static final String BONE="mat3x4 b=mat3x4(0.);for(int i=0;i<4;i++){if(weights[i]==0.)continue;int j=int(ids[i])*3;b+=weights[i]*mat3x4(rows[j],rows[j+1],rows[j+2]);}vec3 p=vec4(pos,1.)*b;vec3 n=vec4(normal,0.)*b;";
  static final String FS="precision highp float;in vec2 st;in vec4 color;in float fog;in vec3 world;in float slope;uniform sampler2D tex;uniform int kind;uniform vec3 dye;out vec4 result;";
  static final String SURFACE="void main(){vec4 a=texture(tex,st);if(kind==4){result=a;return;}if(kind==1&&a.a<.34)discard;vec3 c=a.rgb*color.rgb*dye;result=vec4(mix(c,vec3(.76,.82,.86),fog),a.a*color.a);}";
- static final String LAND="uniform sampler2D grass,soil,track,stone,shore;void main(){vec3 m=texture(tex,st).rgb;vec2 p=world.xz;vec3 c=mix(texture(grass,p*.21).rgb*vec3(.82,.89,.58),texture(soil,p*.17).rgb*vec3(.99,.77,.52),m.g);c=mix(c,texture(stone,p*.13).rgb*.86,smoothstep(.02,.18,1.-slope));c=mix(c,texture(shore,p*.22).rgb,1.-smoothstep(.1,2.1,world.y));c=mix(c,texture(track,p*.20).rgb*vec3(1.13,.96,.74),m.r);result=vec4(mix(c*color.rgb*m.b*1.13,vec3(.76,.82,.86),fog),1.);}";
+ static final String LAND="uniform sampler2D grass,soil,track,stone,shore;uniform int coast;void main(){vec3 m=texture(tex,st).rgb;vec2 p=world.xz;vec3 c=mix(texture(grass,p*.21).rgb*vec3(.82,.89,.58),texture(soil,p*.17).rgb*vec3(.99,.77,.52),m.g);c=mix(c,texture(stone,p*.13).rgb*.86,smoothstep(.02,.18,1.-slope));if(coast!=0)c=mix(c,texture(shore,p*.22).rgb,1.-smoothstep(.1,2.1,world.y));c=mix(c,texture(track,p*.20).rgb*vec3(1.13,.96,.74),m.r);result=vec4(mix(c*color.rgb*m.b*1.13,vec3(.76,.82,.86),fog),1.);}";
  final class Program{
-  int id,matrix,projection,kind,dye;
+  int id,matrix,projection,kind,dye,coast;
   Program(boolean skin,boolean land){
    id=glCreateProgram();
    glAttachShader(id,shader(GL_VERTEX_SHADER,ATTR+(skin?SKIN:"")+"void main(){"+(skin?BONE:"vec3 p=pos,n=normal;")+VS));
    glAttachShader(id,shader(GL_FRAGMENT_SHADER,FS+(land?LAND:SURFACE)));
    glLinkProgram(id);int[] ok=new int[1];glGetProgramiv(id,GL_LINK_STATUS,ok,0);
    if(ok[0]==0)throw new IllegalStateException(glGetProgramInfoLog(id));
-   glUseProgram(id);matrix=loc("model");projection=loc("vp");kind=loc("kind");dye=loc("dye");
+   glUseProgram(id);matrix=loc("model");projection=loc("vp");kind=loc("kind");dye=loc("dye");coast=loc("coast");
    if(skin)glUniformBlockBinding(id,glGetUniformBlockIndex(id,"Palette"),0);
    String[] samplers={"tex","grass","soil","track","stone","shore"};
    for(int i=0;i<samplers.length;i++)glUniform1i(loc(samplers[i]),i);
@@ -201,7 +201,7 @@ final class Stage implements GLSurfaceView.Renderer {
     if(use==actor){glEnableVertexAttribArray(4);glEnableVertexAttribArray(5);}
     else{glDisableVertexAttribArray(4);glDisableVertexAttribArray(5);}
    }
-   glUniformMatrix4fv(use.matrix,1,false,model,0);glUniform1i(use.kind,p.kind);
+   glUniformMatrix4fv(use.matrix,1,false,model,0);glUniform1i(use.kind,p.kind);if(use==land)glUniform1i(use.coast,p.box[1]<2.1f?1:0);
    int style=d!=null&&d.index==0?current.style:0;
    float flash=d==null?0:d.flash;
    glUniform3f(use.dye,(style==2?1.12f:1)+flash*.65f,(style==2?.91f:1)+flash*.24f,style==1?1.16f:1);
@@ -216,6 +216,7 @@ final class Stage implements GLSurfaceView.Renderer {
    if(p.kind==3){glDepthMask(true);glDisable(GL_BLEND);}
   }
  }
+ int previousTile=-1;
  long stamp,prev,peak;int frames,warm;
  final Mesh[] region=new Mesh[9];
  public void onDrawFrame(GL10 unused){
@@ -234,10 +235,22 @@ final class Stage implements GLSurfaceView.Renderer {
   }
   peak=Math.max(peak,System.nanoTime()-start);
   int x=f.tile%20,z=f.tile/20;
+  // One extra strip near the closest edge. Keep a strict 12-cell maximum.
+  float east=f.hx+1000-x*100,north=f.hz+1000-z*100;
+  int ex=0,ez=0;
+  if(Math.abs(east-50)>Math.abs(north-50)){
+   ex=east<12?-1:east>88?1:0;
+  }else ez=north<12?-1:north>88?1:0;
+  if(previousTile!=f.tile){
+   if(previousTile!=-1)Log.i("Dhara","CELL_CHANGE cached="+meshes.containsKey(Integer.toString(f.tile)));
+   previousTile=f.tile;
+  }
+  int xmin=Math.max(0,x-1+Math.min(ex,0)),xmax=Math.min(19,x+1+Math.max(ex,0));
+  int zmin=Math.max(0,z-1+Math.min(ez,0)),zmax=Math.min(19,z+1+Math.max(ez,0));
   for(Iterator<Mesh> it=meshes.values().iterator();it.hasNext();){
    Mesh m=it.next();if(!Character.isDigit(m.name.charAt(0)))continue;
    int id=Integer.parseInt(m.name);
-   if(Math.abs(id%20-x)>1||Math.abs(id/20-z)>1){drop(m);it.remove();}
+   if(id%20<xmin||id%20>xmax||id/20<zmin||id/20>zmax){drop(m);it.remove();}
   }
   boolean ok=want("ground")!=null;ok&=want("dawn")!=null;
   ok&=want(Integer.toString(f.tile))!=null;
@@ -247,6 +260,10 @@ final class Stage implements GLSurfaceView.Renderer {
    Mesh m=want(Integer.toString(i+j*20));if(m!=null)region[size++]=m;else ok=false;
   }
   for(int i=0;i<f.count;i++)if(want(f.list[i].name)==null&&f.list[i].clip!=null)ok=false;
+  if(ok&&loading.isEmpty()&&(ex!=0||ez!=0)){
+   prefetch:for(int j=zmin;j<=zmax;j++)for(int i=xmin;i<=xmax;i++)
+    if(want(Integer.toString(i+20*j))==null)break prefetch;
+  }
   if(!meshes.containsKey("ground"))return;
   for(int i=0;i<scans.length;i++){glActiveTexture(GL_TEXTURE1+i);glBindTexture(GL_TEXTURE_2D,images.get(scans[i]).id);}
   glActiveTexture(GL_TEXTURE0);

@@ -38,10 +38,11 @@ final class Stage implements GLSurfaceView.Renderer {
  static final String LAND="uniform sampler2D grass,soil,track,stone,shore;uniform int coast;void main(){vec3 m=texture(tex,st).rgb;vec2 p=world.xz;vec3 c=texture(grass,p*.16,-.38).rgb*vec3(.82,.89,.58);if((coast&4)!=0)c=mix(c,texture(soil,p*.17).rgb*vec3(.99,.77,.52),m.g);if((coast&2)!=0)c=mix(c,texture(stone,p*.13).rgb*.86,smoothstep(.02,.18,1.-slope));if((coast&1)!=0)c=mix(c,texture(shore,p*.22).rgb,1.-smoothstep(.1,2.1,world.y));if((coast&8)!=0)c=mix(c,texture(track,p*.20,-.32).rgb*vec3(1.13,.96,.74),m.r);result=vec4(mix(c*color.rgb*m.b*1.13,vec3(.76,.82,.86),fog),1.);}";
  final class Program{
   int id,matrix,projection,kind,dye,coast,tile;
-  Program(boolean skin,boolean land){
+  Program(boolean skin,boolean land){this(skin,land,false);}
+  Program(boolean skin,boolean land,boolean solid){
    id=glCreateProgram();
    glAttachShader(id,shader(GL_VERTEX_SHADER,ATTR+(skin?SKIN:"")+"void main(){"+(skin?BONE:"vec3 p=pos,n=normal;")+(skin?VS.replace("float a=.78","float a=.84").replace("gl_Position=vp*w;","float rim=1.-abs(dot(N,normalize(vec3(vp[0][3],vp[1][3],vp[2][3]))));color.rgb+=rim*rim*vec3(.093,.098,.108);gl_Position=vp*w;"):VS)));
-   glAttachShader(id,shader(GL_FRAGMENT_SHADER,FS+(land?LAND:SURFACE)));
+   glAttachShader(id,shader(GL_FRAGMENT_SHADER,FS+(land?LAND:solid?"void main(){vec4 a=texture(tex,st);result=vec4(mix(a.rgb*color.rgb*dye,vec3(.76,.82,.86),fog),1.);}":SURFACE)));
    glLinkProgram(id);int[] ok=new int[1];glGetProgramiv(id,GL_LINK_STATUS,ok,0);
    if(ok[0]==0)throw new IllegalStateException(glGetProgramInfoLog(id));
    glUseProgram(id);matrix=loc("model");projection=loc("vp");kind=loc("kind");dye=loc("dye");coast=loc("coast");tile=loc("tile");
@@ -51,7 +52,7 @@ final class Stage implements GLSurfaceView.Renderer {
   }
   int loc(String n){return glGetUniformLocation(id,n);}
  }
- Program basic,actor,land,active;
+ Program opaque,basic,actor,land,active;
  static final String[] scans={"grass_ground","brown_mud_03","grass_path_2","rocky_terrain_02","ganges_river_pebbles"};
  static final class Clip {int frames;float[] keys;}
  static final class Image {int id,refs;}
@@ -183,7 +184,7 @@ final class Stage implements GLSurfaceView.Renderer {
  }
  public void onSurfaceCreated(GL10 gl,EGLConfig cfg){
   backdrop=0;copyProgram=0;cacheValid=false;generation++;pending=null;known.clear();queued.clear();loading.clear();images.clear();meshes.clear();ready=null;active=null;
-  basic=new Program(false,false);actor=new Program(true,false);land=new Program(false,true);
+  opaque=new Program(false,false,true);basic=new Program(false,false);actor=new Program(true,false);land=new Program(false,true);
   int[] id=new int[1];glGenBuffers(1,id,0);palette=id[0];glBindBuffer(GL_UNIFORM_BUFFER,palette);glBufferData(GL_UNIFORM_BUFFER,3840,null,GL_DYNAMIC_DRAW);glBindBufferBase(GL_UNIFORM_BUFFER,0,palette);
   glEnable(GL_DEPTH_TEST);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
   glClearColor(.76f,.82f,.86f,1);
@@ -272,7 +273,8 @@ final class Stage implements GLSurfaceView.Renderer {
   return false;
  }
  final float[] skyMatrix=new float[16];
- void draw(Mesh m,Rig.Draw d,boolean foliage){
+ void draw(Mesh m,Rig.Draw d,boolean foliage){draw(m,d,foliage,false);}
+ void draw(Mesh m,Rig.Draw d,boolean foliage,boolean terrain){
   Matrix.setIdentityM(model,0);
   if(d!=null){
    Matrix.translateM(model,0,d.x,d.y,-d.z);Matrix.rotateM(model,0,-d.yaw*57.29578f,0,1,0);Matrix.scaleM(model,0,d.scale,d.scale,d.scale);
@@ -281,9 +283,9 @@ final class Stage implements GLSurfaceView.Renderer {
    if(m.bones!=0)animate(m,d);
   }
   for(Part p:m.parts){
-   if(d==null&&(foliage!=(p.kind==1)||p.kind!=4&&outside(p.box)))continue;
+   if(d==null&&(terrain!=(p.kind==2)||foliage!=(p.kind==1)||p.kind!=4&&outside(p.box)))continue;
    if(d!=null&&p.flag!=0&&(p.flag==5?!d.clip.equals("BowDraw"):d.item!=p.flag-1))continue;
-   Program use=m.bones>0?actor:p.kind==2?land:basic;
+   Program use=m.bones>0?actor:p.kind==2?land:p.kind==0?opaque:basic;
    if(use!=active){
     glUseProgram(use.id);active=use;glUniformMatrix4fv(use.projection,1,false,vp,0);
     if(use==actor){glEnableVertexAttribArray(4);glEnableVertexAttribArray(5);}
@@ -373,16 +375,21 @@ final class Stage implements GLSurfaceView.Renderer {
   boolean record=still>=4&&backdrop!=0&&!cacheValid;
   if(record){glBindFramebuffer(GL_FRAMEBUFFER,backdrop);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);}
   if(!cacheValid){
+  Matrix.multiplyMM(vp,0,projection,0,f.view,0);planes();
+  for(int i=0;i<size;i++)draw(region[i],null,false);
+  for(int i=0;i<size;i++)draw(region[i],null,false,true);
+  for(int i=0;i<size;i++)draw(region[i],null,true);
+  // Opaque solids can reject expensive terrain fragments early. Fill only
+  // uncovered depth with sky, then restore world transforms for actors.
   Mesh sky=meshes.get("dawn");
   if(sky!=null){
    System.arraycopy(f.view,0,skyMatrix,0,16);
    skyMatrix[12]=skyMatrix[13]=skyMatrix[14]=0;
    Matrix.multiplyMM(vp,0,projection,0,skyMatrix,0);
-   glDisable(GL_DEPTH_TEST);draw(sky,null,false);glEnable(GL_DEPTH_TEST);active=null;
+   glDepthRangef(1,1);glDepthFunc(GL_LEQUAL);draw(sky,null,false);
+   glDepthRangef(0,1);glDepthFunc(GL_LESS);active=null;
+   Matrix.multiplyMM(vp,0,projection,0,f.view,0);
   }
-  Matrix.multiplyMM(vp,0,projection,0,f.view,0);planes();
-  for(int i=0;i<size;i++)draw(region[i],null,false);
-  for(int i=0;i<size;i++)draw(region[i],null,true);
   cacheValid=record;
   }
   if(cacheValid)restore();

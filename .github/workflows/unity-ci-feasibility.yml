@@ -1,0 +1,43 @@
+name: Unity Android CI feasibility
+on:
+  push:
+    branches: [feasibility/unity-github-actions]
+    paths: ['.github/workflows/unity-ci-feasibility.yml']
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      UNITY_NON_INTERACTIVE: '1'
+      UNITY_NO_CLI_INVOKED_TELEMETRY: '1'
+    steps:
+      - name: Check available runner disk
+        run: df -h /
+      - uses: Unity-Technologies/setup-unity-cli@v1
+        with:
+          version: '1.4.0'
+          cache: 'false'
+      - name: Verify Unity CLI and Android install plan
+        run: |
+          unity --version
+          unity install 6000.3.22f1 -m android --child-modules --dry-run --non-interactive
+      - name: Verify Personal license prerequisites on fresh runner
+        shell: bash
+        run: |
+          set +e
+          timeout 90s unity license activate --personal --accept-eula --non-interactive > "${RUNNER_TEMP}/unity-activation.txt" 2>&1
+          rc=$?
+          set -e
+          if [[ "$rc" == 0 ]]; then
+            echo "Personal activation succeeded; build feasibility requires a separate actual build."
+            unity license return --yes --non-interactive >/dev/null 2>&1 || true
+          else
+            echo "Personal activation did not succeed on this fresh runner (exit $rc)."
+            if grep -Eqi 'sign.?in|log.?in|authenticat|not signed' "${RUNNER_TEMP}/unity-activation.txt"; then
+              echo "The CLI reported a sign-in or authentication prerequisite."
+            fi
+            if [[ "$rc" == 124 ]]; then echo "Activation exceeded the non-interactive test timeout."; fi
+            exit 1
+          fi

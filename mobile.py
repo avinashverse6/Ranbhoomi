@@ -1,4 +1,5 @@
 """Bake skinned poses and interleaved draw buffers from project glTF, never game logic."""
+import apparel
 import numpy as np,struct,json,io,hashlib,shutil
 from pathlib import Path
 from PIL import Image,ImageFilter
@@ -94,6 +95,8 @@ def model(path):
     if name.isdigit() and 'uri' not in src:kind=2
    if name=='gear8':kind=3
    flag={'Crescent':1,'Reed':2,'Bell':3,'Arc':4,'Cord':4,'AshFlight':5}.get(node.get('name'),0)
+   if name in ('courier','travel'):
+    pos=apparel.tailor(node.get('name'),pos,tint,normal)
    parts=[pos,uv,tint,normal]
    if count:
     if 'skin' in node:parts+=[read(a['JOINTS_0']),read(a['WEIGHTS_0'])]
@@ -102,6 +105,9 @@ def model(path):
    assert np.isfinite(v).all() and idx.max()<size and len(idx)%3==0
    batches.append((kind,flag,tex,v,idx));total+=len(idx)//3
  if name in ('courier','travel'):
+  assert nodes[joints[16]]['name']=='spine02'
+  cargo,faces,fabric=apparel.bag()
+  batches.append((0,0,texture(fabric),cargo,faces));total+=len(faces)//3
   occlusion(batches)
   body=np.concatenate([v for _,flag,_,v,_ in batches if not flag])
   sole=body[body[:,1]<.19]

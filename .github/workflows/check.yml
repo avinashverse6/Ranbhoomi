@@ -28,6 +28,18 @@ jobs:
           java -ea -cp out/tests game.dhara.Round
           java -ea -cp out/tests game.dhara.Crowd
           bash build.sh
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: a576041829089510de1f96eb8874c8a179c6d2a6
+          persist-credentials: false
+          path: out/baseline
+      - name: Rebuild the pinned control for the continuous movement comparison
+        run: |
+          cd out/baseline
+          "$GITHUB_WORKSPACE/out/venv/bin/python" pack.py
+          "$GITHUB_WORKSPACE/out/venv/bin/python" mobile.py
+          bash build.sh
+          cp out/Dhara.apk ../control.apk
       - run: bash smoke.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()

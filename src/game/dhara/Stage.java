@@ -346,6 +346,12 @@ final class Stage implements GLSurfaceView.Renderer {
   boolean ok=want("ground")!=null;ok&=want("dawn")!=null;
   ok&=want(Integer.toString(f.tile))!=null;
   String body=f.camp||f.quality==2?"courier":"travel";ok&=want(body)!=null;
+  // Even High uses the travel mesh for nearby opponents. Stage it,
+  // together with distant skins, before starting the first encounter.
+  if(!f.camp&&ready!=f.source){
+   ok&=want("travel")!=null;
+   for(String bot:Rig.bots)ok&=want(bot)!=null;
+  }
   int size=0;
   for(int i=Math.max(0,x-1);i<=Math.min(19,x+1);i++)for(int j=Math.max(0,z-1);j<=Math.min(19,z+1);j++){
    Mesh m=want(Integer.toString(i+j*20));if(m!=null)region[size++]=m;else ok=false;

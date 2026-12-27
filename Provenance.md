@@ -107,3 +107,7 @@ SHA-256 values of new bundled art files
 ## Native field build
 
 This register also covers earlier authoring work. Native inputs are the files in data/. The sky, leaf and fern masks, ground scans and leather crop retain the CC0 terms cited above. Additional eye relief, folds, woven travel mantles and leather pack meshes are original adaptations generated in wardrobe.py. District, body, cart and item geometry is packaged by pack.py. The build includes no runtime from the prior engine.
+
+## Direct GLES branch additions
+
+The original pack mesh in apparel.py uses the same fabric_pattern_07 and leather_red_02 cloth and leather sources as the outfit. The tiled roof uses red_sandstone_wall colour variation, with original mathematical tile relief. The shadow sheets derive from the local Courier mesh and its own animation samples. No new third-party media is included.

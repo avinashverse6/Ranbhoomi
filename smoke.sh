@@ -20,7 +20,30 @@ timeout 45 adb wait-for-device
 for i in {1..100};do [ "$(timeout 5 adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break;sleep 2;done
 timeout 10 adb shell input keyevent 82
 adb shell wm size 540x960
-timeout 160 adb install out/Dhara.apk
+# Two signed packages, one fresh emulator, identical route and scripted gesture.
+# Clear package data only on this ephemeral test AVD.
+for version in control Dhara;do
+ timeout 160 adb install "out/$version.apk"
+ adb logcat -c
+ adb shell am start -W -n game.dhara/.Main --ez profile true
+ for j in {1..45};do if adb logcat -d -s Dhara|grep FRAME_OK;then break;fi;sleep 1;done
+ adb logcat -d -s Dhara|grep FRAME_OK
+ adb shell input tap 756 418
+ for j in {1..45};do if adb logcat -d -s Dhara|grep 'PAGE 2';then break;fi;sleep 1;done
+ adb logcat -d -s Dhara|grep 'PAGE 2'
+ sleep 3
+ adb shell dumpsys SurfaceFlinger --timestats -clear -enable >/dev/null
+ adb shell input swipe 105 401 143 284 5900
+ adb shell dumpsys SurfaceFlinger --timestats -dump >out/$version-moving.txt
+ adb shell dumpsys SurfaceFlinger --timestats -disable >/dev/null
+ adb logcat -d -s Dhara >out/$version-route.txt
+ grep MOVE_OK out/$version-route.txt
+ grep 'CELL_CHANGE cached=true' out/$version-route.txt
+ adb exec-out screencap -p >out/$version-arrival.png
+ python3 frames.py out/$version-moving.txt
+ adb shell am force-stop game.dhara
+ if [ "$version" = control ];then adb uninstall game.dhara;else adb shell pm clear game.dhara;fi
+done
 # Same seed and camera, 324-line reference then 450-line Low.
 for variant in reference light medium high;do
  tier=0

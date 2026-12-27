@@ -82,6 +82,11 @@ await_event(){
  exit 1
 }
 await_event FRAME_OK
+adb shell input tap 311 180
+sleep 2
+adb exec-out screencap -p >out/portrait.png
+adb shell input tap 311 180
+sleep 1
 adb shell dumpsys SurfaceFlinger --timestats -clear -enable >/dev/null || true
 adb shell input tap 756 418
 await_event 'PAGE 2'

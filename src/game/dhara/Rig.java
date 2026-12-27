@@ -10,7 +10,7 @@ final class Rig {
  static final String[] action={"CrescentArc","ReedReach","BellRise","BowDraw"};
  static final float[] seats={1.618f,2.728f,1.006f};
  static class Draw {
-  String name,clip;float x,y,z,yaw,scale,phase,flash,legs;int item,index;
+  String name,clip;float x,y,z,yaw,scale,phase,flash,legs,sx,sz;int item,index;
   void animate(String name,float p,int equipped,int slot){clip=name;phase=p;item=equipped;index=slot;}
  }
  final Draw[] list=new Draw[512];int count,quality,tile,style;
@@ -40,7 +40,7 @@ final class Rig {
  }
  static final class Motion {
   final float[] stride=new float[80];
-  float heading,clock,ground,arm=1,zoom,ridePhase,equip,eye=1.4f;int item=-1;
+  float close,heading,clock,ground,arm=1,zoom,ridePhase,equip,eye=1.4f;int item=-1;
   long last;Match old;
   final Districts districts;
   Motion(Main app){districts=new Districts(app.bytes("placements"));}
@@ -90,6 +90,14 @@ final class Rig {
      if(u.low&&moving&&u.attack==0&&u.jump<=0){clip="Crouch";phase=.5f;}
      p.flash=u.hit*4;
      p.animate(clip,phase,u.riding?-1:u.weapon,i);
+     if(d<13&&!u.riding){
+      Draw shadow=f.add("shade",u.x,y+.035f,u.z,0,1);
+      shadow.item=Math.round(p.yaw*8/(float)PI)&15;
+      int bank=u.low?3:!moving?0:u.speed>2.4f?2:1;
+      shadow.phase=bank*8+(Math.round((moving?stride[i]:clock*.5f)*8)&7);
+      shadow.sx=max(-.45f,min(.45f,g.b.floor(u.x+1,u.z)-y));
+      shadow.sz=max(-.45f,min(.45f,g.b.floor(u.x,u.z-1)-y));
+     }
     }else{
      Draw rival=f.add(bots[i%3],u.x,y,u.z,u.yaw,1);rival.flash=u.hit*4;rival.animate(moving?"Run":"Idle",stride[i],-1,i);
      if(d<34)f.add(gear[u.weapon],u.x+.36f*Match.cosf(u.yaw),y+.93f,u.z-.36f*Match.sinf(u.yaw),u.yaw,1);
@@ -110,7 +118,13 @@ final class Rig {
    float floor=g.b.floor(h.x,h.z);ground+=(floor-ground)*(1-(float)exp(-dt*16));
    eye+=((h.low?1.12f:h.riding?seats[h.mount]+.7f:1.4f)-eye)*(1-(float)exp(-dt*10));
    float y=max(floor-.16f,ground)+h.jump+eye;
-   if(f.camp){f.fov=43;Matrix.setLookAtM(f.view,0,h.x-.61f,y+.13f,-h.z-2.89f,h.x-.61f,y-.48f,-h.z,0,1,0);return;}
+   if(f.camp){
+    close+=((hud.portrait?1:0)-close)*(1-(float)exp(-dt*9));
+    float offset=-.61f+.44f*close;
+    f.fov=43-11*close;
+    Matrix.setLookAtM(f.view,0,h.x+offset,y+.13f+.14f*close,-h.z-2.89f+1.71f*close,h.x+offset,y-.48f+.63f*close,-h.z,0,1,0);
+    return;
+   }
    zoom+=((g.aim?1:0)-zoom)*min(1,dt*12);f.fov=58-22*zoom;
    float dx=f.dx,dz=f.dz,length=(h.riding?6.8f:3.85f)-zoom*1.9f;
    float back=length*Match.cosf(g.pitch),ox=-dx*back+.46f*dz,oz=-dz*back-.46f*dx,oy=length*Match.sinf(g.pitch),k=.05f;

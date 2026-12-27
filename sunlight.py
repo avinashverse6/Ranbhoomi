@@ -70,6 +70,6 @@ def paint(grid,ground,slope,i,objects,cast):
 def foliage(im):
  rgba=np.array(im.convert('RGBA'),float)
  rgb=rgba[:,:,:3]
- rgb[:]=np.clip(rgb*[1.13,1.37,1.08]+[19,26,20],0,255)
+ rgb[:]=np.clip(rgb*[1.10,1.12,1.03]+[26,29,18],0,255)
  rgba[:,:,3]=np.clip(rgba[:,:,3]*1.25,0,255)
  return Image.fromarray(rgba.astype('B'))

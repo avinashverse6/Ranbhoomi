@@ -14,7 +14,7 @@ final class Hud extends View {
  final Main app;final SharedPreferences prefs;final Paint p=new Paint(3);
  final Bitmap chart=Bitmap.createBitmap(501,501,Bitmap.Config.ARGB_8888);
  int page,style,cap,site,count,sensitivity,played,wins,best,record,scale;
- boolean left,stats;
+ boolean left,stats,portrait;
  int move=-1,look=-1,attack=-1;
  float W,C,mx,my,lx,ly,ratio,tx,ty;
  int fps,quality;
@@ -164,6 +164,7 @@ final class Hud extends View {
   boolean draw=canvas!=null;
   if(page==CAMP){
    float x=W-346;
+   if(!draw&&tx<x-30){portrait=!portrait;invalidate();return;}
    if(draw){
     box(x-22,25,342,490,0xe8112429);
     label("DHARA",x+149,82,46,GOLD);label("VALLEY     /     SURVIVAL",x+149,126,16,PAPER);

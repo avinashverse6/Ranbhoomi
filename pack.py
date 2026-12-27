@@ -13,10 +13,28 @@ def shared(data):
  name='tex-'+hashlib.sha256(data).hexdigest()+('.png' if data.startswith(b'\x89PNG') else '.jpg')
  if not (A/name).exists(): (A/name).write_bytes(data)
  return name
+def clay():
+ # Recessed joints, fired-clay variation and overlapping rows, lit from upper left.
+ y,x=np.mgrid[0:1024,0:1024]/1024
+ raw=np.asarray(Image.open(D/'red_sandstone_wall.jpg').convert('L').resize((1024,1024)),float)
+ row=(y*9).astype(int);u=x*14+row*.5;v=y*9-row
+ variation=np.random.default_rng(35).uniform(.82,1.13,(9,14))[row,u.astype(int)%14]
+ t=u%1
+ shape=(.86+.19*np.sin(2*np.pi*(t+.1))+.17*v)
+ edge=1-.5*np.exp(-v*29)-.34*np.exp(-np.minimum(t,1-t)*50)
+ value=(1+(raw-raw.mean())*.005)*variation*shape*edge
+ out=io.BytesIO()
+ Image.fromarray(np.clip(value[:,:,None]*[190,117,77],0,255).astype('B')).save(out,'JPEG',quality=96)
+ return out.getvalue()
+textures['clay.jpg']=clay()
 def texture(name,size):
  if name not in textures:
   image=Image.open(D/name);image.thumbnail((size,size))
   if name.endswith('png'):image=sunlight.foliage(image)
+  if name=='plastered_wall_03_Diffuse.jpg':
+   a=np.array(image.convert('L'),float)
+   a=(a-a.mean())*1.54+182
+   image=Image.fromarray(np.clip(a[:,:,None]*[1.09,1.025,.93],0,255).astype('B'))
   if 'fabric' in name:
    image=ImageOps.grayscale(image).point(lambda x:182+.27*x).convert('RGB')
    hide=Image.open(D/'leather_red_02_coll1.jpg').convert('L').resize((256,256))
@@ -174,7 +192,8 @@ def foliage_models():
   if number==10:
    pts[:,1]=2.55+(pts[:,1]-2.55)*.82
    pts[:,[0,2]]*=.87
-  m.mesh(pts,[242,245,221],None,shape[:,3:],name,np.tile([0,1,0],(len(pts),1)),True)
+  shade=np.clip(.52+.42*pts[:,1]/max(.01,pts[:,1].max())-.075*pts[:,0],.4,1)
+  m.mesh(pts,shade[:,None]*[203,222,185],None,shape[:,3:],name,np.tile([0,1,0],(len(pts),1)),True)
   m.save('prop'+str(number))
 foliage_models()
 # Bounds come from the same transformed furniture vertices as the visible instance.
@@ -233,11 +252,24 @@ def cell(i):
   color=faces['color'][mask,:3].astype(float)
   level=pts[:,:,1].mean(1)-ground[np.rint((1000-pts[:,:,2].mean(1))/4).astype(int),np.rint((1000+pts[:,:,0].mean(1))/4).astype(int)]
   color*=1-.34*np.exp(-np.maximum(0,level[:,None]))
-  if tex.startswith('red'):color=color*.68+[65,73,76]
+  if tex.startswith('red'):
+   tex='clay.jpg'
+   color=color*.31+[181,176,169]
+   # Tile courses follow the high-to-low fall of each roof.
+   major=(np.abs(np.cross(b-a,c-a)[:,0])>np.abs(np.cross(b-a,c-a)[:,2]))[:,None]
+   uv=np.stack((np.where(major,pts[:,:,2],pts[:,:,0]),-pts[:,:,1]*2.35),2)
+  if tex.startswith('plaster'):
+   color=np.clip(color*.55+[133,133,132],0,255)
+
   if tex.startswith('wood'):color=color*.84+[65,54,39]
   # Exterior walls face ambient bounce even on the side away from the sun.
   if not tex.startswith('wood'):color=color*.92+[27,25,21]
-  m.mesh(pts.reshape(-1,3),color.repeat(3,0),None,uv.reshape(-1,2)*(.62 if tex.startswith('red') else .42),tex)
+  rgb=color.repeat(3,0)
+  if tex.startswith('plaster'):
+   # Bounce falls away under the eaves and at the damp stone sill.
+   local=pts[:,:,1].reshape(-1)-ground[np.rint((1000-pts[:,:,2].reshape(-1))/4).astype(int),np.rint((1000+pts[:,:,0].reshape(-1))/4).astype(int)]
+   rgb*=np.clip(.99-.29*np.exp(-np.abs(local-3.75)*4)-.23*np.exp(-np.abs(local-.32)*4),.55,1)[:,None]
+  m.mesh(pts.reshape(-1,3),rgb,None,uv.reshape(-1,2)*(.34 if tex.startswith('clay') else .53),tex)
  for kinds,tex in [([0],'Canopy.png'),([2],'Thicket.png'),([3,4],'Tuft.png')]:
   pts=[];uv=[];rgb=[]
   for k,x,z,y,w,d,a,h in objects[i]:
@@ -249,7 +281,9 @@ def cell(i):
     for side,top in [(-1,0),(1,0),(-1,1),(1,0),(1,1),(-1,1)]:
      pts.append([x+side*w*cos(ang),y+(h+.24)*top,-z+side*w*sin(ang)])
      uv.append([(side+1)/2,1-top]);rgb.append([255,201,109] if k==4 else [216+28*sin(x),235+18*cos(z),201+40*cos(x)])
-  if pts:m.mesh(pts,rgb,None,uv,tex,np.tile([0,1,0],(len(pts),1)),True)
+  if pts:
+   foliage=np.array(rgb)*(.64+.3*(1-np.array(uv)[:,1:]))
+   m.mesh(pts,foliage,None,uv,tex,np.tile([0,1,0],(len(pts),1)),True)
  rocks=[(x,y,z,a,h) for k,x,z,y,w,d,a,h in objects[i] if k==5]
  for x,y,z,a,h in rocks:
   with (A/'placements').open('ab') as out:out.write(packed('B5f',9,x,y,z,a,h))
@@ -271,7 +305,7 @@ def cell(i):
    if h<.2:continue
    ang=rng.uniform(0,pi);w=rng.uniform(.55,1.25)
    for side,top in [(-1,0),(1,0),(-1,1),(1,0),(1,1),(-1,1)]:
-    cards.append([X+side*w*cos(ang),h+w*(.94*top-.24),-Z+side*w*sin(ang)])
+    cards.append([X+side*w*cos(ang),h+w*(.96*top-.19),-Z+side*w*sin(ang)])
     colors.append([184+top*70,178+top*74,136+top*62]);uv.append([(side+1)/2,1-top])
  if cards:m.mesh(cards,colors,None,uv,'Tuft.png',np.tile([0,1,0],(len(cards),1)),True)
  m.save(str(i))

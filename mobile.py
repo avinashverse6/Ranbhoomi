@@ -1,14 +1,16 @@
 """Bake skinned poses and interleaved draw buffers from project glTF, never game logic."""
 import numpy as np,struct,json,io,hashlib,shutil
 from pathlib import Path
-from PIL import Image
+from PIL import Image,ImageFilter
 A=Path('assets');M=Path('out/mobile');M.mkdir(parents=True,exist_ok=True)
 for name in ('basin','placements','Notices.txt'):shutil.copyfile(A/name,M/name)
 def pack(*v):return struct.pack('<'+'I'*len(v),*v)
 def string(s):return pack(len(s))+s.encode('ascii')
-def texture(data):
+mipped=set()
+def texture(data,mask=False):
  name='t'+hashlib.sha256(data).hexdigest()[:24]
- if not (M/name).exists():(M/name).write_bytes(data)
+ if not mask:mipped.add(name)
+ (M/name).write_bytes(data)
  return name
 white=io.BytesIO();Image.new('RGB',(1,1),'white').save(white,'PNG');white=texture(white.getvalue())
 for n in ('grass_ground','brown_mud_03','grass_path_2','rocky_terrain_02','ganges_river_pebbles'):
@@ -33,6 +35,33 @@ def textile(albedo,relief,skin):
  out=io.BytesIO()
  Image.fromarray(np.clip(rgb*gain,0,255).astype('B')).save(out,'PNG')
  return out.getvalue()
+def occlusion(parts):
+ # Directional occlusion baked into the skinned bind mesh. Sample nearby
+ # depth extrema in 18 directions, including under the collar and sleeves.
+ pieces=[v for _,flag,_,v,_ in parts if flag==0]
+ a=np.concatenate(pieces);p=a[:,:3];norm=a[:,9:12]
+ strength=np.zeros(len(p));total=np.zeros(len(p))
+ radius=112
+ for i in range(18):
+  h=(i+.5)/9-1;ang=2.39996*i
+  d=np.array([np.cos(ang)*np.sqrt(1-h*h),h,np.sin(ang)*np.sqrt(1-h*h)])
+  u=np.array([-np.sin(ang),0,np.cos(ang)])
+  uv=np.column_stack((p@u,p@np.cross(d,u)))
+  uv=np.clip((uv*74+radius).astype(int),1,2*radius-2)
+  depth=p@d
+  buf=np.full((2*radius)**2,-10.)
+  at=uv[:,0]+uv[:,1]*2*radius
+  np.maximum.at(buf,at,depth)
+  blocked=np.zeros(len(p))
+  for j in (0,1,-1,2*radius,-2*radius):
+   gap=buf[at+j]-depth
+   blocked+=np.clip((gap-.011)*90,0,1)*np.clip(1.25-gap*2,0,1)
+  weight=np.maximum(.02,norm@d)
+  strength+=blocked*.2*weight;total+=weight
+ vis=1-.49*strength/total
+ offset=0
+ for v in pieces:
+  v[:,5:8]*=vis[offset:offset+len(v),None];offset+=len(v)
 def model(path):
  name=path.stem
  if name in ['Court','Guard','Ranger','gear7']:return
@@ -60,7 +89,8 @@ def model(path):
     if name in ('courier','travel') and 'normalTexture' in mat:
      normalImage=g['images'][g['textures'][mat['normalTexture']['index']]['source']]
      pixels=textile(pixels,view(normalImage['bufferView']),mat['name']=='Skin')
-    tex=texture(pixels)
+    tex=texture(pixels,name.isdigit() and 'uri' not in src)
+    if mat.get('name') in ('short04','eyebrow004'):kind=5
     if name.isdigit() and 'uri' not in src:kind=2
    if name=='gear8':kind=3
    flag={'Crescent':1,'Reed':2,'Bell':3,'Arc':4,'Cord':4,'AshFlight':5}.get(node.get('name'),0)
@@ -72,6 +102,7 @@ def model(path):
    assert np.isfinite(v).all() and idx.max()<size and len(idx)%3==0
    batches.append((kind,flag,tex,v,idx));total+=len(idx)//3
  if name in ('courier','travel'):
+  occlusion(batches)
   body=np.concatenate([v for _,flag,_,v,_ in batches if not flag])
   sole=body[body[:,1]<.19]
   assert len(sole)>12
@@ -175,6 +206,17 @@ def model(path):
        if bone=='neck01':yaw*=-.7;tilt*=-.72
        s,c=np.sin(yaw),np.cos(yaw);a,b=np.sin(tilt),np.cos(tilt)
        world[:3,:3]=np.array([[c,s*a,s*b],[0,b,-a],[-s,c*a,c*b]])@world[:3,:3]
+      # Offset swing timing at the shoulder, keeping the authored wrist,
+      # finger and carried-object transforms in the same parent space.
+      if human and bone in ('shoulder01.L','shoulder01.R') and anim['name'] in ('Run','Walk','Idle'):
+       side=1 if bone.endswith('.L') else -1
+       pulse=np.sin(phase*2*np.pi-.37)
+       bank=side*(.058 if run else .027)+.011*pulse
+       a,b=np.sin(bank),np.cos(bank)
+       world[:3,:3]=np.array([[b,-a,0],[a,b,0],[0,0,1]])@world[:3,:3]
+      if human and bone=='head' and anim['name']=='Idle':
+       nod=.034*np.sin(phase*2*np.pi);a,b=np.sin(nod),np.cos(nod)
+       world[:3,:3]=np.array([[b,0,a],[0,1,0],[-a,0,b]])@world[:3,:3]
       cache[i]=world
      return cache[i]
     pose=np.array([joint(j)@inv[k] for k,j in enumerate(joints)]+[joint(j) for j in extra],dtype='<f')[:,:3,:]
@@ -183,10 +225,17 @@ def model(path):
      lift=.063*np.sin(np.pi*max(0,(phase%.5-.265)/.235))
      pose[:,1,3]+=lift-floor_y(pose)
      assert abs(floor_y(pose)-lift)<.001
+    if name=='travel' and anim['name'] in ('Idle','Walk','Run','Crouch'):
+     row=['Idle','Walk','Run','Crouch'].index(anim['name'])
+     if len(keys)==round(.125*len(shadows[row])*(frames-1)) and len(shadows[row])<8:
+      xyzw=np.column_stack((body[:,:3],np.ones(len(body))))
+      bones4=pose[body[:,12:16].astype(int)]
+      shadows[row].append(((bones4*xyzw[:,None,None,:]).sum(3)*body[:,16:20,None]).sum(1))
     assert np.isfinite(pose).all();keys.append(pose.tobytes())
    clips.append(string(anim['name'])+pack(frames)+b''.join(keys))
  if count:print(name,count,len(clips),total)
  (M/(name+'.mesh')).write_bytes(pack(count,len(clips),len(batches))+b''.join(clips)+b''.join(p[1] for p in sorted(batches,key=lambda p:p[0]==1)))
+shadows=[[] for _ in range(4)]
 drops=[[] for _ in range(4)]
 for f in A.glob('*.glb'):model(f)
 for i,parts in enumerate(drops):
@@ -202,4 +251,30 @@ for j in range(17):
   k=j*65+i
   if i and j:idx.extend([k-66,k-1,k,k,k-65,k-66])
 (M/'dawn.mesh').write_bytes(pack(0,0,1,4,0,len(vs),len(idx))+string(texture((A/'horizon.jpg').read_bytes()))+bytes(24)+np.array(vs,'<f').tobytes()+np.array(idx,'<I').tobytes())
+# Four banks of 8 motion samples by 16 headings, projected in game light.
+atlas=Image.new('L',(16*64,32*64))
+for bank,frames in enumerate(shadows):
+ assert len(frames)==8
+ for i,p in enumerate(frames):
+  for k in range(16):
+   t=k*np.pi/8;c,s=np.cos(t),np.sin(t)
+   x,y,z=p.T
+   u=np.rint(32+16*(c*x-s*z+.94*y-.78)).astype(int)
+   v=np.rint(32+16*(s*x+c*z-.56*y+.46)).astype(int)
+   img=np.zeros((64,64),np.uint8)
+   img[v.clip(2,61),u.clip(2,61)]=112
+   cast=Image.fromarray(img).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(.77))
+   atlas.paste(cast,(64*k,64*(bank*8+i)))
+buf=io.BytesIO();atlas.save(buf,'PNG')
+quad=np.array([[x*4-1.22,0,z*4-2.46,x,z,1,1,1,1,0,1,0] for z in (0,1) for x in (0,1)],'<f')
+(M/'shade.mesh').write_bytes(pack(0,0,1,6,0,4,6)+string(texture(buf.getvalue()))+bytes(24)+quad.tobytes()+pack(0,1,2,1,3,2))
+# Offline mip filtering, RGBA8 transfer levels. Ground masks remain compact PNGs.
+for key in sorted(mipped|{'grass_ground','brown_mud_03','grass_path_2','rocky_terrain_02','ganges_river_pebbles'}):
+ im=Image.open(M/key).convert('RGBA')
+ with (M/key).open('wb') as out:
+  out.write(pack(*im.size))
+  while True:
+   out.write(im.tobytes())
+   if max(im.size)==1:break
+   im=im.resize(tuple(max(1,n//2) for n in im.size),Image.Resampling.LANCZOS)
 print('Mobile bytes',sum(f.stat().st_size for f in M.iterdir()))

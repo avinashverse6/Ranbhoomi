@@ -289,6 +289,11 @@ final class Hud extends View {
  }
  protected void onDraw(Canvas out){
   ratio=getHeight()/540f;if(ratio==0)return;W=getWidth()/ratio;C=W/2;
+  if(page==CAMP&&app.stage.ready==null){
+   canvas=out;out.save();out.scale(ratio,ratio);canvas.drawColor(INK);
+   label("DHARA",C,244,44,GOLD);label("Preparing the valley",C,300,16,PAPER);
+   out.restore();canvas=null;postInvalidateDelayed(90);return;
+  }
   if(app.profile&&page==CAMP){int[] origin=new int[2];getLocationOnScreen(origin);android.util.Log.i("Dhara","ENTER_AT "+(origin[0]+Math.round(getWidth()-197*ratio))+" "+(origin[1]+Math.round(419*ratio)));}
 
   out.save();out.scale(ratio,ratio);canvas=out;layout(-1);canvas=null;out.restore();

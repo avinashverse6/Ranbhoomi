@@ -234,7 +234,7 @@ def model(path):
     assert np.isfinite(pose).all();keys.append(pose.tobytes())
    clips.append(string(anim['name'])+pack(frames)+b''.join(keys))
  if count:print(name,count,len(clips),total)
- (M/(name+'.mesh')).write_bytes(pack(count,len(clips),len(batches))+b''.join(clips)+b''.join(p[1] for p in sorted(batches,key=lambda p:p[0]==1)))
+ (M/(name+'.mesh')).write_bytes(pack(count,len(clips),len(batches))+b''.join(clips)+b''.join(p[1] for p in sorted(batches,key=lambda p:p[0] in (1,5))))
 shadows=[[] for _ in range(4)]
 drops=[[] for _ in range(4)]
 for f in A.glob('*.glb'):model(f)

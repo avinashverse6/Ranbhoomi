@@ -177,6 +177,13 @@ def foliage_models():
   m.mesh(pts,[242,245,221],None,shape[:,3:],name,np.tile([0,1,0],(len(pts),1)),True)
   m.save('prop'+str(number))
 foliage_models()
+# Bounds come from the same transformed furniture vertices as the visible instance.
+with (A/'basin').open('ab') as blockers:
+ for k,x,y,z,a,s in furn:
+  shape=shapes[k][:,:3]*s
+  half=np.ptp(shape,axis=0)*.5
+  if half[1]<.10:continue
+  blockers.write(packed('B6f',30+k,x,z,y,float(half[0]),float(half[2]),-radians(a)))
 with (A/'placements').open('wb') as out:
  for k,x,y,z,a,s in furn:out.write(packed('B5f',k,x,y,z,radians(a),s))
  for tile in objects:
@@ -246,6 +253,27 @@ def cell(i):
  rocks=[(x,y,z,a,h) for k,x,z,y,w,d,a,h in objects[i] if k==5]
  for x,y,z,a,h in rocks:
   with (A/'placements').open('ab') as out:out.write(packed('B5f',9,x,y,z,a,h))
+ # Seed meadow colonies on the rendered triangle planes, clear of hard structures.
+ rng=np.random.default_rng(443+i)
+ centers=rng.uniform(2,98,(96,2))
+ cards=[];colors=[];uv=[]
+ structures=[o for o in objects[i] if o[0] in (6,7,8,12)]
+ for u,vv in centers:
+  x=ix*100+u-1000;z=iz*100+vv-1000
+  if any(abs(x-o[1])<max(o[4],o[5])+2 and abs(z-o[2])<max(o[4],o[5])+2 for o in structures):continue
+  for _ in range(3):
+   X=x+rng.uniform(-1.7,1.7);Z=z+rng.uniform(-1.7,1.7)
+   tx=(X+1000)/4;tz=(Z+1000)/4
+   if grid['surface'][round(tz),round(tx)]!=0 or grid['margin'][round(tz),round(tx)]<108:continue
+   r,c=int(tz),int(tx);a,b=tx-c,tz-r;sign=1
+   if a+b>1:r+=1;c+=1;sign=-1;a=1-a;b=1-b
+   h=(1-a-b)*ground[r,c]+a*ground[r,c+sign]+b*ground[r+sign,c]
+   if h<.2:continue
+   ang=rng.uniform(0,pi);w=rng.uniform(.55,1.25)
+   for side,top in [(-1,0),(1,0),(-1,1),(1,0),(1,1),(-1,1)]:
+    cards.append([X+side*w*cos(ang),h+w*(.77*top-.25),-Z+side*w*sin(ang)])
+    colors.append([184+top*70,178+top*74,136+top*62]);uv.append([(side+1)/2,1-top])
+ if cards:m.mesh(cards,colors,None,uv,'Tuft.png',np.tile([0,1,0],(len(cards),1)),True)
  m.save(str(i))
 for i in range(400):cell(i)
 assert cursor==len(p)

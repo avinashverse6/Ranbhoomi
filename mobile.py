@@ -78,7 +78,7 @@ def model(path):
   v=np.concatenate([q[0] for q in parts])
   offsets=np.cumsum([0]+[len(q[0]) for q in parts])
   idx=np.concatenate([q[1].astype(np.int64)+o for q,o in zip(parts,offsets)])
-  if name.isdigit() and kind==0 and len(idx)>3900:
+  if name.isdigit() and ((kind==0 and len(idx)>3900) or (kind==1 and len(idx)>750)):
    # Split large shared building batches by spatial cluster. Keep crossing
    # triangles intact and use their actual bounds for conservative rejection.
    faces=idx.reshape(-1,3)

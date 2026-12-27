@@ -13,6 +13,32 @@ public class Survey {
    assert b.blocked(f.x+f.w*f.c,f.z+f.w*f.s,.38f);
   }
   assert homes==99;
+  int props=0,trunks=0;
+  Match m=new Match(b,71,0,5);Match.Unit hero=m.hero;
+  for(Basin.Feature f:unique){
+   if(f.kind==0||f.kind>=30){
+    assert b.blocked(f.x,f.z,.38f);
+    if(f.kind==0)trunks++;else props++;
+   }
+   if(f.kind!=6)continue;
+   for(int side:new int[]{1,-1}){
+    hero.x=f.x;hero.z=f.z;hero.riding=false;hero.vx=hero.vz=0;
+    for(int i=0;i<30;i++){
+     m.walk(hero,f.c*side,f.s*side,true,.05f);
+     assert f.u(hero.x,hero.z)<f.w-.38f;
+     assert !b.blocked(hero.x,hero.z,.38f);
+    }
+    assert b.blocked(f.x-f.s*f.d*side,f.z+f.c*f.d*side,1.2f);
+   }
+  }
+  assert props>850&&trunks==4099;
+  System.out.println("Blocked props "+props+" trunks "+trunks+" swept house tests "+2*homes);
+  Match coast=new Match(b,71,0,5);
+  coast.moveZ=1;coast.tick(1f/60);assert coast.hero.speed>0&&coast.hero.speed<2;
+  for(int i=0;i<40;i++)coast.tick(1f/60);
+  assert coast.hero.speed>4;coast.moveZ=0;coast.tick(1f/60);assert coast.hero.speed>1;
+  for(int i=0;i<25;i++)coast.tick(1f/60);
+  assert coast.hero.speed<.1;
   for(int[] bridge:Basin.bridges)for(int dx=-55;dx<=55;dx++){
    float x=bridge[0]+dx,z=bridge[1];assert b.floor(x,z)==2.58f&&!b.wet(x,z)&&!b.blocked(x,z,.38f);
   }

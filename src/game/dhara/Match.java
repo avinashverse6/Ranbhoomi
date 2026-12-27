@@ -9,18 +9,19 @@ final class Match {
  static final String[] names={"Crescent","Thorn","Bell","Reed bow","Remedy","Vest","Quiver","Wind cart"};
  static final float[] reach={2.8f,4.1f,2.6f,78};
  static final float[] cooldown={.48f,.81f,1.02f,1.08f};
+ static final float[] duration={.46f,.68f,.86f,.78f};
  static final float[] power={26,36,48,34};
  static final class Unit {
   float x,z,yaw,hp=100,energy=100,speed,delay,attack,jump,vy,hit,heal,think,tx,tz,stuck;
   float shotX,shotZ;
-  float motionTime;
+  float motionTime,vx,vz;
   int mount,weapon,other=-1,rank,otherRank,meds=1,kills,arrows=18,target=-1;
   boolean vest,low,riding;
   Unit(float x,float z,int w){this.x=x;this.z=z;weapon=w;}
   float dist(float px,float pz){return length(px-x,pz-z);}
   void swap(){
    if(other<0)return;
-   int v=weapon;weapon=other;other=v;v=rank;rank=otherRank;otherRank=v;delay=max(delay,.24f);
+   attack=0;int v=weapon;weapon=other;other=v;v=rank;rank=otherRank;otherRank=v;delay=max(delay,.24f);
   }
   void remedy(){if(meds>0&&hp<100&&heal<=0)heal=1.75f;}
   void leap(){if(!low&&!riding&&energy>=15&&jump==0&&vy==0){vy=5;energy-=15;}}
@@ -109,11 +110,12 @@ final class Match {
   if(p.kind<4){
    if(a.other<0){a.other=a.weapon;a.otherRank=a.rank;}
    else loot.add(new Item(a.x,a.z,a.weapon,a.rank));
-   a.weapon=p.kind;a.rank=p.rank;a.delay=.24f;
+   a.attack=0;a.weapon=p.kind;a.rank=p.rank;a.delay=.24f;
   }else if(p.kind==4){if(a.meds>=4)return;a.meds++;}
   else if(p.kind==5){if(a.vest)return;a.vest=true;}
   else if(p.kind==6){if(a.arrows>=48)return;a.arrows=min(48,a.arrows+12);}
-  else {if(a!=hero)return;a.mount=p.rank;a.riding=true;a.low=false;a.jump=a.vy=0;cart=p;}
+  else {if(a!=hero||b.blocked(p.x,p.z,1.21f)||b.wet(p.x,p.z))return;
+   a.x=p.x;a.z=p.z;a.attack=a.vx=a.vz=0;a.mount=p.rank;a.riding=true;a.low=false;a.jump=a.vy=0;cart=p;}
   p.live=false;
  }
  void hurt(Unit a,float damage,Unit source){
@@ -136,13 +138,33 @@ final class Match {
    if(d>best||(dx*(u.x-a.x)+dz*(u.z-a.z))<d*(id==3?(a==hero&&aim?.996f:.965f):-.15f)||!visible(a,u.x,u.z))continue;
    victim=u;best=d;
   }
-  a.delay=cooldown[id]*(a==hero?1:1.45f);a.attack=.36f;
+  a.delay=cooldown[id]*(a==hero?1:1.45f);a.attack=duration[id];
   if(a!=hero&&id==3&&rng.nextFloat()<.38f)victim=null;
   a.shotX=victim==null?a.x+dx*best:victim.x;a.shotZ=victim==null?a.z+dz*best:victim.z;
   if(victim!=null)hurt(victim,power[id]*(1+.13f*a.rank)*(a==hero?1:.59f),a);
  }
  boolean fits(Unit a,float x,float z){
-  return !b.blocked(x,z,a.riding?(a.mount==1?1.2f:.95f):.38f)&&(!a.riding||!b.wet(x,z));
+  if(a==hero)for(int i=1;i<units.length;i++){
+   Unit other=units[i];if(other.hp<=0)continue;
+   float r=a.riding?1.45f:.71f;
+   if(abs(other.x-x)<r&&abs(other.z-z)<r&&other.dist(x,z)<r&&other.dist(x,z)<other.dist(a.x,a.z))return false;
+  }
+  if(a!=hero&&hero.dist(x,z)<.71f&&hero.dist(x,z)<hero.dist(a.x,a.z))return false;
+  float pad=a.riding?(a.mount==1?1.2f:.95f):.38f;
+  if(b.blocked(x,z,pad)||a.riding&&b.wet(x,z))return false;
+  float distance=a.dist(x,z);
+  if(distance<.0001f)return true;
+  float rise=abs(b.floor(x,z)-b.floor(a.x,a.z));
+  if(rise>.56f&&!b.bridge(a.x,a.z)&&!b.bridge(x,z))return false;
+  if(rise>distance*(a.riding?.62f:1.04f)&&rise<.24f){
+   float dx=(x-a.x)/distance*.48f,dz=(z-a.z)/distance*.48f;
+   if(abs(b.sample(x+dx,z+dz,false)-b.sample(x-dx,z-dz,false))>(a.riding?.67f:1.04f))return false;
+  }
+  if(a.riding){
+   float reach=a.mount==2?2.65f:a.mount==1?1.12f:.76f;
+   for(float t=-.68f;t<=reach;t+=.40f)if(b.blocked(x+t*sinf(a.yaw),z+t*cosf(a.yaw),pad*.74f))return false;
+  }
+  return true;
  }
  void walk(Unit a,float x,float z,boolean fast,float dt){
   float m=length(x,z);
@@ -157,8 +179,14 @@ final class Match {
    v*=.3f+.7f*max(0,cosf(delta));
    x=sinf(a.yaw)*min(1,m);z=cosf(a.yaw)*min(1,m);
   }
+  if(a==hero){
+   float ease=1-(float)exp(-dt*(a.riding?7:m>.12?13:20));
+   a.vx+=(x*v-a.vx)*ease;a.vz+=(z*v-a.vz)*ease;
+   if(m<.01&&length(a.vx,a.vz)<.06f)a.vx=a.vz=0;
+   v=max(.001f,length(a.vx,a.vz));x=a.vx/v;z=a.vz/v;
+  }
   float ox=a.x,oz=a.z;
-  int steps=max(1,(int)ceil(v*dt/.32f));float d=dt*v/steps;
+  int steps=max(1,(int)ceil(v*dt/.18f));float d=dt*v/steps;
   for(int i=0;i<steps;i++){
    float px=a.x+x*d,pz=a.z+z*d;
    if(fits(a,px,pz)){a.x=px;a.z=pz;}
@@ -175,6 +203,7 @@ final class Match {
    }
   }
   a.speed=a.dist(ox,oz)/dt;
+  if(a==hero){a.vx=(a.x-ox)/dt;a.vz=(a.z-oz)/dt;}
  }
  void route(Unit a){
   a.tx=cx;a.tz=cz;

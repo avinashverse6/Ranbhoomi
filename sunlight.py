@@ -26,7 +26,7 @@ def sky():
   lat=np.linspace(0,np.pi/2,512)
   scan=hdr[((.5-lat/np.pi)*h).astype(int).clip(0,h//2-6)]
   cloud=scan/(scan+.62)*[.91,1.08,1.27]
-  haze=np.exp(-lat*9)[:,None,None]
+  haze=np.exp(-lat*5.2)[:,None,None]
   rgb=np.clip(cloud*(1-haze)+haze*np.array([.76,.82,.86]),0,1)
   Image.fromarray((rgb*255).astype('B')).resize((2048,512)).save('assets/horizon.jpg',quality=93)
 def paint(grid,ground,slope,i,objects,cast):
@@ -37,6 +37,13 @@ def paint(grid,ground,slope,i,objects,cast):
   im=Image.fromarray(np.uint8(np.clip(a*255.,0,255)))
   return im.resize((res,res),Image.Resampling.BICUBIC,box=(.5,.5,25.5,25.5))
  road=mask(k==1)
+ # Fine variation breaks up pasture and feathered track boundaries.
+ rng=np.random.default_rng(713+i)
+ noise=sum((np.asarray(Image.fromarray(rng.normal(0,1,(n,n)).astype('f')).resize((res,res),Image.Resampling.BICUBIC))*gain for n,gain in [(10,13),(38,9),(120,6)]))
+ fade=np.minimum(1,np.sin(np.linspace(0,np.pi,res))*6)
+ noise*=fade[:,None]*fade[None,:]
+ road=np.asarray(road,dtype='f')
+ road=Image.fromarray(np.clip(road+noise*3*np.sin(road*.01232),0,255).astype('B'))
  # Static occlusion, projected from the same per-object footprint on both sides of a tile seam.
  light=Image.new('L',(400,400),255);draw=ImageDraw.Draw(light)
  for zz in range(max(z-1,0),min(z+2,20)):
@@ -57,7 +64,8 @@ def paint(grid,ground,slope,i,objects,cast):
  # Actual mesh silhouettes include canopies, projecting eaves and shaded doorways.
  for face in cast:draw.polygon(face,fill=132)
  light=light.filter(ImageFilter.GaussianBlur(.84))
- buf=io.BytesIO();Image.merge('RGB',(road,mask(k>1),light.resize((res,res)))).save(buf,format='PNG')
+ light=Image.fromarray(np.clip(np.asarray(light.resize((res,res)),dtype='f')*.96+noise,0,255).astype('B'))
+ buf=io.BytesIO();Image.merge('RGB',(road,mask(k>1),light)).save(buf,format='PNG')
  return buf.getvalue()
 def foliage(im):
  rgba=np.array(im.convert('RGBA'),float)

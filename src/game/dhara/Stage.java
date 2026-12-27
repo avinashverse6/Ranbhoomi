@@ -114,6 +114,7 @@ final class Stage implements GLSurfaceView.Renderer {
    if(!images.containsKey(e.getKey())){
     int[] id=new int[1];glGenTextures(1,id,0);glBindTexture(GL_TEXTURE_2D,id[0]);
     GLUtils.texImage2D(GL_TEXTURE_2D,0,b,0);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);
     // Blend masks store smooth weights. Avoid per-cell GPU mip generation.
     if(m.masks.contains(e.getKey()))glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
     else glGenerateMipmap(GL_TEXTURE_2D);
@@ -161,6 +162,9 @@ final class Stage implements GLSurfaceView.Renderer {
   Clip c=m.clips.get(d.clip);if(c==null)throw new IllegalStateException(m.name+" "+d.clip);
   float t=(d.phase-(float)Math.floor(d.phase))*(c.frames-1);int stride=m.bones*12;
   int a=Math.min((int)t,c.frames-2);float u=t-a;int start=a*stride;
+  Clip legs=d.legs>=0?m.clips.get(d.clip.equals("Crouch")?"Walk":"Run"):null;
+  float l=legs==null?0:(d.legs-(float)Math.floor(d.legs))*(legs.frames-1);
+  int aLeg=(int)l;float fLeg=l-aLeg;
   pose.clear();float mix=1;
   if(d.index>=0){
    if(lastClip[d.index]!=d.clip){fade[d.index]=lastClip[d.index]==null?1:0;lastClip[d.index]=d.clip;}
@@ -168,6 +172,10 @@ final class Stage implements GLSurfaceView.Renderer {
   }
   for(int i=0;i<stride;i++){
    float v=c.keys[start+i]*(1-u)+c.keys[start+i+stride]*u;
+   if(legs!=null&&i>=12&&i<156){
+    int k=aLeg*stride+i;float step=legs.keys[k]*(1-fLeg)+legs.keys[k+stride]*fLeg;
+    v=d.clip.equals("Crouch")?v*.56f+step*.44f:step;
+   }
    if(d.index>=0){float[] old=previous[d.index];v=old[i]=v*mix+old[i]*(1-mix);}
    pose.put(v);
   }
@@ -190,6 +198,7 @@ final class Stage implements GLSurfaceView.Renderer {
   Matrix.setIdentityM(model,0);
   if(d!=null){
    Matrix.translateM(model,0,d.x,d.y,-d.z);Matrix.rotateM(model,0,-d.yaw*57.29578f,0,1,0);Matrix.scaleM(model,0,d.scale,d.scale,d.scale);
+   if(d.index>=0&&d.flash>0)Matrix.rotateM(model,0,-6*d.flash,1,0,0);
    if(m.bones!=0)animate(m,d);
   }
   for(Part p:m.parts){

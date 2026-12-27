@@ -32,7 +32,7 @@ public class Round {
   for(int j=0;j<200&&!g.over();j++)g.tick(1f/60);
   assert g.won()&&g.hero.kills==1;
   int wins=0,loss=0,kills=0;
-  for(int bots:new int[]{5,15,30,79})for(int seed=0;seed<(bots==79?18:6);seed++){
+  for(int bots:new int[]{5,15,30,79})for(int seed=0;seed<(bots==79?24:12);seed++){
    g=new Match(b,seed*4159+31,seed%3,bots);
    Match.Unit h=g.hero;g.take(h,g.nearest(h,2.7f));
    for(int tick=0;tick<340*60&&!g.over();tick++){
@@ -45,7 +45,10 @@ public class Round {
      }
      if(h.hp<54)h.remedy();if(h.weapon==3&&h.arrows==0)h.swap();
      if(g.fire&&near<53&&h.dist(g.cx,g.cz)<g.radius-18)direction=g.yaw+2.2f;
-     if(b.blocked(h.x+Match.sinf(direction),h.z+Match.cosf(direction),.38f))direction+=1.38f;
+     for(int j=0;j<12;j++){
+      float candidate=direction+(j%2==0?1:-1)*((j+1)/2)*.51f;
+      if(!b.blocked(h.x+Match.sinf(candidate),h.z+Match.cosf(candidate),.46f)&&g.fits(h,h.x+.16f*Match.sinf(candidate),h.z+.16f*Match.cosf(candidate))){direction=candidate;break;}
+     }
      g.moveX=Match.sinf(direction-g.yaw);g.moveZ=Match.cosf(direction-g.yaw);
     }
     g.tick(1f/60);

@@ -31,9 +31,10 @@ final class Basin {
   for(int i=0;i<10000;i++)grid.add(new ArrayList<>());
   int count=b.getInt();
   while(count-->0){
-   int k=b.get();float x=b.getFloat(),z=b.getFloat(),h=b.getFloat(),w=b.getFloat(),d=b.getFloat(),t=b.getFloat();b.getFloat();
-   if(k==0||k==5||k==6||k==7||k==8||k==12)insert(new Feature(k,x,z,h,k==0?.35f:w,k==0?.35f:d,t));
+   int k=b.get();float x=b.getFloat(),z=b.getFloat(),h=b.getFloat(),w=b.getFloat(),d=b.getFloat(),t=b.getFloat(),height=b.getFloat();
+   if(k==0||k==5||k==6||k==7||k==8||k==12)insert(new Feature(k,x,z,h,k==0?max(.35f,.054f*height):w,k==0?max(.35f,.054f*height):d,t));
   }
+  while(b.hasRemaining())insert(new Feature(b.get(),b.getFloat(),b.getFloat(),b.getFloat(),b.getFloat(),b.getFloat(),b.getFloat()));
   for(int i=0;i<36;i++){
    if(i==5||i==6||i==25||i==26||i==32||i==33)continue;
    float t=(float)(i*PI/18),x=-543+64*(float)cos(t),z=421+64*(float)sin(t);
@@ -76,6 +77,11 @@ final class Basin {
   for(int i=0;i<local.size();i++){
    Feature f=local.get(i);float u=f.u(x,z),v=f.v(x,z);
    if(u>=f.w+pad+.18f||v>=f.d+pad+.18f)continue;
+   if(f.kind>=30){
+    float a=max(0,u-f.w),b=max(0,v-f.d);
+    if(a*a+b*b<(pad+.015f)*(pad+.015f))return true;
+    continue;
+   }
    if(f.kind==6&&u<f.w-.18-pad&&(v<f.d-.18-pad||u<.76-pad))continue;
    if((f.kind==0||f.kind==21)&&u*u+v*v>(f.w+pad)*(f.w+pad))continue;
    return true;

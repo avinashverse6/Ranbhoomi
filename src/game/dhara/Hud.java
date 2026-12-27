@@ -72,13 +72,64 @@ final class Hud extends View {
  boolean hit(float x,float y,float w,float h){return tx>=x&&ty>=y&&tx<x+w&&ty<y+h;}
  boolean button(String s,float x,float y,float w,float h,boolean selected){
   if(canvas==null)return hit(x,y,w,h);
+  if(page==PLAY&&(s.equals("Pause")||s.equals("Pack"))){
+   dot(x+w/2,y+h/2,23,0x940b1820);glyph(s,x+w/2,y+h/2,19,PAPER);return false;
+  }
   box(x,y,w,h,selected?GOLD:INK);label(s,x+w/2,y+h/2,w<100?14:17,selected?INK:PAPER);return false;
  }
  boolean row(String s,int n,boolean main){return button(s,C-146,126+n*59,292,50,main);}
+ final Path mark=new Path();
+ void glyph(String s,float x,float y,float size,int color){
+  canvas.save();canvas.translate(x,y);canvas.scale(size/24,size/24);
+  p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);p.setColor(color);
+  p.setStrokeWidth(2.7f);p.setStyle(Paint.Style.STROKE);
+  if(s.equals("Pause")){
+   line(-5,-9,-5,9,5,color);line(5,-9,5,9,5,color);
+  }else if(s.equals("Pack")){
+   canvas.drawRoundRect(-12,-11,12,14,5,5,p);canvas.drawRoundRect(-8,1,8,11,2,2,p);
+   canvas.drawArc(-6,-16,6,-5,180,180,false,p);
+  }else if(s.equals("Aim")){
+   dot(0,0,11,color);dot(0,0,1,color);
+   for(int i=0;i<4;i++){line(0,8,0,16,2.5f,color);canvas.rotate(90);}
+  }else if(s.startsWith("Heal")){
+   box(-12,-12,24,24,0xc03a8277);
+   line(0,-8,0,8,4,color);line(-8,0,8,0,4,color);
+  }else if(s.equals("Strike")){
+   canvas.rotate(43);mark.rewind();mark.moveTo(0,-18);mark.lineTo(-3.4f,-10);mark.lineTo(-2,7);mark.lineTo(2,7);mark.lineTo(3.4f,-10);mark.close();
+   p.setStyle(Paint.Style.FILL);canvas.drawPath(mark,p);line(-8,7,8,7,3,color);line(0,7,0,15,3,color);dot(0,16,2,color);
+  }else if(s.equals("Fire")){
+   canvas.rotate(43);canvas.drawArc(-16,-10,16,24,200,140,false,p);
+   mark.rewind();mark.moveTo(-15,1);mark.lineTo(0,13);mark.lineTo(15,1);canvas.drawPath(mark,p);
+   line(0,13,0,-16,2,color);line(0,-16,-4,-11,2,color);line(0,-16,4,-11,2,color);
+  }else if(s.equals("Exit")){
+   line(-7,-10,-7,10,3,color);line(-7,0,14,0,3,color);line(14,0,8,-6,3,color);line(14,0,8,6,3,color);
+  }else{
+   boolean low=s.equals("Low"),jump=s.equals("Jump");
+   if(low)canvas.translate(0,5);
+   p.setStyle(Paint.Style.FILL);dot(5,-13,3.8f,color);
+   line(1,-7,-5,low?0:3,6,color);line(-5,low?0:3,6,low?0:6,4,color);
+   line(6,low?0:6,jump?10:4,jump?1:low?10:15,3.5f,color);
+   line(-5,low?0:3,low?-12:-8,low?8:11,4,color);
+   line(low?-12:-8,low?8:11,low?-4:-16,low?8:jump?12:7,3,color);
+   line(1,-7,7,-1,3,color);line(7,-1,14,jump?-13:-6,3,color);
+   line(-1,-7,-9,-7,3,color);line(-9,-7,-14,-1,3,color);
+   if(low)line(-15,11,14,11,2,color);
+   if(s.equals("Sprint")){line(-20,-7,-14,-7,2,color);line(-19,-2,-17,-2,2,color);}
+  }
+  p.setStyle(Paint.Style.FILL);p.setStrokeCap(Paint.Cap.BUTT);canvas.restore();
+ }
  boolean control(String s,float offset,float y,float r,boolean active){
   float x=left?offset:W-offset;r*=.88f+.12f*scale;
   if(canvas==null)return hypot(tx-x,ty-y)<r+3;
-  p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.6f);dot(x,y,r+1,active?GOLD:0xb0ffffff);p.setStyle(Paint.Style.FILL);dot(x,y,r,active?0xe899552b:0xa016292d);label(s,x,y,14,PAPER);return false;
+  boolean primary=r>39;
+  dot(x,y,r,active?0xe8ae7327:0x84091620);
+  p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(primary?2.3f:1.35f);
+  dot(x,y,r-1,active||primary?GOLD:0x90ffffff);
+  if(primary){p.setStrokeWidth(1);dot(x,y,r-6,0x50fff6d1);}
+  p.setStyle(Paint.Style.FILL);
+  glyph(s,x,y,r*.78f,PAPER);
+  if(s.startsWith("Heal")){dot(x+19,y+19,10,INK);label(Integer.toString(app.game.hero.meds),x+19,y+19,13,MINT);}
+  return false;
  }
  void map(float x,float y,float side,boolean full){
   Match g=app.game;Match.Unit h=g.hero;
@@ -204,9 +255,9 @@ final class Hud extends View {
   else label((danger?"OUTSIDE":g.marked?"Marker":"Refuge")+"   "+(cos(angle)>.94?"Ahead":sin(angle)>0?"Right":"Left")+" "+(int)h.dist(px,pz)+"m   R "+(int)g.radius,C,57,14,danger?RED:MINT);
   if(stats){box(12,142,100,29,INK);label(fps+" draws/s",62,156,14,MINT);}
   if(g.time<45){box(C-96,79,192,25,INK);label("Circle closes in "+(int)ceil(45-g.time)+"s",C,91,14,GOLD);}
-  box(C-110,432,220,44,INK);
-  label("HP "+(int)ceil(h.hp)+"     STA "+(int)ceil(h.energy)+(h.vest?"    VEST":""),C,443,13,PAPER);
-  box(C-104,454,2.08f*h.hp,8,h.hp<30?RED:MINT);box(C-104,465,2.08f*h.energy,5,GOLD);
+  box(C-110,441,220,35,0xa00b1820);
+  label("HP "+(int)ceil(h.hp)+"     STA "+(int)ceil(h.energy)+(h.vest?"    VEST":""),C,450,12,PAPER);
+  box(C-104,458,2.08f*h.hp,8,h.hp<30?RED:MINT);box(C-104,468,2.08f*h.energy,5,GOLD);
   if(h.heal>0||h.weapon==3&&h.arrows==0||h.riding){
    box(C-113,392,226,28,INK);
    label(h.heal>0?"Healing":h.riding?"Drag stick to drive":"No arrows  /  Swap weapon",C,406,13,GOLD);
@@ -215,7 +266,8 @@ final class Hud extends View {
    box(C-38,288,76,4,INK);box(C-38,288,76*(1-min(1,h.delay/Match.cooldown[h.weapon])),4,GOLD);
   }
   float x=move<0?(left?W-117:117):mx,y=move<0?397:my;
-  dot(x,y,59,0x88091c28);dot(x+g.moveX*49,y-g.moveZ*49,18,GOLD);
+  dot(x,y,57,0x66091c28);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.4f);dot(x,y,56,0x82ffffff);
+  p.setStyle(Paint.Style.FILL);dot(x+g.moveX*46,y-g.moveZ*46,23,0xb2ffffff);dot(x+g.moveX*46,y-g.moveZ*46,18,0xbe293c42);
   line(C-8,270,C+8,270,2,PAPER);line(C,262,C,278,2,PAPER);
   if(g.feedback>0){
    float pulse=1-g.feedback/.22f;

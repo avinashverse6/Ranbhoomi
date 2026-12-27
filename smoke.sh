@@ -43,10 +43,11 @@ for variant in reference light;do
  adb logcat -d -s Dhara >out/$variant-warm.txt
  adb logcat -c
  adb shell dumpsys SurfaceFlinger --timestats -clear -enable >/dev/null
- sleep 17
+ sleep 13
  adb shell dumpsys SurfaceFlinger --timestats -dump | tee out/$variant-layer.txt | grep -Ei "SurfaceView|averageFPS|totalFrames|droppedFrames" | head -40 || true
  adb shell dumpsys SurfaceFlinger --timestats -disable >/dev/null
  adb logcat -d -s Dhara >out/$variant.txt
+ if grep -q "PAGE 6" out/$variant*.txt; then exit 1; fi
  adb shell dumpsys meminfo game.dhara | grep TOTAL || true
  adb exec-out screencap -p >out/$variant.png
  out/venv/bin/python pixels.py out/$variant.png

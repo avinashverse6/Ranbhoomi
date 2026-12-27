@@ -67,7 +67,7 @@ final class Stage implements GLSurfaceView.Renderer {
   System.arraycopy(f.view,0,model,0,16);model[12]=model[13]=model[14]=0;
   Matrix.multiplyMM(vp,0,projection,0,model,0);Matrix.invertM(model,0,vp,0);
   glUseProgram(sky);glUniformMatrix4fv(skyView,1,false,model,0);
-  glDepthFunc(GL_LEQUAL);glDrawArrays(GL_TRIANGLES,0,3);glDepthFunc(GL_LESS);draws++;triangles++;
+  glDisable(GL_DEPTH_TEST);glDrawArrays(GL_TRIANGLES,0,3);glEnable(GL_DEPTH_TEST);draws++;triangles++;
  }
  static final String[] scans={"grass_ground","brown_mud_03","grass_path_2","rocky_terrain_02","ganges_river_pebbles"};
  static final class Clip {int frames;float[] keys;}
@@ -252,6 +252,7 @@ final class Stage implements GLSurfaceView.Renderer {
   for(int i=0;i<scans.length;i++){glActiveTexture(GL_TEXTURE1+i);glBindTexture(GL_TEXTURE_2D,images.get(scans[i]).id);}
   glActiveTexture(GL_TEXTURE0);
   Matrix.perspectiveM(projection,0,f.fov,aspect,.09f,96);
+  sky(f);
   Matrix.multiplyMM(vp,0,projection,0,f.view,0);
   for(int i=0;i<size;i++)draw(region[i],null,false);
   for(int i=0;i<f.count;i++){
@@ -259,7 +260,6 @@ final class Stage implements GLSurfaceView.Renderer {
    if(m!=null)draw(m,d,false);
   }
   for(int i=0;i<size;i++)draw(region[i],null,true);
-  sky(f);
   if(ok){
    ready=f.source;
    if(++warm==4){

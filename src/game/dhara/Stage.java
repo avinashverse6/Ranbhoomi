@@ -267,7 +267,7 @@ final class Stage implements GLSurfaceView.Renderer {
  final FloatBuffer pose=ByteBuffer.allocateDirect(3840).order(ByteOrder.nativeOrder()).asFloatBuffer();
  final float[] model=new float[16],projection=new float[16],vp=new float[16];
  final float[][] previous=new float[80][960];
- final String[] lastClip=new String[80];final float[] fade=new float[80];
+ final int[] lastBones=new int[80];final String[] lastClip=new String[80];final float[] fade=new float[80];
  int draws,triangles;float dt;
  void animate(Mesh m,Rig.Draw d){
   Clip c=m.clips.get(d.clip);if(c==null)throw new IllegalStateException(m.name+" "+d.clip);
@@ -278,6 +278,7 @@ final class Stage implements GLSurfaceView.Renderer {
   int aLeg=(int)l;float fLeg=l-aLeg;
   pose.clear();float mix=1;
   if(d.index>=0){
+   if(lastBones[d.index]!=m.bones){lastBones[d.index]=m.bones;lastClip[d.index]=null;}
    if(lastClip[d.index]!=d.clip){fade[d.index]=lastClip[d.index]==null?1:0;lastClip[d.index]=d.clip;}
    mix=fade[d.index]=Math.min(1,fade[d.index]+dt*(d.clip.equals("Idle")?5:9));
   }
@@ -289,6 +290,19 @@ final class Stage implements GLSurfaceView.Renderer {
    }
    if(d.index>=0){float[] old=previous[d.index];v=old[i]=v*mix+old[i]*(1-mix);}
    pose.put(v);
+  }
+  // Move each ankle toward the sampled ground plane and taper the offset
+  // through the split shin. The bind-space ankle centres are in metres.
+  if(m.bones==80&&(d.sx!=0||d.sz!=0)){
+   for(int j=6;j<=12;j+=6){
+    int k=j*12;float x=j==6?.194f:-.194f;
+    float ax=x*pose.get(k)+.087f*pose.get(k+1)+.014f*pose.get(k+2)+pose.get(k+3);
+    float az=x*pose.get(k+8)+.087f*pose.get(k+9)+.014f*pose.get(k+10)+pose.get(k+11);
+    float offset=Math.max(-.105f,Math.min(.105f,d.sx*(model[0]*ax+model[8]*az)+d.sz*(model[2]*ax+model[10]*az)));
+    for(int q=0;q<4;q++){
+     int at=k+7-12*q;pose.put(at,pose.get(at)+offset*(1-q*.25f));
+    }
+   }
   }
   pose.flip();glBindBuffer(GL_UNIFORM_BUFFER,palette);glBufferSubData(GL_UNIFORM_BUFFER,0,stride*4,pose);
  }

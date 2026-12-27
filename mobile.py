@@ -174,7 +174,7 @@ def model(path):
    duration=max((float(t[0][-1]) for t in tracks.values()),default=.7)
    human=name in ('courier','travel')
    run=human and anim['name']=='Run'
-   step=human and anim["name"] in ("Run","Walk")
+   step=human and anim["name"] in gait.cycles
    frames=41 if step else max(2,round(duration*24)+1)
    keys=[]
    for time in np.linspace(0,duration,frames):
@@ -237,8 +237,20 @@ def model(path):
      return cache[i]
     pose=np.array([joint(j)@inv[k] for k,j in enumerate(joints)]+[joint(j) for j in extra],dtype='<f')[:,:3,:]
     if step:
+     assert [nodes[j]['name'] for j in extra]==['Arc','Bell','Reed','Crescent','AshFlight']
      gait.transfer(pose,inv,[nodes[j]['name'] for j in joints],anim['name'],len(keys))
      lift=.054*max(0.,np.sin(4*np.pi*(phase-.20))) if run else 0.
+     pose[:,1,3]+=lift-floor_y(pose)
+     # A source ball joint can roll independently of the ankle. The target
+     # has one rigid shoe. Correct the lower chain against both source soles.
+     feet=gait.cycles[anim['name']][len(keys)%40][:2]
+     heights=np.array([min(side[2][1]-.09,side[3][1]) for side in feet])
+     heights=np.clip((heights-heights.min())*.86,0,.34)+lift
+     for side,ankle in enumerate((6,12)):
+      subset=(sole[:,0]>0) if side==0 else (sole[:,0]<0)
+      cur=np.min(((pose[bones[subset],1]*toes[subset,None,:]).sum(2)*sole[subset,16:20]).sum(1))
+      adjust=heights[side]-cur
+      pose[ankle-3:ankle+1,1,3]+=adjust*np.array([.2,.46,.78,1])
      pose[:,1,3]+=lift-floor_y(pose)
      assert abs(floor_y(pose)-lift)<.001
     if name=='travel' and anim['name'] in ('Idle','Walk','Run','Crouch'):

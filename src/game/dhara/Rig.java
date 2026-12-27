@@ -39,7 +39,8 @@ final class Rig {
     .animate(clip,clock*(speed>7?1.5f:speed>.2f?.94f:.45f),-1,-1);
  }
  static final class Motion {
-  final float[] stride=new float[80];
+  final float[] stride=new float[80],lastX=new float[80],lastZ=new float[80];
+  final boolean[] tracked=new boolean[80];
   float close,heading,clock,ground,arm=1,zoom,ridePhase,equip,eye=1.4f;int item=-1;
   long last;Match old;
   final Districts districts;
@@ -51,7 +52,7 @@ final class Rig {
    f.camp=hud.page==Hud.CAMP||hud.page==Hud.SETTINGS;
    f.tile=Districts.cell(h.x,h.z);
    f.dx=Match.sinf(g.yaw);f.dz=Match.cosf(g.yaw);
-   if(g!=old){old=g;ground=g.b.floor(h.x,h.z);arm=1;heading=g.yaw;zoom=clock=ridePhase=equip=0;item=h.weapon;}
+   if(g!=old){java.util.Arrays.fill(tracked,false);old=g;ground=g.b.floor(h.x,h.z);arm=1;heading=g.yaw;zoom=clock=ridePhase=equip=0;item=h.weapon;}
    if(hud.page==Hud.PLAY||f.camp)clock+=dt;
    if(item!=h.weapon){item=h.weapon;equip=.42f;}
    if(hud.page==Hud.PLAY){equip=max(0,equip-dt);if(h.riding)ridePhase+=dt*(h.speed>.2f?min(1.65f,h.speed*.16f):.45f);}
@@ -70,7 +71,11 @@ final class Rig {
     }
     boolean detailed=i==0||d<15||(u.attack>0&&d<34);
     boolean moving=u.speed>.12f&&!u.riding;
-    if(moving&&hud.page==Hud.PLAY)stride[i]+=dt*(u.speed<=2.4f?u.speed/1.28f:u.speed/4.65f);
+    if(moving&&tracked[i]&&hud.page==Hud.PLAY){
+     float distance=u.dist(lastX[i],lastZ[i]);
+     if(distance<1.8f)stride[i]=(stride[i]+distance/(u.speed<=2.4f?1.23f:4.86f))%1;
+    }
+    lastX[i]=u.x;lastZ[i]=u.z;tracked[i]=true;
     float face=u.yaw;
     if(i==0){
      if(!g.aim&&moving&&u.attack==0)face=(float)atan2(u.vx,u.vz);
@@ -90,6 +95,11 @@ final class Rig {
      if(u.low&&moving&&u.attack==0&&u.jump<=0){clip="Crouch";phase=.5f;}
      p.flash=u.hit*4;
      p.animate(clip,phase,u.riding?-1:u.weapon,i);
+     p.sx=p.sz=0;
+     if(!u.riding&&u.jump<=0&&d<13){
+      p.sx=max(-.32f,min(.32f,g.b.floor(u.x+.5f,u.z)-g.b.floor(u.x-.5f,u.z)));
+      p.sz=max(-.32f,min(.32f,g.b.floor(u.x,u.z-.5f)-g.b.floor(u.x,u.z+.5f)));
+     }
      if(d<13&&!u.riding){
       Draw shadow=f.add("shade",u.x,y+.035f,u.z,0,1);
       shadow.item=Math.round(p.yaw*8/(float)PI)&15;

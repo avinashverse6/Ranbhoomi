@@ -193,7 +193,12 @@ def foliage_models():
    pts[:,1]=2.55+(pts[:,1]-2.55)*.82
    pts[:,[0,2]]*=.87
   shade=np.clip(.52+.42*pts[:,1]/max(.01,pts[:,1].max())-.075*pts[:,0],.4,1)
-  m.mesh(pts,shade[:,None]*[203,222,185],None,shape[:,3:],name,np.tile([0,1,0],(len(pts),1)),True)
+  # Soft crown normals follow the volume of the sampled island tree.
+  normals=pts.copy();normals[:,1]-=pts[:,1].mean()
+  normals/=np.maximum(.001,np.linalg.norm(normals,axis=1,keepdims=True))
+  normals[:,1]+=1.16
+  normals/=np.linalg.norm(normals,axis=1,keepdims=True)
+  m.mesh(pts,shade[:,None]*[203,222,185],None,shape[:,3:],name,normals,True)
   m.save('prop'+str(number))
 foliage_models()
 # Bounds come from the same transformed furniture vertices as the visible instance.

@@ -11,12 +11,15 @@ for name in ['travel','courier']:
   kind,flag,v,t,k=struct.unpack_from('<5I',d,i);i+=44+k
   if not flag:parts.append(np.frombuffer(d,'<f',v*20,i).reshape(v,20))
   i+=v*80+t*4
- v=np.concatenate(parts);v=v[(v[:,1]<.17)&(v[:,0]>0)]
- for clip in ('Walk','Run'):
-  a=clips[clip]
-  pts=((a[:,v[:,12:16].astype(int)]*np.c_[v[:,:3],np.ones(len(v))][None,:,None,None,:]).sum(4)*v[None,:,16:20,None]).sum(2)
-  y=pts[:,:,1].min(1);z=pts[:,:,2].mean(1)
-  print(name,clip,'foot height',y[::4].round(2),'z',z[::4].round(2),'loop',np.max(abs(pts[0]-pts[-1])))
-  assert np.max(abs(pts[0]-pts[-1]))<.002 and y.min()>=-.001 and y.max()>.05
-  if clip=='Run':assert abs(z[0]-z[8]-4.65*.2)<.08
-  else:assert abs(z[0]-z[16]-1.28*.4)<.06
+ body=np.concatenate(parts)
+ for sign in (1,-1):
+  v=body[(body[:,1]<.17)&(body[:,0]*sign>0)]
+  for clip in ('Walk','Run','Idle'):
+   a=clips[clip]
+   pts=((a[:,v[:,12:16].astype(int)]*np.c_[v[:,:3],np.ones(len(v))][None,:,None,None,:]).sum(4)*v[None,:,16:20,None]).sum(2)
+   y=pts[:,:,1].min(1);z=pts[:,:,2].mean(1)
+   print(name,clip,'foot height',y[::4].round(2),'z',z[::4].round(2),'loop',np.max(abs(pts[0]-pts[-1])))
+   assert np.max(abs(pts[0]-pts[-1]))<.002 and y.min()>=-.001 and (clip=="Idle" or y.max()>.05)
+   if sign<0 or clip=='Idle':continue
+   if clip=='Run':assert abs(z[0]-z[8]-4.86*.2)<.08
+   else:assert abs(z[0]-z[16]-1.23*.4)<.06

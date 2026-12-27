@@ -199,7 +199,6 @@ final class Stage implements GLSurfaceView.Renderer {
  }
  long stamp,prev,peak;int frames,warm;
  final Mesh[] region=new Mesh[9];
- volatile boolean restarted;
  public void onDrawFrame(GL10 unused){
   glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
   if(failure!=null)throw failure;

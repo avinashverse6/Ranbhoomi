@@ -1,4 +1,5 @@
 #!/bin/bash
+trap 'adb logcat -d -s Dhara AndroidRuntime | tail -45' ERR
 set -eu
 export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
 export ANDROID_USER_HOME="$HOME/.android" ANDROID_AVD_HOME="$HOME/.android/avd" ANDROID_EMULATOR_HOME="$HOME/.android"

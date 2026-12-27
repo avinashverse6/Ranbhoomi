@@ -82,6 +82,17 @@ class Model:
   self.p.append(dict(attributes=attrib,indices=self.acc(f.reshape(-1,1),'H' if len(v)<65535 else 'I','SCALAR'),material=self.add('materials',mat)))
   return attrib
  def save(self,name):
+  if name.isdigit():
+   # Static terrain already carries slope colour and baked terrain shading.
+   # Two equal-length headers can share all image and vertex payloads.
+   for mat in self.g['materials']:
+    tex=mat['pbrMetallicRoughness'].get('baseColorTexture')
+    if not tex:continue
+    t=self.g['textures'][tex['index']]
+    if mat.get('alphaMode')=='MASK' or ('source' in t and self.g['images'][t['source']].get('mimeType')=='image/jpeg'):
+     mat['extensions']={'KHR_materials_unlit':{}}
+   if any('extensions' in mat for mat in self.g['materials']):
+    self.g['extensionsUsed']=list(self.g.get('extensionsUsed',[]))+['KHR_materials_unlit']
   self.g['buffers']=[dict(byteLength=len(self.b))]
   j=json.dumps(self.g,separators=(',',':')).encode();j+=b' '*(-len(j)%4)
   (A/(name+'.glb')).write_bytes(b'glTF'+packed('III',2,len(j)+len(self.b)+28,len(j))+b'JSON'+j+packed('I',len(self.b))+b'BIN\0'+self.b)

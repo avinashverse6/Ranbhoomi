@@ -32,6 +32,7 @@ for path in Path("assets").glob("*.glb"):
  peak=max(peak,len(raw))
 assert all(Path(f'assets/{i}.glb').exists() for i in range(400))
 print("GLB verified",total,"triangles, largest packed cell or object",peak)
+prelit=0
 textures={}
 for path in Path('assets').glob('*.glb'):
  raw=path.read_bytes()
@@ -39,6 +40,13 @@ for path in Path('assets').glob('*.glb'):
  for image in g.get('images',[]):
   if 'uri' in image:
    key=image['uri'];textures[key]=textures.get(key,0)+1
+ if path.stem.isdigit():
+  key=b'"extensions":{"KHR_materials_unlit":{}}'
+  header=raw[20:20+struct.unpack_from('<I',raw,12)[0]]
+  compare=header.replace(key,b'"extras"    :{"KHR_materials_unlit":{}}')
+  assert len(compare)==len(header)
+  assert not any("KHR_materials_unlit" in m.get("extensions",{}) for m in json.loads(compare)['materials'])
+  prelit+=header.count(key)
  if path.stem in ('travel','courier'):
   print('Geometry',path.stem,'primitives',sum(len(m['primitives']) for m in g['meshes']),'body triangles',sum(g['accessors'][p['indices']]['count']//3 for m in g['meshes'][7:] for p in m['primitives']))
   assert len(g['skins'][0]['joints'])==75
@@ -47,3 +55,5 @@ for path in Path('assets').glob('*.glb'):
   assert {'Crescent','Reed','Bell','Arc'} <= {n['name'] for n in g['nodes'] if 'mesh' in n}
 assert Path('assets/courier.glb').is_file() and textures
 print('Shared texture count',len(textures),'bytes',sum(Path('assets',k).stat().st_size for k in textures),'redundant bytes avoided',sum(Path('assets',k).stat().st_size*(n-1) for k,n in textures.items()))
+assert prelit>100
+print('Prelit material slots',prelit)

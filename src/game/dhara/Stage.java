@@ -36,7 +36,7 @@ final class Stage {
  final Match.Item[] nearby=new Match.Item[22];
  final float[] distances=new float[22];
  final float[] scratch=new float[16];
- float zoom,refresh,clock;
+ float zoom,refresh,clock,arm=1,groundY;
  Match last;
  Stage(Main app){
   this.app=app;districts=new Districts(app,app.bytes("placements"));
@@ -52,7 +52,7 @@ final class Stage {
  }
  void draw(Match g,float dt,int style,boolean camp,boolean ready){
   Match.Unit h=g.hero;clock+=dt;
-  if(last!=g){last=g;refresh=0;zoom=0;}
+  if(last!=g){last=g;refresh=0;zoom=0;arm=1;groundY=g.b.floor(h.x,h.z);}
   java.util.Arrays.fill(used,0);java.util.Arrays.fill(bodyCount,0);
   java.util.Arrays.fill(displayed,false);
   int detailed=1;
@@ -88,7 +88,7 @@ final class Stage {
     show(4,x,y+1.35f+t*(g.b.floor(u.shotX,u.shotZ)-y)+1.8f*t*(1-t),z,yaw,.7f);
    }
   }
-  if(!camp&&(ready||!app.reference)){
+  if(!camp){
    refresh-=dt;
    if(refresh<=0){
     refresh=.21f;java.util.Arrays.fill(nearby,null);java.util.Arrays.fill(distances,53);
@@ -107,7 +107,8 @@ final class Stage {
      if(h.dist(it.x,it.z)<38)ride(it.rank,it.x,g.b.floor(it.x,it.z),it.z,1.1f,0);
      continue;
     }
-    show(it.kind,it.x,g.b.floor(it.x,it.z)+(cart?0:it.kind==3?.72f:it.kind<4?.29f:.21f),it.z,cart?0:clock*34,cart||it.kind<4?1:1.35f);
+    show(it.kind,it.x,g.b.floor(it.x,it.z)+(it.kind==3?.72f:it.kind<4?.29f:.21f),it.z,
+      (it.x+it.z)*13,it.kind<4?1:1.35f);
    }
   }
   for(int k=0;k<3;k++)if(!displayed[k]&&mounts[k]!=null)
@@ -120,7 +121,9 @@ final class Stage {
    for(int j=used[i];j<shown[i];j++)app.place(props[i][j],0,-500,0,0,1);
    shown[i]=used[i];
   }
-  float y=g.b.floor(h.x,h.z)+h.jump+(h.low?1.21f:h.riding?seat[h.mount]+.7f:1.4f);
+  float ground=g.b.floor(h.x,h.z);
+  groundY+=(ground-groundY)*(1-(float)exp(-dt*16));
+  float y=Math.max(ground-.16f,groundY)+h.jump+(h.low?1.21f:h.riding?seat[h.mount]+.7f:1.4f);
   if(camp){app.camera.lookAt(h.x-.61,y+.13,-h.z-2.89,h.x-.61,y-.48,-h.z,0,1,0);return;}
   zoom+=((g.aim?1:0)-zoom)*min(1,dt*12);
   float dx=Match.sinf(g.yaw),dz=Match.cosf(g.yaw),length=(h.riding?6.8f:3.85f)-zoom*1.9f;
@@ -130,6 +133,9 @@ final class Stage {
    if(g.b.blocked(x,z,.13f)||g.b.floor(x,z)+.16f>y+t*oy)break;
    k=t;
   }
+  // Retract immediately, ease out after the obstruction clears.
+  arm=k<arm?k:arm+(k-arm)*(1-(float)exp(-7*dt));
+  k=arm;
   float x=h.x+k*ox,z=h.z+k*oz;
   app.camera.lookAt(x,y+k*oy,-z,x+dx,y+k*oy-tan(g.pitch),-z-dz,0,1,0);
  }
@@ -146,7 +152,8 @@ final class Courier {
  final int[] moves=new int[4];
  final int idle,walk,run,jump,crouch,sit;
  int action=-1,old=-1,shown=-2;
- float time,oldTime,fade,phase;
+ float time,oldTime,fade,phase,heading;
+ Match.Unit tracked;
  Courier(Main main,String model){
   app=main;asset=main.load(model);anim=asset.getInstance().getAnimator();
   cord=asset.getFirstEntityByName("Cord");flight=asset.getFirstEntityByName("AshFlight");
@@ -176,8 +183,15 @@ final class Courier {
    if(item==3)app.scene.addEntity(cord);
    shown=item;
   }
+  float target=u.yaw;
+  Match game=app.game;
+  if(!camp&&!u.riding&&!game.aim&&u.attack==0&&u.speed>.18f)
+   target+=(float)Math.atan2(game.moveX,game.moveZ);
+  if(tracked!=u||camp||u.riding){tracked=u;heading=target;}
+  else heading+=(float)Math.atan2(Math.sin(target-heading),Math.cos(target-heading))*
+    (1-(float)Math.exp(-(u.attack>0?32:14)*dt));
   app.place(asset.getRoot(),u.x,floor+u.jump,u.z,
-    180+(camp?-3:(float)Math.toDegrees(u.yaw)),1);
+    180+(camp?-3:(float)Math.toDegrees(heading)),1);
   int next=camp?idle:u.riding?sit:u.jump>.01f?jump:u.low?crouch:u.attack>0?moves[u.weapon]:
    u.speed<.12f?idle:u.speed>3?run:walk;
   if(next!=action){old=action;oldTime=time;action=next;time=fade=0;}

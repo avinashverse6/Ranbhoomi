@@ -10,7 +10,7 @@ import com.google.android.filament.*;
 import com.google.android.filament.gltfio.*;
 public final class Main extends Activity implements SurfaceHolder.Callback,Choreographer.FrameCallback {
  boolean reference,profile;
- boolean light(){return !reference&&hud.quality==0;}
+ boolean light(){return hud.quality==0;}
 
  Engine engine;Renderer renderer;Camera camera;Scene scene;SwapChain chain;
  com.google.android.filament.View view;
@@ -25,7 +25,24 @@ public final class Main extends Activity implements SurfaceHolder.Callback,Chore
  long due,sample;
  int submits;
  ByteBuffer buffer(String file){
+  return buffer(file,false);
+ }
+ ByteBuffer buffer(String file,boolean lit){
   byte[] raw=bytes(file);
+  if(lit){
+   // Disable just the prelit material extension for the comparison or Detail.
+   // Never interpret or re-encode the binary section.
+   int n=ByteBuffer.wrap(raw).order(java.nio.ByteOrder.LITTLE_ENDIAN).getInt(12);
+   if(n<0||n>raw.length-20)throw new IllegalStateException("Invalid district");
+   java.nio.charset.Charset charset=java.nio.charset.StandardCharsets.UTF_8;
+   String key="\"extensions\":{\"KHR_materials_unlit\":{}}";
+   String header=new String(raw,20,n,charset);
+   if(header.contains(key)){
+    byte[] changed=header.replace(key,"\"extras\"    :{\"KHR_materials_unlit\":{}}").getBytes(charset);
+    if(changed.length!=n)throw new IllegalStateException("Header length");
+    System.arraycopy(changed,0,raw,20,n);
+   }
+  }
   ByteBuffer data=ByteBuffer.allocateDirect(raw.length);data.put(raw);data.flip();return data;
  }
  void supply(ResourceLoader target,FilamentAsset asset){
@@ -38,7 +55,8 @@ public final class Main extends Activity implements SurfaceHolder.Callback,Chore
   if(reading<0){
    if(requested<0)return true;
    reading=requested;
-   pending=io.submit(()->buffer(requested+".glb"));return false;
+   boolean lit=reference||!light();
+   pending=io.submit(()->buffer(requested+".glb",lit));return false;
   }
   if(incoming==null){
    if(!pending.isDone())return false;
@@ -51,11 +69,11 @@ public final class Main extends Activity implements SurfaceHolder.Callback,Chore
   }
   terrain.asyncUpdateLoad();
   if(terrain.asyncGetLoadProgress()<1)return false;
-  if(reading==requested){
+  if(!discard&&reading==requested){
    incoming.releaseSourceData();
    attach(Integer.toString(reading),incoming);
   }else loader.destroyAsset(incoming);
-  incoming=null;reading=-1;
+  incoming=null;reading=-1;discard=false;
   return requested<0||pool.containsKey(Integer.toString(requested));
  }
  int cam,frames,sun;Skybox sky;Texture skyTexture;IndirectLight ambient;
@@ -133,12 +151,20 @@ public final class Main extends Activity implements SurfaceHolder.Callback,Chore
   configure();
  }
  SurfaceView panel;
+ int configured=-1;
+ boolean discard;
  void configure(){
+  if(configured>=0&&(configured==0)!=(hud.quality==0)){
+   Districts ds=stage.districts;
+   for(int i=0;i<400;i++)if(ds.resident[i]){drop(Integer.toString(i));ds.resident[i]=false;}
+   discard=reading>=0;ready=false;
+  }
+  configured=hud.quality;
   view.setShadowingEnabled(hud.quality==2);
   view.setAntiAliasing(hud.quality==0?com.google.android.filament.View.AntiAliasing.NONE:com.google.android.filament.View.AntiAliasing.FXAA);
   android.util.DisplayMetrics metrics=new android.util.DisplayMetrics();
   getWindowManager().getDefaultDisplay().getRealMetrics(metrics);
-  int vh=Math.min(light()?324:hud.quality==0?405:hud.quality==1?540:720,Math.min(metrics.widthPixels,metrics.heightPixels));
+  int vh=Math.min(light()?324:hud.quality==1?540:720,Math.min(metrics.widthPixels,metrics.heightPixels));
   panel.getHolder().setFixedSize(vh*Math.max(metrics.widthPixels,metrics.heightPixels)/Math.min(metrics.widthPixels,metrics.heightPixels),vh);
  }
  @Override public void onBackPressed(){hud.back();}
@@ -155,6 +181,9 @@ public final class Main extends Activity implements SurfaceHolder.Callback,Chore
   if(chain==null||height==0)return;
   long t0=System.nanoTime(),cpu=profile?android.os.Debug.threadCpuTimeNanos():0;
   long delta=now-lastTime;
+  // Paused overlays do not need to drive a 3D frame every display tick.
+  if(ready&&frames>8&&hud.page!=Hud.PLAY&&hud.page!=Hud.LOAD&&hud.page!=Hud.CAMP
+    &&delta<125000000L)return;
   long interval=1000000000L/hud.cap;
   if(now+500000L<due)return;
   due=(due==0||now-due>interval?now:due)+interval;
@@ -171,7 +200,7 @@ public final class Main extends Activity implements SurfaceHolder.Callback,Chore
   boolean camp=hud.page==Hud.CAMP||hud.page==Hud.SETTINGS;
   stage.draw(game,dt,hud.style,camp,ready);
   camera.setProjection(camp?43:58-22*stage.zoom,(double)width/height,.09,light()?78:106,Camera.Fov.VERTICAL);
-  hud.invalidate();
+  if(hud.page!=Hud.CAMP||frames<9)hud.invalidate();
   long t3=System.nanoTime();
   if(renderer.beginFrame(chain,now)){
    renderer.render(view);renderer.endFrame();

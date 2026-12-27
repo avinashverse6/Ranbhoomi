@@ -76,14 +76,20 @@ final class Hud extends View {
  boolean control(String s,float offset,float y,float r,boolean active){
   float x=left?offset:W-offset;r*=.88f+.12f*scale;
   if(canvas==null)return hypot(tx-x,ty-y)<r+3;
-  dot(x,y,r+1,active?GOLD:0x8cffffff);dot(x,y,r,active?0xff99552b:0xe016292d);label(s,x,y,14,PAPER);return false;
+  p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.6f);dot(x,y,r+1,active?GOLD:0xb0ffffff);p.setStyle(Paint.Style.FILL);dot(x,y,r,active?0xe899552b:0xa016292d);label(s,x,y,14,PAPER);return false;
  }
  void map(float x,float y,float side,boolean full){
   Match g=app.game;Match.Unit h=g.hero;
-  float unit=side/2000,u=x+side/2,v=y+side/2;
+  float unit=side/(full?2000:320),u=x+side/2,v=y+side/2;
+  if(!full){u-=h.x*unit;v+=h.z*unit;}
   box(x-2,y-2,side+4,side+4,INK);
-  canvas.drawBitmap(chart,null,new RectF(x,y,x+side,y+side),p);
   canvas.save();canvas.clipRect(x,y,x+side,y+side);
+  canvas.drawBitmap(chart,null,new RectF(u-1000*unit,v-1000*unit,u+1000*unit,v+1000*unit),p);
+  if(!full){
+   for(Match.Item it:g.loot)if(it.live&&it.kind==7&&h.dist(it.x,it.z)<220)
+    dot(u+it.x*unit,v-it.z*unit,3,GOLD);
+   label("N",x+side/2,y+10,12,PAPER);
+  }
   float cx=u+g.cx*unit,cz=v-g.cz*unit;
   p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2);dot(cx,cz,g.radius*unit,MINT);p.setStyle(Paint.Style.FILL);dot(cx,cz,3,MINT);
   for(int[] b:Basin.bridges)line(u+(b[0]-57)*unit,v-b[1]*unit,u+(b[0]+57)*unit,v-b[1]*unit,3,GOLD);
@@ -110,9 +116,9 @@ final class Hud extends View {
     label("DHARA",x+149,82,46,GOLD);label("VALLEY     /     SURVIVAL",x+149,126,16,PAPER);
     label("Wins "+wins+"    Matches "+played+"    Best "+best,x+149,480,14,MINT);
    }
-   if(button("Outfit    /    "+cast[style],x,158,298,46,false)){style=(style+1)%3;save();}
-   if(button("Start    /    "+Basin.names[site],x,212,298,46,false)){site=(site+1)%9;save();}
-   if(button(sizes[count]+" rivals"+(count==2?"  (experimental)":""),x,266,298,46,false)){count=(count+1)%3;save();}
+   if(button("Outfit    /    "+cast[style],x,158,298,46,false)){style=(style+1)%3;save();invalidate();}
+   if(button("Start    /    "+Basin.names[site],x,212,298,46,false)){site=(site+1)%9;save();invalidate();}
+   if(button(sizes[count]+" rivals"+(count==2?"  (experimental)":""),x,266,298,46,false)){count=(count+1)%3;save();invalidate();}
    if(button("Controls & display",x,320,298,46,false))enter(SETTINGS);
    if(button("ENTER VALLEY",x,388,298,62,true))start();
    return;
@@ -192,7 +198,7 @@ final class Hud extends View {
   float angle=(float)atan2(px-h.x,pz-h.z)-g.yaw;
   box(C-144,12,288,62,INK);
   label(g.alive+" ALIVE     "+h.kills+" OUT     "+(int)g.time/60+":"+((int)g.time%60<10?"0":"")+(int)g.time%60,C,30,17,PAPER);
-  if(h.dist(px,pz)<3)label((g.marked?"Marker reached":"Inside refuge")+"   /   Radius "+(int)g.radius+"m",C,57,14,MINT);
+  if(!danger&&(!g.marked||h.dist(px,pz)<3))label((g.marked?"Marker reached":"Inside refuge")+"   /   Radius "+(int)g.radius+"m",C,57,14,MINT);
   else label((danger?"OUTSIDE":g.marked?"Marker":"Refuge")+"   "+(cos(angle)>.94?"Ahead":sin(angle)>0?"Right":"Left")+" "+(int)h.dist(px,pz)+"m   R "+(int)g.radius,C,57,14,danger?RED:MINT);
   if(stats){box(12,142,100,29,INK);label(fps+" submit/s",62,156,14,MINT);}
   if(g.time<45){box(C-96,79,192,25,INK);label("Circle closes in "+(int)ceil(45-g.time)+"s",C,91,14,GOLD);}

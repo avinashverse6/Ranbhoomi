@@ -25,3 +25,7 @@ District file reads run on one worker. Filament updates and entity attachment st
 ## 0.3.1 performance study
 
 Light targets 324 lines for the world while preserving native UI. It uses the 10,763-triangle travel outfit with named joint remapping, lighter material inputs and tighter prop visibility. Balanced and Detail retain the full Courier. The travel mesh shares the existing character credits. The emulator benchmark compares the 0.3.0 Light configuration and the new profile using the same seed and camera before recording input. Submission timing is separate from SurfaceFlinger presentation. Scene renderables are not GPU draw calls. Neither metric predicts phone performance.
+
+## 0.3.2 presentation and material comparison
+
+Light uses terrain colour baked into local tile maps and simpler foliage shading. Structures, equipment and actors stay dynamically lit. The x86 benchmark compares static materials at identical 324-line resolution with the same player LOD. It isolates one shading change, and is not a phone performance test. The corner map now follows a 320 m area around the player. Tap it to access the full valley. Character heading follows movement outside of aiming or action. The camera retracts on contact and returns gradually. These changes do not implement foot IK.

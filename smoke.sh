@@ -20,7 +20,7 @@ for i in {1..100};do [ "$(timeout 5 adb shell getprop sys.boot_completed | tr -d
 timeout 10 adb shell input keyevent 82
 adb shell wm size 540x960
 timeout 160 adb install out/x86_64.apk
-# Paired camera and seed, same virtual device. Exclude screenrecord overhead.
+# Same 324-line camera, seed and meshes. Toggle only static material shading.
 for variant in reference light;do
  echo "BENCH $variant"
  adb shell am force-stop game.dhara

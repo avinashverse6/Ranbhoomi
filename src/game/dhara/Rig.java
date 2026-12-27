@@ -70,7 +70,7 @@ final class Rig {
     }
     boolean detailed=i==0||d<15||(u.attack>0&&d<34);
     boolean moving=u.speed>.12f&&!u.riding;
-    if(moving&&hud.page==Hud.PLAY)stride[i]+=dt*(u.speed<=2.4f?u.speed/.98f:u.speed/2.57f);
+    if(moving&&hud.page==Hud.PLAY)stride[i]+=dt*(u.speed<=2.4f?u.speed/1.28f:u.speed/4.65f);
     float face=u.yaw;
     if(i==0){
      if(!g.aim&&moving&&u.attack==0)face=(float)atan2(u.vx,u.vz);

@@ -1,0 +1,22 @@
+import numpy as np,struct
+for name in ['travel','courier']:
+ d=open('out/mobile/'+name+'.mesh','rb').read()
+ B,N,P=struct.unpack_from('<3I',d);i=12;clips={};parts=[]
+ for _ in range(N):
+  k=struct.unpack_from('<I',d,i)[0];i+=4
+  c=d[i:i+k].decode();i+=k
+  t=struct.unpack_from('<I',d,i)[0];i+=4
+  clips[c]=np.frombuffer(d,'<f',t*B*12,i).reshape(t,B,3,4);i+=t*B*48
+ for _ in range(P):
+  kind,flag,v,t,k=struct.unpack_from('<5I',d,i);i+=44+k
+  if not flag:parts.append(np.frombuffer(d,'<f',v*20,i).reshape(v,20))
+  i+=v*80+t*4
+ v=np.concatenate(parts);v=v[(v[:,1]<.17)&(v[:,0]>0)]
+ for clip in ('Walk','Run'):
+  a=clips[clip]
+  pts=((a[:,v[:,12:16].astype(int)]*np.c_[v[:,:3],np.ones(len(v))][None,:,None,None,:]).sum(4)*v[None,:,16:20,None]).sum(2)
+  y=pts[:,:,1].min(1);z=pts[:,:,2].mean(1)
+  print(name,clip,'foot height',y[::4].round(2),'z',z[::4].round(2),'loop',np.max(abs(pts[0]-pts[-1])))
+  assert np.max(abs(pts[0]-pts[-1]))<.002 and y.min()>=-.001 and y.max()>.05
+  if clip=='Run':assert abs(z[0]-z[8]-4.65*.2)<.08
+  else:assert abs(z[0]-z[16]-1.28*.4)<.06

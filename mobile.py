@@ -1,5 +1,5 @@
 """Bake skinned poses and interleaved draw buffers from project glTF, never game logic."""
-import apparel
+import apparel,gait
 import numpy as np,struct,json,io,hashlib,shutil
 from pathlib import Path
 from PIL import Image,ImageFilter
@@ -87,7 +87,11 @@ def model(path):
    if 'baseColorTexture' in pbr:
     src=g['images'][g['textures'][pbr['baseColorTexture']['index']]['source']]
     pixels=(A/src['uri']).read_bytes() if 'uri' in src else view(src['bufferView'])
-    if name in ('courier','travel') and 'normalTexture' in mat:
+    if name in ('courier','travel'):
+     key=mat['name']
+     if key in ('Skin','short04','male_casualsuit05','low-poly'):
+      pixels=Path('cast/'+key+('.png' if key=='short04' else '.jpg')).read_bytes()
+    if name in ('courier','travel') and 'normalTexture' in mat and mat['name']!='short04':
      normalImage=g['images'][g['textures'][mat['normalTexture']['index']]['source']]
      pixels=textile(pixels,view(normalImage['bufferView']),mat['name']=='Skin')
     tex=texture(pixels,name.isdigit() and 'uri' not in src)
@@ -159,16 +163,11 @@ def model(path):
    duration=max((float(t[0][-1]) for t in tracks.values()),default=.7)
    human=name in ('courier','travel')
    run=human and anim['name']=='Run'
-   frames=41 if run else max(2,round(duration*24)+1)
+   step=human and anim["name"] in ("Run","Walk")
+   frames=41 if step else max(2,round(duration*24)+1)
    keys=[]
    for time in np.linspace(0,duration,frames):
     cache={};phase=time/duration
-    # Resample each leg separately. The authored clip has eight planted frame
-    # intervals per side, preceded by one repeated key. Preserve all joint rotations.
-    def legclock(side):
-     t=(phase+side)%1
-     step=t/.265 if t<.265 else 1+(t-.265)/.735
-     return ((step*.5+side)%1*16+1)/17*duration
     expression={
      'CrescentArc':(13,-20,6),'BellRise':(-8,18,-6),
      'BowDraw':(5,-9,2),'ReedReach':(-10,15,-4)
@@ -186,7 +185,7 @@ def model(path):
      if run:
       bone=nodes[i].get('name','')
       local=duration*(1+phase*16)/17
-      if bone.startswith(('pelvis.','upperleg','lowerleg','foot.')):local=legclock(.5 if bone.endswith('.L') else 0)
+
      ts,vs=tracks[i,key];j=np.searchsorted(ts,local)
      if j==0:return vs[0]
      if j==len(ts):return vs[-1]
@@ -226,9 +225,9 @@ def model(path):
       cache[i]=world
      return cache[i]
     pose=np.array([joint(j)@inv[k] for k,j in enumerate(joints)]+[joint(j) for j in extra],dtype='<f')[:,:3,:]
-    if run:
-     # Ground correction uses deformed shoes, including all four skin weights.
-     lift=.063*np.sin(np.pi*max(0,(phase%.5-.265)/.235))
+    if step:
+     gait.transfer(pose,inv,[nodes[j]['name'] for j in joints],anim['name'],len(keys))
+     lift=.054*max(0.,np.sin(4*np.pi*(phase-.20))) if run else 0.
      pose[:,1,3]+=lift-floor_y(pose)
      assert abs(floor_y(pose)-lift)<.001
     if name=='travel' and anim['name'] in ('Idle','Walk','Run','Crouch'):

@@ -187,7 +187,7 @@ with (A/'placements').open('wb') as out:
 ground=grid['height']*.01
 gy,gx=np.gradient(ground,4)
 slope=np.hypot(gy,gx)
-sunlight.sky();sunlight.palette()
+sunlight.sky()
 def cell(i):
  m=Model();ix=i%20;iz=i//20
  Z,X=np.mgrid[iz*25:iz*25+26,ix*25:ix*25+26].reshape(2,-1)

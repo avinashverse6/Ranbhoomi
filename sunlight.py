@@ -34,45 +34,14 @@ def sky():
     mist=np.clip(1-elevation/.22,0,1)[:,:,None]
     color=color*(1-mist)+mist*[.48,.60,.68]
     out.write(np.uint8(np.dstack([color,o])*255).tobytes())
-def scan(name,scale,tone):
- im=Image.open(D/(name+'.jpg')).convert('RGB').resize((scale,scale))
- a=np.array(im,dtype='f')
- return Image.fromarray(np.uint8(np.clip(a/a.mean((0,1))*tone,0,255)))
-def repeat(im,n):
- return Image.fromarray(np.tile(np.asarray(im),(n,n,1)))
-def palette():
- global layers
- layers={}
- for res in (256,):
-  layers[res]=[repeat(scan(file,res//count,color),count) for file,count,color in [
-   ('grass_ground',16 if res>=1024 else 8,[113,126,68]),('grass_path_2',8,[156,121,83]),
-   ('ganges_river_pebbles',8,[153,143,119]),('rocky_terrain_02',4,[120,115,103]),
-   ('brown_mud_03',16 if res>=1024 else 8,[129,102,63])]]
 def paint(grid,ground,slope,i,objects):
  z,x=divmod(i,20);sub=np.s_[z*25:z*25+26,x*25:x*25+26]
  tile=grid[sub];h=ground[sub];k=tile['surface']
  res=256
- meadow,track,shore,stone,tilled=layers[res]
  def mask(a):
   im=Image.fromarray(np.uint8(np.clip(a*255.,0,255)))
   return im.resize((res,res),Image.Resampling.BICUBIC,box=(.5,.5,25.5,25.5))
- layer=Image.composite(tilled,meadow,mask(k>1))
- layer.paste(stone,(0,0),mask((slope[sub]-.14)*3.6))
- layer.paste(shore,(0,0),mask((2.2-h)*.65))
  road=mask(k==1)
- layer.paste(track,(0,0),road)
- # Fine gravel and soil flecks follow the coarse road spline and field survey.
- rng=np.random.default_rng(119+i)
- noise=rng.normal(0,11,(res,res)).astype('f')
- detail=Image.fromarray(np.clip(noise+128,0,255).astype('B'))
- layer=ImageChops.add(layer,detail.convert("RGB"),1,-128)
- if res==2048:
-  # Fine worn road edges; isolated stones are local to travelled ground.
-  draw=ImageDraw.Draw(layer)
-  for u,v in rng.integers(3,res-4,(9000,2)):
-   if road.getpixel((u,v))<120:continue
-   r=int(rng.integers(1,4));c=tuple(int(q) for q in rng.uniform(.65,1.25)*np.array([149,131,110]))
-   draw.ellipse((u-r,v-1,u+r,v+1),fill=c)
  # Static occlusion, projected from the same per-object footprint on both sides of a tile seam.
  light=Image.new('L',(400,400),255);draw=ImageDraw.Draw(light)
  for zz in range(max(z-1,0),min(z+2,20)):
@@ -90,7 +59,6 @@ def paint(grid,ground,slope,i,objects):
       U=u+height*2.5*f;V=v+height*1.6*f
       draw.polygon([(U+4*(w*j*cos(a)-d*l*sin(a)),V+4*(w*j*sin(a)+d*l*cos(a))) for j,l in ((-1,-1),(-1,1),(1,1),(1,-1))],fill=int(146+51*f))
     elif kind in (2,5):draw.ellipse((u-w*5,v-d*5,u+w*5,v+d*5),fill=159)
- layer=ImageChops.multiply(layer,light.filter(ImageFilter.GaussianBlur(1.8)).resize((res,res)).convert("RGB"))
  buf=io.BytesIO();Image.merge('RGB',(road,mask(k>1),light.resize((res,res)))).save(buf,format='PNG')
  return buf.getvalue()
 def foliage(im):

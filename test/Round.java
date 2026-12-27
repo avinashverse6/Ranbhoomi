@@ -9,6 +9,7 @@ public class Round {
    int local=0;
    for(int i=1;i<80;i++)if(g.hero.dist(g.units[i].x,g.units[i].z)<120)local++;
    assert local>=3:site+" near "+local;
+   Match pace=new Match(b,71,site,79);for(int tick=0;tick<23*60;tick++)pace.tick(1f/60);System.out.println("Site "+site+" alive at 23s "+pace.alive);assert pace.alive>=40;
    for(Match.Unit a:g.units)assert !b.blocked(a.x,a.z,.38f)&&!b.wet(a.x,a.z);
    for(Match.Item p:g.loot)assert !b.blocked(p.x,p.z,.38f)&&!b.wet(p.x,p.z);
    Match.Unit h=g.hero;g.take(h,g.nearest(h,2.78f));assert h.weapon==3&&h.other==0;
@@ -31,7 +32,7 @@ public class Round {
   for(int j=0;j<200&&!g.over();j++)g.tick(1f/60);
   assert g.won()&&g.hero.kills==1;
   int wins=0,loss=0,kills=0;
-  for(int bots:new int[]{5,15,30,79})for(int seed=0;seed<6;seed++){
+  for(int bots:new int[]{5,15,30,79})for(int seed=0;seed<(bots==79?18:6);seed++){
    g=new Match(b,seed*4159+31,seed%3,bots);
    Match.Unit h=g.hero;g.take(h,g.nearest(h,2.7f));
    for(int tick=0;tick<340*60&&!g.over();tick++){

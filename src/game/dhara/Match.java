@@ -38,7 +38,7 @@ final class Match {
  final Unit[] units;final Unit hero;
  int alive,seed;float cx,cz,radius=1600,time,accum;
  float feedback;boolean eliminated;
- float moveX,moveZ,yaw,pitch=.21f,markX,markZ;
+ float moveX,moveZ,yaw,pitch=.264f,markX,markZ;
  boolean aim,fire,sprint,marked;
  Item cart;
  Match(Basin b,int seed,int site,int bots){
@@ -48,7 +48,7 @@ final class Match {
   for(int i=0;i<units.length;i++){
    float[] p=Basin.sites[(site+i)%9];
    if(i==1)p=Basin.sites[site];
-   float r=i==0?0:i==1?72:i<9?16:32+(i*31)%84;
+   float r=i==0?0:i==1?72:i<9?16:i<28?48+(i*31)%68:132+(i*47)%195;
    Item point=clear(p[0]+r*sinf(i*2.4f),p[1]+r*cosf(i*2.4f),0,0);
    units[i]=new Unit(point.x,point.z,i%4);units[i].think=(i%17)*.016f;
    units[i].motionTime=-(i%9)/60f;
@@ -187,14 +187,14 @@ final class Match {
   if(a.x*cx<0&&sign*(a.x-gate[0])<0){a.tx=gate[0]-sign*60;a.tz=gate[1];}
  }
  void decide(Unit a,int index){
-  a.target=-1;float d=102;
+  a.target=-1;float d=time<45?23+time*.68f:time<120?57:102;
   for(int j=0;j<units.length;j++){
    Unit u=units[j];if(u==a||u.hp<=0)continue;
    float range=a.dist(u.x,u.z);
    if(range<d&&(!u.low||range<36)&&(u!=hero||time>24||range<15)&&visible(a,u.x,u.z)){a.target=j;d=range;}
   }
   if(a.hp<56&&d>12)a.remedy();
-  if(a.dist(cx,cz)>radius-26||a.dist(cx,cz)>145&&time>36&&d>42){
+  if(a.dist(cx,cz)>radius-26||a.dist(cx,cz)>145&&time>86&&d>42){
    a.target=-1;route(a);return;
   }
   if(a.target>=0){
@@ -202,8 +202,9 @@ final class Match {
    if(a.other>=0&&((d>7&&a.other==3&&a.arrows>0)||(a.weapon==3&&(d<3||a.arrows==0))))a.swap();
    return;
   }
-  Item p=time<38?nearest(a,54):null;
+  Item p=time<85?nearest(a,54):null;
   if(p!=null){a.tx=p.x;a.tz=p.z;if(a.dist(p.x,p.z)<2.6)take(a,p);}
+  else if(time<70){float t=index*1.83f;a.tx=a.x+15*sinf(t);a.tz=a.z+15*cosf(t);}
   else if(a.dist(cx,cz)>140)route(a);
   else {float t=index*2.37f+time*.032f;a.tx=cx+min(90,radius*.44f)*sinf(t);a.tz=cz+min(90,radius*.44f)*cosf(t);}
  }

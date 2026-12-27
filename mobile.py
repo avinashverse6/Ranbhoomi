@@ -4,6 +4,9 @@ from pathlib import Path
 from PIL import Image
 A=Path('assets');M=Path('out/mobile');M.mkdir(parents=True,exist_ok=True)
 for name in ('basin','placements','Notices.txt'):shutil.copyfile(A/name,M/name)
+sky=np.fromfile(A/'sky',dtype=np.uint8).reshape(6,512,512,4)
+for i,face in enumerate(sky):
+ Image.fromarray(face[:,:,:3]).save(M/('sky'+str(i)),'JPEG',quality=91)
 def pack(*v):return struct.pack('<'+'I'*len(v),*v)
 def string(s):return pack(len(s))+s.encode('ascii')
 def texture(data):

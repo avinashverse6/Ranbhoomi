@@ -1,55 +1,104 @@
 package game.dhara;
-import android.opengl.Matrix;
-import com.google.android.filament.TransformManager;
-import com.google.android.filament.gltfio.FilamentInstance;
 import static java.lang.Math.*;
+import android.opengl.Matrix;
 
+/** UI-owned state copied into a frame before ownership passes to GL. */
 final class Rig {
- final FilamentInstance body;
- final TransformManager tm;
- final float[][] rest=new float[11][16];
- final float[] m=new float[16],world=new float[16];
- final int[] joints;
- float stride,swing,run,crouch,ranged,seat;
- Rig(FilamentInstance actor,TransformManager tm){
-  this.tm=tm;body=actor;joints=actor.getJointsAt(0);
-  for(int i=0;i<11;i++){
-   joints[i]=tm.getInstance(joints[i]);tm.getTransform(joints[i],rest[i]);
-  }
+ static final String[] rides={"Mare","Tusker","Rath"},bots={"Scout","Runner","Elder"};
+ static final String[] gear={"gear0","gear1","gear2","gear3","gear4","gear5","gear6","gear7","gear8"};
+ static final String[] action={"CrescentArc","ReedReach","BellRise","BowDraw"};
+ static final float[] seats={1.618f,2.728f,1.006f};
+ static class Draw {
+  String name,clip;float x,y,z,yaw,scale,phase;int item,index;
+  void animate(String name,float p,int equipped,int slot){clip=name;phase=p;item=equipped;index=slot;}
  }
- void bend(int i,float x,float y,float z){
-  System.arraycopy(rest[i],0,m,0,16);
-  Matrix.rotateM(m,0,y,0,1,0);Matrix.rotateM(m,0,x,1,0,0);Matrix.rotateM(m,0,z,0,0,1);
-  tm.setTransform(joints[i],m);
+ final Draw[] list=new Draw[512];int count,quality,tile,style;
+ Match source;boolean camp;
+ final float[] view=new float[16];
+ float hx,hz,dx,dz,fov;
+ Rig(){for(int i=0;i<list.length;i++)list[i]=new Draw();}
+ Draw add(String name,float x,float y,float z,float yaw,float scale){
+  Draw p=list[count++];p.name=name;p.x=x;p.y=y;p.z=z;p.yaw=yaw;p.scale=scale;p.clip=null;p.item=-1;p.index=-1;return p;
  }
- void pose(float t,float dt,float speed,float jump,boolean seated,boolean low,boolean bow,float attack,int prop,int style){
-  float f=1-(float)exp(-12*dt);
-  seat+=((seated?1:0)-seat)*f;
-  if(seated)speed=0;
-  stride+=(min(speed/4,1)-stride)*f;run+=(max(0,min(1,(speed-4)/4))-run)*f;
-  crouch+=((low?1:0)-crouch)*f;ranged+=((bow?1:0)-ranged)*f;
-  swing+=dt*speed*(2.76f-run*.86f);
-  float airborne=min(1,jump*3),phase=stride*(float)sin(swing)*(1-.75f*airborne);
-  float hit=(float)sin(PI*min(1,attack/.36f)),breath=(float)sin(t*2.32);
-  bend(10,-8*run-17*crouch-breath,phase*9+hit*17+breath*.94f,phase*2);
-  bend(9,7*run+14*crouch+.8f*breath,-phase*7-hit*10+2*(float)sin(t*.69),-phase*2);
-  for(int side=-1;side<=1;side+=2){
-   int hip=side<0?1:2;
-   float leg=phase*side*(27+run*13);
-   bend(hip,-leg+82*seat+44*crouch+airborne*(side>0?48:18),0,-side*(6-19*seat));
-   bend(hip+4,-max(0,(float)cos(swing)*side)*stride*(26+run*33)-seat*98-crouch*84-airborne*40,0,0);
-   float hand=side>0?3+hit*56:1+16*hit;hand+=seat*47;
-   bend(hip+2,(leg*(side>0?.37f:.69f)+hand)*(1-ranged)+ranged*(side>0?53:62),
-     side>0?-10+hit*39:0,-side*(31-6*run));
-   bend(hip+6,(side>0?10+15*stride+hit*14:18+30*stride)*(1-ranged)+ranged*(side>0?59-28*hit:15),0,0);
-  }
-  body.getAnimator().updateBoneMatrices();
-  if(prop!=0){
-   tm.getWorldTransform(joints[8],world);
-   float sx=style==1?.885f:style==2?1.119f:1,sy=style==1?.953f:style==2?1.028f:1,sz=style==1?.899f:style==2?1.094f:1;
-   Matrix.translateM(world,0,.49f*sx-.3525f,1.08f*sy-1.267f,-.233f*sz-.009f);
-   Matrix.rotateM(world,0,31.8f,0,1,0);Matrix.rotateM(world,0,-71.8f,1,0,0);
-   tm.setTransform(tm.getInstance(prop),world);
+ boolean visible(float x,float z,float range){
+  float a=x-hx,b=z-hz,r=a*a+b*b;
+  return r<range*range&&(r<100||a*dx+b*dz+7>.39f*sqrt(r));
+ }
+ void ride(int k,float x,float y,float z,float yaw,float speed,float clock){
+  float ahead=k==2?2.8f:0;
+  String clip=speed<.2f?"Rest":k!=1&&speed>7?"Trot":"Walk";
+  add(rides[k],x+ahead*Match.sinf(yaw),y,z+ahead*Match.cosf(yaw),yaw+3.141593f,1)
+    .animate(clip,clock*(speed>7?1.5f:speed>.2f?.94f:.45f),-1,-1);
+ }
+ static final class Motion {
+  final float[] stride=new float[80];
+  float heading,clock,ground,arm=1,zoom;
+  long last;Match old;
+  final Districts districts;
+  Motion(Main app){districts=new Districts(app.bytes("placements"));}
+  void capture(Rig f,Match g,Hud hud,long now){
+   float dt=min(.15f,(now-last)*1e-9f);last=now;
+   Match.Unit h=g.hero;
+   f.style=hud.style;f.source=g;f.count=0;f.hx=h.x;f.hz=h.z;f.quality=hud.quality;
+   f.camp=hud.page==Hud.CAMP||hud.page==Hud.SETTINGS;
+   f.tile=Districts.cell(h.x,h.z);
+   f.dx=Match.sinf(g.yaw);f.dz=Match.cosf(g.yaw);
+   if(g!=old){old=g;ground=g.b.floor(h.x,h.z);arm=1;heading=g.yaw;zoom=clock=0;}
+   if(hud.page==Hud.PLAY||f.camp)clock+=dt;
+   for(int i=0;i<(f.camp?1:g.units.length);i++){
+    Match.Unit u=g.units[i];float d=u.dist(h.x,h.z);
+    if(u.hp<=0&&i!=0||i!=0&&!f.visible(u.x,u.z,84))continue;
+    float y=g.b.floor(u.x,u.z);
+    if(d<22)f.add("gear8",u.x,y+.045f,u.z,u.yaw,u.riding?2.2f:1);
+    if(u.riding)f.ride(u.mount,u.x,y,u.z,u.yaw,u.speed,clock);
+    if(u.attack>.16f&&u.weapon==3){
+     float t=1-(u.attack-.16f)*5,x=u.x+t*(u.shotX-u.x),z=u.z+t*(u.shotZ-u.z);
+     f.add("gear4",x,y+1.35f+t*(g.b.floor(u.shotX,u.shotZ)-y)+1.8f*t*(1-t),z,u.yaw,.7f);
+    }
+    boolean detailed=i==0||d<12;
+    boolean moving=u.speed>.12f&&!u.riding;
+    if(moving&&hud.page==Hud.PLAY)stride[i]+=dt*min(2.2f,u.speed<=2?u.speed/.94f:1.18f+.117f*u.speed);
+    float face=u.yaw;
+    if(i==0){
+     if(!g.aim&&moving&&u.attack==0)face+=(float)atan2(g.moveX,g.moveZ);
+     heading+=(float)atan2(sin(face-heading),cos(face-heading))*(1-(float)exp(-dt*(u.attack>0?30:15)));
+     face=f.camp?-.05f:u.riding?u.yaw:heading;
+    }
+    if(detailed){
+     String clip=f.camp?"Idle":u.riding?"Seated":u.attack>0?action[u.weapon]:u.jump>.01?"JumpLand":u.low&&!moving?"Crouch":moving?(u.speed>2?"Run":"Walk"):"Idle";
+     float phase=u.attack>0?min(.998f,1-u.attack/.36f):u.jump>0?min(.998f,(5-u.vy)/10):moving?stride[i]:clock*.5f;
+     float height=y+u.jump+(u.riding?seats[u.mount]-.37f:u.low&&moving?-.13f:0);
+     Draw p=f.add(i==0&&(f.camp||hud.quality==2)?"courier":"travel",u.x,height,u.z,face+3.141593f,1);
+     p.animate(clip,phase,u.riding?-1:u.weapon,i);
+    }else{
+     f.add(bots[i%3],u.x,y,u.z,u.yaw,1).animate(moving?"Run":"Idle",stride[i],-1,i);
+     if(d<34)f.add(gear[u.weapon],u.x+.36f*Match.cosf(u.yaw),y+.93f,u.z-.36f*Match.sinf(u.yaw),u.yaw,1);
+    }
+   }
+   districts.add(f,h.x,h.z,hud.quality);
+   if(!f.camp){
+    int budget=26;
+    for(Match.Item it:g.loot)if(it.live&&f.visible(it.x,it.z,it.kind==7?38:22)){
+     float floor=g.b.floor(it.x,it.z);
+     if(it.kind==7){f.ride(it.rank,it.x,floor,it.z,1.1f,0,clock);continue;}
+     if(h.dist(it.x,it.z)<.62f||budget<=0)continue;
+     f.add(gear[it.kind],it.x,floor+(it.kind==3?.72f:it.kind<4?.29f:.21f),it.z,it.x+it.z,it.kind<4?1:1.35f);budget--;
+    }
+   }
+   float floor=g.b.floor(h.x,h.z);ground+=(floor-ground)*(1-(float)exp(-dt*16));
+   float y=max(floor-.16f,ground)+h.jump+(h.low?1.21f:h.riding?seats[h.mount]+.7f:1.4f);
+   if(f.camp){f.fov=43;Matrix.setLookAtM(f.view,0,h.x-.61f,y+.13f,-h.z-2.89f,h.x-.61f,y-.48f,-h.z,0,1,0);return;}
+   zoom+=((g.aim?1:0)-zoom)*min(1,dt*12);f.fov=58-22*zoom;
+   float dx=f.dx,dz=f.dz,length=(h.riding?6.8f:3.85f)-zoom*1.9f;
+   float back=length*Match.cosf(g.pitch),ox=-dx*back+.46f*dz,oz=-dz*back-.46f*dx,oy=length*Match.sinf(g.pitch),k=.05f;
+   for(int j=1;j<=24;j++){
+    float t=j/24f,x=h.x+t*ox,z=h.z+t*oz;
+    if(g.b.blocked(x,z,.13f)||g.b.floor(x,z)+.16f>y+t*oy)break;
+    k=t;
+   }
+   arm=k<arm?k:arm+(k-arm)*(1-(float)exp(-7*dt));
+   float x=h.x+arm*ox,z=h.z+arm*oz;
+   Matrix.setLookAtM(f.view,0,x,y+arm*oy,-z,x+dx,y+arm*oy-(float)tan(g.pitch),-z-dz,0,1,0);
   }
  }
 }

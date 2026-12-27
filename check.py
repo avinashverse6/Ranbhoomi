@@ -14,7 +14,7 @@ for path in Path("assets").glob("*.glb"):
    uri=image['uri']
    assert Path(uri).name==uri
    payload=(path.parent/uri).read_bytes()
-   assert uri=='tex-'+hashlib.sha256(payload).hexdigest()+('.png' if image['mimeType']=='image/png' else '.ktx2')
+   assert uri=='tex-'+hashlib.sha256(payload).hexdigest()+('.png' if image['mimeType']=='image/png' else '.jpg')
  def get(i):
   acc=g['accessors'][i];v=g['bufferViews'][acc['bufferView']]
   s=v['byteOffset'];a=np.frombuffer(data[s:s+v['byteLength']],{5126:'<f',5123:'<H',5121:'B',5125:'<I'}[acc['componentType']])

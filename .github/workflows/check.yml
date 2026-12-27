@@ -1,10 +1,10 @@
 name: Native Android check
 concurrency:
-  group: dhara-stream-check
+  group: valley-mobile-check
   cancel-in-progress: false
 on:
   push:
-    branches: [development/dhara-stream]
+    branches: [development/valley-mobile]
 permissions:
   contents: read
 jobs:
@@ -20,40 +20,29 @@ jobs:
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
           python3.12 -m venv out/venv
           out/venv/bin/pip install --only-binary=:all: --require-hashes -r requirements.txt
-          bash ktx.sh
           out/venv/bin/python pack.py
+          out/venv/bin/python mobile.py
           out/venv/bin/python check.py
           javac -d out/tests src/game/dhara/{Match,Basin}.java test/*.java
           java -ea -cp out/tests game.dhara.Survey
           java -ea -cp out/tests game.dhara.Round
+          java -ea -cp out/tests game.dhara.Crowd
           bash build.sh
       - run: bash smoke.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: Dhara-armv7
-          path: |
-            out/armeabi-v7a.apk
-            out/armeabi-v7a.sha256
-          retention-days: 14
-          if-no-files-found: error
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: Dhara-arm64
-          path: |
-            out/arm64-v8a.apk
-            out/arm64-v8a.sha256
-          retention-days: 14
-          if-no-files-found: error
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
         with:
           name: Dhara-emulator-preview
           path: |
-            out/frame.png
-            out/match.png
-            out/after.png
-            out/reference.png
-            out/light.png
+            out/*.png
             out/*.txt
             out/traverse.mp4
+          retention-days: 7
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Dhara-universal-QA
+          path: |
+            out/Dhara.apk
+            out/Dhara.sha256
           retention-days: 14
           if-no-files-found: error

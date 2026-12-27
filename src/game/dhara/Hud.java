@@ -9,7 +9,7 @@ import static java.lang.Math.*;
 final class Hud extends View {
  static final int CAMP=0,LOAD=1,PLAY=2,PAUSE=3,MAP=4,BAG=5,END=6,SETTINGS=7;
  static final int INK=0xe2132429,GOLD=0xffedba6c,MINT=0xff63daca,PAPER=0xfff5f0da,RED=0xffed735b;
- static final String[] cast={"Courier","Tara","Reva"},ranks={"Common","Rare","Epic","Legendary"};
+ static final String[] cast={"Courier","Indigo","Ochre"},ranks={"Common","Rare","Epic","Legendary"};
  static final int[] sizes={5,15,30,79},rates={30,60,90,120};
  final Main app;final SharedPreferences prefs;final Paint p=new Paint(3);
  final Bitmap chart=Bitmap.createBitmap(501,501,Bitmap.Config.ARGB_8888);
@@ -38,7 +38,7 @@ final class Hud extends View {
   float hz=app.getWindowManager().getDefaultDisplay().getRefreshRate();
   return rate==30||abs(hz-rate*round(hz/rate))<1&&hz>=rate-.5f;
  }
- void save(){
+ void save(){invalidate();
   prefs.edit().putInt("quality",quality).putInt("style",style).putInt("site",site).putInt("count",count).putInt("cap",cap)
     .putInt("scale",scale).putBoolean("stats",stats).putInt("sensitivity",sensitivity).putBoolean("left",left)
     .putInt("played",played).putInt("wins",wins).putInt("best",best).apply();
@@ -118,7 +118,7 @@ final class Hud extends View {
     label("DHARA",x+149,82,46,GOLD);label("VALLEY     /     SURVIVAL",x+149,126,16,PAPER);
     label("Wins "+wins+"    Matches "+played+"    Best "+best,x+149,480,14,MINT);
    }
-   if(button("Outfit    /    "+cast[style],x,158,298,46,false)){style=(style+1)%3;save();invalidate();}
+   if(button("Palette    /    "+cast[style],x,158,298,46,false)){style=(style+1)%3;save();invalidate();}
    if(button("Start    /    "+Basin.names[site],x,212,298,46,false)){site=(site+1)%9;save();invalidate();}
    if(button((sizes[count]+1)+" participants",x,266,298,46,false)){count=(count+1)%sizes.length;save();invalidate();}
    if(button("Controls & display",x,320,298,46,false))enter(SETTINGS);
@@ -147,9 +147,9 @@ final class Hud extends View {
     if(row("Frame cap    "+cap,3,false)){
      for(int i=1;i<=4;i++){int v=rates[((cap/30)-1+i)%4];if(supports(v)){cap=v;break;}}
     }
-    if(row("Submission meter    "+(stats?"On":"Off"),4,false))stats=!stats;
+    if(row("Render meter    "+(stats?"On":"Off"),4,false))stats=!stats;
     if(button("Render   "+(quality==0?"Low":quality==1?"Medium":"High"),C-146,421,292,45,false)){
-     quality=(quality+1)%3;app.configure();app.stage.districts.east=9000;
+     quality=(quality+1)%3;app.configure();
     }
     if(button("Save",C-146,473,292,46,true)){save();enter(CAMP);}
    }else if(page==PAUSE){
@@ -202,7 +202,7 @@ final class Hud extends View {
   label(g.alive+" ALIVE     "+h.kills+" OUT     "+(int)g.time/60+":"+((int)g.time%60<10?"0":"")+(int)g.time%60,C,30,17,PAPER);
   if(!danger&&(!g.marked||h.dist(px,pz)<3))label((g.marked?"Marker reached":"Inside refuge")+"   /   Radius "+(int)g.radius+"m",C,57,14,MINT);
   else label((danger?"OUTSIDE":g.marked?"Marker":"Refuge")+"   "+(cos(angle)>.94?"Ahead":sin(angle)>0?"Right":"Left")+" "+(int)h.dist(px,pz)+"m   R "+(int)g.radius,C,57,14,danger?RED:MINT);
-  if(stats){box(12,142,100,29,INK);label(fps+" submit/s",62,156,14,MINT);}
+  if(stats){box(12,142,100,29,INK);label(fps+" draws/s",62,156,14,MINT);}
   if(g.time<45){box(C-96,79,192,25,INK);label("Circle closes in "+(int)ceil(45-g.time)+"s",C,91,14,GOLD);}
   box(C-110,432,220,44,INK);
   label("HP "+(int)ceil(h.hp)+"     STA "+(int)ceil(h.energy)+(h.vest?"    VEST":""),C,443,13,PAPER);
@@ -250,6 +250,6 @@ final class Hud extends View {
     g.yaw+=(x-lx)*f;g.pitch=max(-.24f,min(.86f,g.pitch+(y-ly)*f));lx=x;ly=y;
    }
   }
-  return true;
+  invalidate();return true;
  }
 }

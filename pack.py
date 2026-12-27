@@ -10,7 +10,7 @@ def packed(fmt,*args):return struct.pack('<'+fmt,*args)
 textures={}
 import hashlib
 def shared(data):
- name='tex-'+hashlib.sha256(data).hexdigest()+('.png' if data.startswith(b'\x89PNG') else '.ktx2')
+ name='tex-'+hashlib.sha256(data).hexdigest()+('.png' if data.startswith(b'\x89PNG') else '.jpg')
  if not (A/name).exists(): (A/name).write_bytes(data)
  return name
 def texture(name,size):
@@ -24,16 +24,9 @@ def texture(name,size):
    image.paste((255,255,255),(0,0,32,32))
   elif name.endswith('jpg'):
    image=ImageEnhance.Color(image).enhance(.69).convert("RGB")
-   image=Image.blend(image,Image.new("RGB",image.size,"white"),.28)
+   image=ImageEnhance.Contrast(image).enhance(1.03)
   out=io.BytesIO();image.save(out,"PNG" if name.endswith("png") else "JPEG",quality=84)
-  if name.endswith('png'):
-   textures[name]=out.getvalue()
-  else:
-   src=Path("out")/(name+".png")
-   image=Image.frombytes("RGB",image.size,image.tobytes()).resize((size,size));image.save(src)
-   result=src.with_suffix(".ktx2")
-   subprocess.run(["out/k/bin/toktx","--t2","--assign_oetf","srgb","--assign_primaries","bt709","--genmipmap","--encode","etc1s","--qlevel","186","--threads","2",str(result),str(src)],check=True)
-   textures[name]=result.read_bytes()
+  textures[name]=out.getvalue()
  return textures[name]
 class Model:
  def __init__(self):
@@ -60,7 +53,7 @@ class Model:
    for col in f.T:np.add.at(n,col,normal)
   n=n/np.maximum(1.e-10,np.linalg.norm(n,axis=1)[:,None])
   n[np.linalg.norm(n,axis=1)<.9999]=[0,1,0]
-  rgb=np.clip((np.broadcast_to(c,(len(v),3))/255.)**1.8*255,1,255)
+  rgb=np.clip((np.broadcast_to(c,(len(v),3))/255.)**2.2*255,1,255)
   color=self.acc(np.column_stack((rgb,np.full(len(v),255))),'B')
   self.g['accessors'][color]['normalized']=True
   attrib=dict(POSITION=self.acc(v),NORMAL=self.acc(n),COLOR_0=color)
@@ -68,14 +61,11 @@ class Model:
   mat=dict(doubleSided=True,pbrMetallicRoughness=pbr)
   if tex:
    if isinstance(tex,bytes):
-    a=self.add('images',dict(bufferView=self.buffer(tex),mimeType='image/jpeg'));tex='atlas.png'
+    a=self.add('images',dict(bufferView=self.buffer(tex),mimeType='image/png'));tex='atlas.png'
    else:
     resolution=512 if 'fabric' in tex or 'Canopy' in tex or 'wall' in tex else 256
-    a=self.add('images',dict(uri=shared(texture(tex,resolution)),mimeType='image/png' if tex.endswith('png') else 'image/ktx2'))
-   if tex.endswith('png'):slot=dict(source=a)
-   else:
-    self.g['extensionsRequired']=self.g['extensionsUsed']=['KHR_texture_basisu']
-    slot=dict(extensions=dict(KHR_texture_basisu=dict(source=a)))
+    a=self.add('images',dict(uri=shared(texture(tex,resolution)),mimeType='image/png' if tex.endswith('png') else 'image/jpeg'))
+   slot=dict(source=a)
    pbr['baseColorTexture']=dict(index=self.add('textures',slot))
    attrib['TEXCOORD_0']=self.acc(uv)
   if alpha:mat.update(alphaMode='MASK',alphaCutoff=.33)

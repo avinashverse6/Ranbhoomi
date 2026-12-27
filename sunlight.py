@@ -43,15 +43,15 @@ def repeat(im,n):
 def palette():
  global layers
  layers={}
- for res in (1024,2048):
+ for res in (256,):
   layers[res]=[repeat(scan(file,res//count,color),count) for file,count,color in [
-   ('grass_ground',12 if res%12==0 else 8,[113,126,68]),('grass_path_2',8,[156,121,83]),
+   ('grass_ground',16 if res>=1024 else 8,[113,126,68]),('grass_path_2',8,[156,121,83]),
    ('ganges_river_pebbles',8,[153,143,119]),('rocky_terrain_02',4,[120,115,103]),
-   ('brown_mud_03',12 if res%12==0 else 8,[129,102,63])]]
+   ('brown_mud_03',16 if res>=1024 else 8,[129,102,63])]]
 def paint(grid,ground,slope,i,objects):
  z,x=divmod(i,20);sub=np.s_[z*25:z*25+26,x*25:x*25+26]
  tile=grid[sub];h=ground[sub];k=tile['surface']
- res=2048 if any(o[0] in (6,7,10) for o in objects[i]) or i in (166,146,173,174,233,234) else 1024
+ res=256
  meadow,track,shore,stone,tilled=layers[res]
  def mask(a):
   im=Image.fromarray(np.uint8(np.clip(a*255.,0,255)))
@@ -91,7 +91,7 @@ def paint(grid,ground,slope,i,objects):
       draw.polygon([(U+4*(w*j*cos(a)-d*l*sin(a)),V+4*(w*j*sin(a)+d*l*cos(a))) for j,l in ((-1,-1),(-1,1),(1,1),(1,-1))],fill=int(146+51*f))
     elif kind in (2,5):draw.ellipse((u-w*5,v-d*5,u+w*5,v+d*5),fill=159)
  layer=ImageChops.multiply(layer,light.filter(ImageFilter.GaussianBlur(1.8)).resize((res,res)).convert("RGB"))
- buf=io.BytesIO();layer.save(buf,format="JPEG",quality=86 if res==2048 else 79,subsampling=2)
+ buf=io.BytesIO();Image.merge('RGB',(road,mask(k>1),light.resize((res,res)))).save(buf,format='PNG')
  return buf.getvalue()
 def foliage(im):
  rgba=np.array(im.convert('RGBA'),float)

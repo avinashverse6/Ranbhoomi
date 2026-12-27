@@ -35,7 +35,7 @@ final class Stage implements GLSurfaceView.Renderer {
  static final String BONE="mat3x4 b=mat3x4(0.);for(int i=0;i<4;i++){int j=int(ids[i])*3;b+=weights[i]*mat3x4(rows[j],rows[j+1],rows[j+2]);}vec3 p=vec4(pos,1.)*b;vec3 n=vec4(normal,0.)*b;";
  static final String FS="precision highp float;in vec2 st;in vec4 color;in float fog;in vec3 world;in float slope;uniform sampler2D tex;uniform int kind;uniform vec3 dye;out vec4 result;";
  static final String SURFACE="void main(){vec4 a=texture(tex,st);if(kind==1&&a.a<.34)discard;vec3 c=a.rgb*color.rgb*dye;result=vec4(mix(c,vec3(.72,.79,.85),fog),a.a*color.a);}";
- static final String LAND="uniform sampler2D grass,soil,track,stone,shore;void main(){vec3 m=texture(tex,st).rgb;vec2 p=world.xz;vec2 dx=dFdx(p),dy=dFdy(p);vec3 c=mix(texture(grass,p*.21).rgb*vec3(.80,.96,.53),texture(soil,p*.17).rgb*vec3(.99,.77,.52),m.g);if(slope<.98)c=mix(c,textureGrad(stone,p*.13,dx*.13,dy*.13).rgb*.86,smoothstep(.02,.18,1.-slope));if(world.y<2.1)c=mix(c,textureGrad(shore,p*.22,dx*.22,dy*.22).rgb,1.-smoothstep(.1,2.1,world.y));if(m.r>.001)c=mix(c,textureGrad(track,p*.20,dx*.20,dy*.20).rgb*vec3(1.19,.94,.68),m.r);result=vec4(mix(c*color.rgb*m.b*1.22,vec3(.72,.79,.85),fog),1.);}";
+ static final String LAND="uniform sampler2D grass,soil,track,stone,shore;void main(){vec3 m=texture(tex,st).rgb;vec2 p=world.xz;vec3 c=mix(texture(grass,p*.21).rgb*vec3(.80,.96,.53),texture(soil,p*.17).rgb*vec3(.99,.77,.52),m.g);c=mix(c,texture(stone,p*.13).rgb*.86,smoothstep(.02,.18,1.-slope));c=mix(c,texture(shore,p*.22).rgb,1.-smoothstep(.1,2.1,world.y));c=mix(c,texture(track,p*.20).rgb*vec3(1.19,.94,.68),m.r);result=vec4(mix(c*color.rgb*m.b*1.22,vec3(.72,.79,.85),fog),1.);}";
  final class Program{
   int id,matrix,projection,kind,dye;
   Program(boolean skin,boolean land){
@@ -52,23 +52,6 @@ final class Stage implements GLSurfaceView.Renderer {
   int loc(String n){return glGetUniformLocation(id,n);}
  }
  Program basic,actor,land,active;
- int sky,skyView,skyTexture;
- void initSky(){
-  sky=glCreateProgram();
-  glAttachShader(sky,shader(GL_VERTEX_SHADER,"uniform mat4 inv;out vec3 ray;void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);ray=(inv*vec4(p,1.,1.)).xyz;gl_Position=vec4(p,1.,1.);}"));
-  glAttachShader(sky,shader(GL_FRAGMENT_SHADER,"precision mediump float;in highp vec3 ray;uniform samplerCube panorama;out vec4 result;void main(){vec3 c=texture(panorama,ray).rgb;result=vec4(mix(vec3(.72,.79,.85),c,smoothstep(0.,.23,normalize(ray).y)),1.);}"));
-  glLinkProgram(sky);int[] id=new int[1];glGetProgramiv(sky,GL_LINK_STATUS,id,0);
-  if(id[0]==0)throw new IllegalStateException(glGetProgramInfoLog(sky));
-  skyView=glGetUniformLocation(sky,"inv");
-  glGenTextures(1,id,0);skyTexture=id[0];glBindTexture(GL_TEXTURE_CUBE_MAP,skyTexture);
-  glTexParameteri(GL_TEXTURE_CUBE_MAP,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
- }
- void sky(Rig f){
-  System.arraycopy(f.view,0,model,0,16);model[12]=model[13]=model[14]=0;
-  Matrix.multiplyMM(vp,0,projection,0,model,0);Matrix.invertM(model,0,vp,0);
-  glUseProgram(sky);glUniformMatrix4fv(skyView,1,false,model,0);
-  glDisable(GL_DEPTH_TEST);glDrawArrays(GL_TRIANGLES,0,3);glEnable(GL_DEPTH_TEST);draws++;triangles++;
- }
  static final String[] scans={"grass_ground","brown_mud_03","grass_path_2","rocky_terrain_02","ganges_river_pebbles"};
  static final class Clip {int frames;float[] keys;}
  static final class Image {Bitmap bitmap;int id,refs;}
@@ -92,7 +75,6 @@ final class Stage implements GLSurfaceView.Renderer {
  Mesh read(String n){
   Mesh m=new Mesh();m.name=n;
   if(n.equals("ground")){
-   for(int i=0;i<6;i++)m.images.put("sky"+i,bitmap("sky"+i));
    for(String key:scans)m.images.put(key,bitmap(key));m.parts=new Part[0];return m;
   }
   ByteBuffer b=ByteBuffer.wrap(app.bytes(n+".mesh")).order(ByteOrder.LITTLE_ENDIAN);
@@ -128,9 +110,7 @@ final class Stage implements GLSurfaceView.Renderer {
  void upload(Mesh m){
   for(Map.Entry<String,Bitmap> e:m.images.entrySet()){
    Bitmap b=e.getValue();
-   if(e.getKey().startsWith("sky")){
-    GLUtils.texImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X+e.getKey().charAt(3)-48,0,b,0);
-   }else if(!images.containsKey(e.getKey())){
+   if(!images.containsKey(e.getKey())){
     int[] id=new int[1];glGenTextures(1,id,0);glBindTexture(GL_TEXTURE_2D,id[0]);
     GLUtils.texImage2D(GL_TEXTURE_2D,0,b,0);glGenerateMipmap(GL_TEXTURE_2D);
     Image t=new Image();t.id=id[0];images.put(e.getKey(),t);known.add(e.getKey());
@@ -158,7 +138,7 @@ final class Stage implements GLSurfaceView.Renderer {
  }
  public void onSurfaceCreated(GL10 gl,EGLConfig cfg){
   generation++;known.clear();queued.clear();loading.clear();images.clear();meshes.clear();ready=null;active=null;
-  initSky();basic=new Program(false,false);actor=new Program(true,false);land=new Program(false,true);
+  basic=new Program(false,false);actor=new Program(true,false);land=new Program(false,true);
   int[] id=new int[1];glGenBuffers(1,id,0);palette=id[0];glBindBuffer(GL_UNIFORM_BUFFER,palette);glBufferData(GL_UNIFORM_BUFFER,3840,null,GL_DYNAMIC_DRAW);glBindBufferBase(GL_UNIFORM_BUFFER,0,palette);
   glEnable(GL_DEPTH_TEST);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
   glClearColor(.72f,.79f,.85f,1);
@@ -252,7 +232,6 @@ final class Stage implements GLSurfaceView.Renderer {
   for(int i=0;i<scans.length;i++){glActiveTexture(GL_TEXTURE1+i);glBindTexture(GL_TEXTURE_2D,images.get(scans[i]).id);}
   glActiveTexture(GL_TEXTURE0);
   Matrix.perspectiveM(projection,0,f.fov,aspect,.09f,96);
-  sky(f);
   Matrix.multiplyMM(vp,0,projection,0,f.view,0);
   for(int i=0;i<size;i++)draw(region[i],null,false);
   for(int i=0;i<f.count;i++){

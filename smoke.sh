@@ -22,18 +22,21 @@ timeout 10 adb shell input keyevent 82
 adb shell wm size 540x960
 timeout 160 adb install out/Dhara.apk
 # Same seed and camera, 324-line reference then 450-line Low.
-for variant in reference light;do
+for variant in reference light medium high;do
+ tier=0
+ if [ "$variant" = medium ];then tier=1;fi
+ if [ "$variant" = high ];then tier=2;adb shell wm size 720x1280;sleep 1;fi
  echo "BENCH $variant"
  adb shell am force-stop game.dhara
  adb logcat -c
  ref=false
  if [ "$variant" = reference ];then ref=true;fi
- adb shell am start -W -n game.dhara/.Main --ez profile true --ez reference "$ref"
+ adb shell am start -W -n game.dhara/.Main --ez profile true --ei tier "$tier" --ez reference "$ref"
  for step in {1..60};do
   if adb logcat -d -s Dhara | grep FRAME_OK;then break;fi
   sleep 1
  done
- adb shell input tap 756 418
+ if [ "$tier" = 2 ];then adb shell input tap 1008 558;else adb shell input tap 756 418;fi
  for step in {1..60};do
   if adb logcat -d -s Dhara | grep 'PAGE 2';then break;fi
   sleep 1
@@ -51,14 +54,9 @@ for variant in reference light;do
  adb shell dumpsys meminfo game.dhara | grep TOTAL || true
  adb exec-out screencap -p >out/$variant.png
  out/venv/bin/python pixels.py out/$variant.png
- python3 - "$variant" <<'METRIC'
-import re,sys
-tag='out/'+sys.argv[1]
-stats=open(tag+'-layer.txt').read()
-layer=re.search(r'layerName = SurfaceView[^\n]*game.dhara(?:(?!layerName).)*?averageFPS = ([0-9.]+)',stats,re.S)
-assert layer and float(layer.group(1))>=8,'World layer presentation regression'
-print('Scene layer',sys.argv[1],layer.group(1))
-METRIC
+ python3 frames.py out/$variant-layer.txt
+ grep VIEW out/$variant-warm.txt
+ if [ "$tier" = 2 ];then adb shell am force-stop game.dhara;adb shell wm size 540x960;adb shell pm clear game.dhara;sleep 1;fi
  grep SAMPLE out/$variant.txt | tail -5
 done
 adb shell am force-stop game.dhara

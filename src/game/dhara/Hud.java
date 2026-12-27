@@ -218,6 +218,12 @@ final class Hud extends View {
   dot(x,y,59,0x88091c28);dot(x+g.moveX*49,y-g.moveZ*49,18,GOLD);
   line(C-8,270,C+8,270,2,PAPER);line(C,262,C,278,2,PAPER);
   if(g.feedback>0){
+   float pulse=1-g.feedback/.22f;
+   for(int i=0;i<7;i++){
+    float a=i*2.39996f+.3f,r=14+pulse*(21+i*2);
+    float sx=(float)cos(a),sy=(float)sin(a);
+    line(C+sx*r,270+sy*r,C+sx*(r+8*(1-pulse)),270+sy*(r+8*(1-pulse)),2,(GOLD&0xffffff)|((int)(215*(1-pulse))<<24));
+   }
    float distance=11+23*g.feedback;
    for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2)
     line(C+i*distance,270+j*distance,C+i*(distance+6),270+j*(distance+6),2.5f,g.eliminated?GOLD:PAPER);

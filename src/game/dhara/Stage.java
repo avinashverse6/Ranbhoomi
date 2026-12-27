@@ -31,11 +31,11 @@ final class Stage implements GLSurfaceView.Renderer {
  }
  static final String ATTR="layout(location=0) in vec3 pos; layout(location=1) in vec2 uv;layout(location=2) in vec4 tint;layout(location=3) in vec3 normal;uniform mat4 vp,model; out vec2 st;out vec4 color;out float fog;out vec3 world;out float slope;";
  static final String SKIN="layout(location=4) in vec4 ids;layout(location=5) in vec4 weights;layout(std140) uniform Palette{vec4 rows[240];};";
- static final String VS="vec4 w=model*vec4(p,1.);world=w.xyz;vec3 N=normalize(mat3(model)*n);slope=N.y;float a=.81+.32*max(0.,dot(N,vec3(-.55,.76,-.35)))+.09*N.y;color=vec4(tint.rgb*a,tint.a);gl_Position=vp*w;st=uv;fog=smoothstep(29.,92.,gl_Position.w);}";
+ static final String VS="vec4 w=model*vec4(p,1.);world=w.xyz;vec3 N=normalize(mat3(model)*n);slope=N.y;float a=.78+.42*max(0.,dot(N,vec3(-.64,.67,.38)))+.075*N.y;color=vec4(tint.rgb*a,tint.a);gl_Position=vp*w;st=uv;fog=smoothstep(29.,92.,gl_Position.w);}";
  static final String BONE="mat3x4 b=mat3x4(0.);for(int i=0;i<4;i++){int j=int(ids[i])*3;b+=weights[i]*mat3x4(rows[j],rows[j+1],rows[j+2]);}vec3 p=vec4(pos,1.)*b;vec3 n=vec4(normal,0.)*b;";
  static final String FS="precision highp float;in vec2 st;in vec4 color;in float fog;in vec3 world;in float slope;uniform sampler2D tex;uniform int kind;uniform vec3 dye;out vec4 result;";
- static final String SURFACE="void main(){vec4 a=texture(tex,st);if(kind==1&&a.a<.34)discard;vec3 c=a.rgb*color.rgb*dye;result=vec4(mix(c,vec3(.72,.79,.85),fog),a.a*color.a);}";
- static final String LAND="uniform sampler2D grass,soil,track,stone,shore;void main(){vec3 m=texture(tex,st).rgb;vec2 p=world.xz;vec3 c=mix(texture(grass,p*.21).rgb*vec3(.80,.96,.53),texture(soil,p*.17).rgb*vec3(.99,.77,.52),m.g);c=mix(c,texture(stone,p*.13).rgb*.86,smoothstep(.02,.18,1.-slope));c=mix(c,texture(shore,p*.22).rgb,1.-smoothstep(.1,2.1,world.y));c=mix(c,texture(track,p*.20).rgb*vec3(1.19,.94,.68),m.r);result=vec4(mix(c*color.rgb*m.b*1.22,vec3(.72,.79,.85),fog),1.);}";
+ static final String SURFACE="void main(){vec4 a=texture(tex,st);if(kind==4){result=a;return;}if(kind==1&&a.a<.34)discard;vec3 c=a.rgb*color.rgb*dye;result=vec4(mix(c,vec3(.76,.82,.86),fog),a.a*color.a);}";
+ static final String LAND="uniform sampler2D grass,soil,track,stone,shore;void main(){vec3 m=texture(tex,st).rgb;vec2 p=world.xz;vec3 c=mix(texture(grass,p*.21).rgb*vec3(.82,.89,.58),texture(soil,p*.17).rgb*vec3(.99,.77,.52),m.g);c=mix(c,texture(stone,p*.13).rgb*.86,smoothstep(.02,.18,1.-slope));c=mix(c,texture(shore,p*.22).rgb,1.-smoothstep(.1,2.1,world.y));c=mix(c,texture(track,p*.20).rgb*vec3(1.13,.96,.74),m.r);result=vec4(mix(c*color.rgb*m.b*1.13,vec3(.76,.82,.86),fog),1.);}";
  final class Program{
   int id,matrix,projection,kind,dye;
   Program(boolean skin,boolean land){
@@ -55,10 +55,10 @@ final class Stage implements GLSurfaceView.Renderer {
  static final String[] scans={"grass_ground","brown_mud_03","grass_path_2","rocky_terrain_02","ganges_river_pebbles"};
  static final class Clip {int frames;float[] keys;}
  static final class Image {Bitmap bitmap;int id,refs;}
- static final class Part {int kind,flag,count,vbo,ibo;String texture;ByteBuffer vertices,indices;}
+ static final class Part {int kind,flag,count,vbo,ibo;float[] box=new float[6];String texture;ByteBuffer vertices,indices;}
  static final class Mesh {
   String name;int bones;Part[] parts;final HashMap<String,Clip> clips=new HashMap<>();
-  final HashMap<String,Bitmap> images=new HashMap<>();
+  final HashSet<String> masks=new HashSet<>();final HashMap<String,Bitmap> images=new HashMap<>();
  }
  final Map<String,Image> images=new HashMap<>();
  final Map<String,Mesh> meshes=new HashMap<>();
@@ -84,8 +84,9 @@ final class Stage implements GLSurfaceView.Renderer {
    b.asFloatBuffer().get(c.keys);b.position(b.position()+c.keys.length*4);m.clips.put(key,c);
   }
   for(int i=0;i<m.parts.length;i++){
-   Part p=m.parts[i]=new Part();p.kind=b.getInt();p.flag=b.getInt();int size=b.getInt();p.count=b.getInt();p.texture=string(b);
+   Part p=m.parts[i]=new Part();p.kind=b.getInt();p.flag=b.getInt();int size=b.getInt();p.count=b.getInt();p.texture=string(b);for(int j=0;j<6;j++)p.box[j]=b.getFloat();
    p.vertices=chunk(b,size*(m.bones>0?80:48));p.indices=chunk(b,p.count*4);
+   if(p.kind==2)m.masks.add(p.texture);
    if(p.kind==2||!known.contains(p.texture)&&!m.images.containsKey(p.texture))m.images.put(p.texture,bitmap(p.texture));
   }
   if(b.hasRemaining())throw new IllegalStateException(n);return m;
@@ -112,7 +113,10 @@ final class Stage implements GLSurfaceView.Renderer {
    Bitmap b=e.getValue();
    if(!images.containsKey(e.getKey())){
     int[] id=new int[1];glGenTextures(1,id,0);glBindTexture(GL_TEXTURE_2D,id[0]);
-    GLUtils.texImage2D(GL_TEXTURE_2D,0,b,0);glGenerateMipmap(GL_TEXTURE_2D);
+    GLUtils.texImage2D(GL_TEXTURE_2D,0,b,0);
+    // Blend masks store smooth weights. Avoid per-cell GPU mip generation.
+    if(m.masks.contains(e.getKey()))glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+    else glGenerateMipmap(GL_TEXTURE_2D);
     Image t=new Image();t.id=id[0];images.put(e.getKey(),t);known.add(e.getKey());
    }
    b.recycle();
@@ -121,6 +125,7 @@ final class Stage implements GLSurfaceView.Renderer {
   for(Part p:m.parts){
    p.vbo=buffer(GL_ARRAY_BUFFER,p.vertices);p.ibo=buffer(GL_ELEMENT_ARRAY_BUFFER,p.indices);p.vertices=p.indices=null;
    Image t=images.get(p.texture);t.refs++;
+   if(p.kind==4){glBindTexture(GL_TEXTURE_2D,t.id);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);}
    if(p.kind==2){
     glBindTexture(GL_TEXTURE_2D,t.id);
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
@@ -141,7 +146,7 @@ final class Stage implements GLSurfaceView.Renderer {
   basic=new Program(false,false);actor=new Program(true,false);land=new Program(false,true);
   int[] id=new int[1];glGenBuffers(1,id,0);palette=id[0];glBindBuffer(GL_UNIFORM_BUFFER,palette);glBufferData(GL_UNIFORM_BUFFER,3840,null,GL_DYNAMIC_DRAW);glBindBufferBase(GL_UNIFORM_BUFFER,0,palette);
   glEnable(GL_DEPTH_TEST);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
-  glClearColor(.72f,.79f,.85f,1);
+  glClearColor(.76f,.82f,.86f,1);
   for(int i=0;i<4;i++)glEnableVertexAttribArray(i);
   Log.i("Dhara","GLES "+glGetString(GL_VERSION));
  }
@@ -159,7 +164,7 @@ final class Stage implements GLSurfaceView.Renderer {
   pose.clear();float mix=1;
   if(d.index>=0){
    if(lastClip[d.index]!=d.clip){fade[d.index]=lastClip[d.index]==null?1:0;lastClip[d.index]=d.clip;}
-   mix=fade[d.index]=Math.min(1,fade[d.index]+dt*10);
+   mix=fade[d.index]=Math.min(1,fade[d.index]+dt*(d.clip.equals("Idle")?5:9));
   }
   for(int i=0;i<stride;i++){
    float v=c.keys[start+i]*(1-u)+c.keys[start+i+stride]*u;
@@ -168,6 +173,19 @@ final class Stage implements GLSurfaceView.Renderer {
   }
   pose.flip();glBindBuffer(GL_UNIFORM_BUFFER,palette);glBufferSubData(GL_UNIFORM_BUFFER,0,stride*4,pose);
  }
+ // Test the positive support vertex against each world-space clip plane.
+ final float[] planes=new float[24];
+ void planes(){
+  for(int i=0;i<6;i++)for(int j=0;j<4;j++)planes[i*4+j]=vp[j*4+3]+(i%2==0?1:-1)*vp[j*4+i/2];
+ }
+ boolean outside(float[] b){
+  for(int j=0;j<24;j+=4){
+   float x=planes[j],y=planes[j+1],z=planes[j+2];
+   if(x*b[x<0?0:3]+y*b[y<0?1:4]+z*b[z<0?2:5]+planes[j+3]<-.05f)return true;
+  }
+  return false;
+ }
+ final float[] skyMatrix=new float[16];
  void draw(Mesh m,Rig.Draw d,boolean foliage){
   Matrix.setIdentityM(model,0);
   if(d!=null){
@@ -175,7 +193,7 @@ final class Stage implements GLSurfaceView.Renderer {
    if(m.bones!=0)animate(m,d);
   }
   for(Part p:m.parts){
-   if(d==null&&foliage!=(p.kind==1))continue;
+   if(d==null&&(foliage!=(p.kind==1)||p.kind!=4&&outside(p.box)))continue;
    if(p.flag!=0&&(p.flag==5?!d.clip.equals("BowDraw"):d.item!=p.flag-1))continue;
    Program use=m.bones>0?actor:p.kind==2?land:basic;
    if(use!=active){
@@ -185,7 +203,8 @@ final class Stage implements GLSurfaceView.Renderer {
    }
    glUniformMatrix4fv(use.matrix,1,false,model,0);glUniform1i(use.kind,p.kind);
    int style=d!=null&&d.index==0?current.style:0;
-   glUniform3f(use.dye,style==2?1.12f:1,style==2?.91f:1,style==1?1.16f:1);
+   float flash=d==null?0:d.flash;
+   glUniform3f(use.dye,(style==2?1.12f:1)+flash*.65f,(style==2?.91f:1)+flash*.24f,style==1?1.16f:1);
    glBindTexture(GL_TEXTURE_2D,images.get(p.texture).id);
    glBindBuffer(GL_ARRAY_BUFFER,p.vbo);glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,p.ibo);
    int stride=m.bones==0?48:80;
@@ -220,7 +239,7 @@ final class Stage implements GLSurfaceView.Renderer {
    int id=Integer.parseInt(m.name);
    if(Math.abs(id%20-x)>1||Math.abs(id/20-z)>1){drop(m);it.remove();}
   }
-  boolean ok=want("ground")!=null;
+  boolean ok=want("ground")!=null;ok&=want("dawn")!=null;
   ok&=want(Integer.toString(f.tile))!=null;
   String body=f.camp||f.quality==2?"courier":"travel";ok&=want(body)!=null;
   int size=0;
@@ -232,7 +251,14 @@ final class Stage implements GLSurfaceView.Renderer {
   for(int i=0;i<scans.length;i++){glActiveTexture(GL_TEXTURE1+i);glBindTexture(GL_TEXTURE_2D,images.get(scans[i]).id);}
   glActiveTexture(GL_TEXTURE0);
   Matrix.perspectiveM(projection,0,f.fov,aspect,.09f,96);
-  Matrix.multiplyMM(vp,0,projection,0,f.view,0);
+  Mesh sky=meshes.get("dawn");
+  if(sky!=null){
+   System.arraycopy(f.view,0,skyMatrix,0,16);
+   skyMatrix[12]=skyMatrix[13]=skyMatrix[14]=0;
+   Matrix.multiplyMM(vp,0,projection,0,skyMatrix,0);
+   glDisable(GL_DEPTH_TEST);draw(sky,null,false);glEnable(GL_DEPTH_TEST);active=null;
+  }
+  Matrix.multiplyMM(vp,0,projection,0,f.view,0);planes();
   for(int i=0;i<size;i++)draw(region[i],null,false);
   for(int i=0;i<f.count;i++){
    Rig.Draw d=f.list[i];Mesh m=meshes.get(d.name);

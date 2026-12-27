@@ -14,7 +14,7 @@ white=io.BytesIO();Image.new('RGB',(1,1),'white').save(white,'PNG');white=textur
 for n in ('grass_ground','brown_mud_03','grass_path_2','rocky_terrain_02','ganges_river_pebbles'):
  im=Image.open('data/'+n+'.jpg').convert('RGB').resize((1024,1024))
  a=np.array(im,dtype=np.float32);a*=np.array([.97,1,.95])*130/a.mean((0,1))
- Image.fromarray(np.clip(a,0,255).astype('B')).save(M/n,'JPEG',quality=94)
+ Image.fromarray(np.clip(a,0,255).astype('B')).save(M/n,'JPEG',quality=96)
 def matrix(t,q,s):
  x,y,z,w=q/np.linalg.norm(q)
  m=np.eye(4)
@@ -54,7 +54,16 @@ def model(path):
     else:parts+=[np.tile([len(joints)+extra.index(ni),0,0,0,1,0,0,0],(size,1))]
    v=np.column_stack(parts).astype('<f')
    assert np.isfinite(v).all() and idx.max()<size and len(idx)%3==0
-   batches.append((kind,pack(kind,flag,size,len(idx))+string(tex)+v.tobytes()+idx.astype('<I').tobytes()));total+=len(idx)//3
+   batches.append((kind,flag,tex,v,idx));total+=len(idx)//3
+ groups={}
+ for kind,flag,tex,v,idx in batches:groups.setdefault((kind,flag,tex),[]).append((v,idx))
+ batches=[]
+ for (kind,flag,tex),parts in groups.items():
+  v=np.concatenate([q[0] for q in parts])
+  offsets=np.cumsum([0]+[len(q[0]) for q in parts])
+  idx=np.concatenate([q[1].astype(np.int64)+o for q,o in zip(parts,offsets)])
+  box=np.array([v[:,:3].min(0),v[:,:3].max(0)],'<f')
+  batches.append((kind,pack(kind,flag,len(v),len(idx))+string(tex)+box.tobytes()+v.tobytes()+idx.astype('<I').tobytes()))
  clips=[]
  if count:
   inv=read(skin['inverseBindMatrices']).reshape(-1,4,4).transpose(0,2,1)
@@ -91,4 +100,14 @@ def model(path):
  if count:print(name,count,len(clips),total)
  (M/(name+'.mesh')).write_bytes(pack(count,len(clips),len(batches))+b''.join(clips)+b''.join(p[1] for p in sorted(batches,key=lambda p:p[0]==1)))
 for f in A.glob('*.glb'):model(f)
+# A camera-centred latitude strip using the existing shared material layout.
+vs=[];idx=[]
+for j in range(17):
+ lat=j*np.pi/32
+ for i in range(65):
+  a=(i/64-.5)*2*np.pi
+  vs.append([np.cos(lat)*np.cos(a),np.sin(lat),np.cos(lat)*np.sin(a),i/64,j/16,1,1,1,1,0,1,0])
+  k=j*65+i
+  if i and j:idx.extend([k-66,k-1,k,k,k-65,k-66])
+(M/'dawn.mesh').write_bytes(pack(0,0,1,4,0,len(vs),len(idx))+string(texture((A/'horizon.jpg').read_bytes()))+bytes(24)+np.array(vs,'<f').tobytes()+np.array(idx,'<I').tobytes())
 print('Mobile bytes',sum(f.stat().st_size for f in M.iterdir()))

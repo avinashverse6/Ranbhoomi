@@ -20,6 +20,7 @@ public final class Main extends Activity implements Choreographer.FrameCallback 
   super.onCreate(state);
   profile=android.os.Build.SUPPORTED_ABIS[0].equals("x86_64")&&getIntent().getBooleanExtra("profile",false);
   basin=new Basin(bytes("basin"));game=new Match(basin,3,0,5);hud=new Hud(this);
+  if(profile)hud.quality=Math.max(0,Math.min(2,getIntent().getIntExtra("tier",0)));
   panel=new GLSurfaceView(this);panel.setEGLContextClientVersion(3);panel.setEGLConfigChooser(8,8,8,8,24,0);
   panel.setPreserveEGLContextOnPause(true);stage=new Stage(this);
   panel.setRenderer(stage);panel.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);

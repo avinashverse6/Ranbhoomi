@@ -9,7 +9,7 @@ final class Rig {
  static final String[] action={"CrescentArc","ReedReach","BellRise","BowDraw"};
  static final float[] seats={1.618f,2.728f,1.006f};
  static class Draw {
-  String name,clip;float x,y,z,yaw,scale,phase;int item,index;
+  String name,clip;float x,y,z,yaw,scale,phase,flash;int item,index;
   void animate(String name,float p,int equipped,int slot){clip=name;phase=p;item=equipped;index=slot;}
  }
  final Draw[] list=new Draw[512];int count,quality,tile,style;
@@ -18,7 +18,7 @@ final class Rig {
  float hx,hz,dx,dz,fov;
  Rig(){for(int i=0;i<list.length;i++)list[i]=new Draw();}
  Draw add(String name,float x,float y,float z,float yaw,float scale){
-  Draw p=list[count++];p.name=name;p.x=x;p.y=y;p.z=z;p.yaw=yaw;p.scale=scale;p.clip=null;p.item=-1;p.index=-1;return p;
+  Draw p=list[count++];p.flash=0;p.name=name;p.x=x;p.y=y;p.z=z;p.yaw=yaw;p.scale=scale;p.clip=null;p.item=-1;p.index=-1;return p;
  }
  boolean visible(float x,float z,float range){
   float a=x-hx,b=z-hz,r=a*a+b*b;
@@ -27,12 +27,19 @@ final class Rig {
  void ride(int k,float x,float y,float z,float yaw,float speed,float clock){
   float ahead=k==2?2.8f:0;
   String clip=speed<.2f?"Rest":k!=1&&speed>7?"Trot":"Walk";
+  if(visible(x,z,32)){
+   float size=k==1?2.4f:1.65f;
+   for(int j=-1;j<=1;j++){
+    float t=ahead+j*size*.42f;
+    add("gear8",x+Match.sinf(yaw)*t,y+.052f,z+Match.cosf(yaw)*t,yaw,size);
+   }
+  }
   add(rides[k],x+ahead*Match.sinf(yaw),y,z+ahead*Match.cosf(yaw),yaw+3.141593f,1)
     .animate(clip,clock*(speed>7?1.5f:speed>.2f?.94f:.45f),-1,-1);
  }
  static final class Motion {
   final float[] stride=new float[80];
-  float heading,clock,ground,arm=1,zoom;
+  float heading,clock,ground,arm=1,zoom,ridePhase,equip;int item=-1;
   long last;Match old;
   final Districts districts;
   Motion(Main app){districts=new Districts(app.bytes("placements"));}
@@ -43,14 +50,19 @@ final class Rig {
    f.camp=hud.page==Hud.CAMP||hud.page==Hud.SETTINGS;
    f.tile=Districts.cell(h.x,h.z);
    f.dx=Match.sinf(g.yaw);f.dz=Match.cosf(g.yaw);
-   if(g!=old){old=g;ground=g.b.floor(h.x,h.z);arm=1;heading=g.yaw;zoom=clock=0;}
+   if(g!=old){old=g;ground=g.b.floor(h.x,h.z);arm=1;heading=g.yaw;zoom=clock=ridePhase=equip=0;item=h.weapon;}
    if(hud.page==Hud.PLAY||f.camp)clock+=dt;
+   if(item!=h.weapon){item=h.weapon;equip=.42f;}
+   if(hud.page==Hud.PLAY){equip=max(0,equip-dt);if(h.riding)ridePhase+=dt*(h.speed>.2f?min(1.65f,h.speed*.16f):.45f);}
    for(int i=0;i<(f.camp?1:g.units.length);i++){
     Match.Unit u=g.units[i];float d=u.dist(h.x,h.z);
     if(u.hp<=0&&i!=0||i!=0&&!f.visible(u.x,u.z,84))continue;
     float y=g.b.floor(u.x,u.z);
-    if(d<22)f.add("gear8",u.x,y+.045f,u.z,u.yaw,u.riding?2.2f:1);
-    if(u.riding)f.ride(u.mount,u.x,y,u.z,u.yaw,u.speed,clock);
+    if(d<22&&!u.riding)f.add("gear8",u.x,y+.045f,u.z,u.yaw,u.riding?2.2f:1);
+    if(u.riding){
+     f.ride(u.mount,u.x,y,u.z,u.yaw,u.speed,clock);
+     f.list[f.count-1].phase=ridePhase;
+    }
     if(u.attack>.16f&&u.weapon==3){
      float t=1-(u.attack-.16f)*5,x=u.x+t*(u.shotX-u.x),z=u.z+t*(u.shotZ-u.z);
      f.add("gear4",x,y+1.35f+t*(g.b.floor(u.shotX,u.shotZ)-y)+1.8f*t*(1-t),z,u.yaw,.7f);
@@ -68,10 +80,15 @@ final class Rig {
      String clip=f.camp?"Idle":u.riding?"Seated":u.attack>0?action[u.weapon]:u.jump>.01?"JumpLand":u.low&&!moving?"Crouch":moving?(u.speed>2?"Run":"Walk"):"Idle";
      float phase=u.attack>0?min(.998f,1-u.attack/.36f):u.jump>0?min(.998f,(5-u.vy)/10):moving?stride[i]:clock*.5f;
      float height=y+u.jump+(u.riding?seats[u.mount]-.37f:u.low&&moving?-.13f:0);
+     if(u.riding)height+=min(1,u.speed*.25f)*(.017f*(float)sin(ridePhase*12.566f));
+     if(i==0&&equip>0&&u.attack==0&&!u.riding&&!moving&&u.jump==0&&!u.low){
+      clip="Equip";phase=1-equip/.42f;
+     }
      Draw p=f.add(i==0&&(f.camp||hud.quality==2)?"courier":"travel",u.x,height,u.z,face+3.141593f,1);
+     p.flash=u.hit*4;
      p.animate(clip,phase,u.riding?-1:u.weapon,i);
     }else{
-     f.add(bots[i%3],u.x,y,u.z,u.yaw,1).animate(moving?"Run":"Idle",stride[i],-1,i);
+     Draw rival=f.add(bots[i%3],u.x,y,u.z,u.yaw,1);rival.flash=u.hit*4;rival.animate(moving?"Run":"Idle",stride[i],-1,i);
      if(d<34)f.add(gear[u.weapon],u.x+.36f*Match.cosf(u.yaw),y+.93f,u.z-.36f*Match.sinf(u.yaw),u.yaw,1);
     }
    }

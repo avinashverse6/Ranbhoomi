@@ -25,7 +25,7 @@ def texture(name,size):
   elif name.endswith('jpg'):
    image=ImageEnhance.Color(image).enhance(.69).convert("RGB")
    image=ImageEnhance.Contrast(image).enhance(1.03)
-  out=io.BytesIO();image.save(out,"PNG" if name.endswith("png") else "JPEG",quality=84)
+  out=io.BytesIO();image.save(out,"PNG" if name.endswith("png") else "JPEG",quality=94)
   textures[name]=out.getvalue()
  return textures[name]
 class Model:
@@ -63,7 +63,7 @@ class Model:
    if isinstance(tex,bytes):
     a=self.add('images',dict(bufferView=self.buffer(tex),mimeType='image/png'));tex='atlas.png'
    else:
-    resolution=512 if 'fabric' in tex or 'Canopy' in tex or 'wall' in tex else 256
+    resolution=512 if 'fabric' in tex else 1024 if any(t in tex for t in ('sandstone','wall','wood_table','Canopy')) else 512
     a=self.add('images',dict(uri=shared(texture(tex,resolution)),mimeType='image/png' if tex.endswith('png') else 'image/jpeg'))
    slot=dict(source=a)
    pbr['baseColorTexture']=dict(index=self.add('textures',slot))
@@ -187,6 +187,22 @@ with (A/'placements').open('wb') as out:
 ground=grid['height']*.01
 gy,gx=np.gradient(ground,4)
 slope=np.hypot(gy,gx)
+sunlight.sky()
+# Prepass in survey coordinates so shadows cross cell boundaries.
+faceData=[];cast=[[] for _ in range(400)]
+for ci in range(400):
+ count=number()
+ faces=np.frombuffer(zlib.decompress(get(number()),-15),dtype=[('xyz','<i2',(3,3)),('color','4u1')])
+ assert len(faces)==count
+ faceData.append(faces)
+ xyz=faces['xyz']*.01+[ci%20*100+50,ci//20*100+50,0]
+ floor=ground[np.rint(xyz[:,:,1]/4).astype(int).clip(0,500),np.rint(xyz[:,:,0]/4).astype(int).clip(0,500)]
+ above=np.maximum(0,xyz[:,:,2]-floor)
+ projected=xyz[:,:,:2]+above[:,:,None]*[.94,-.56]
+ for pts in projected[above.max(1)>.16]:
+  lo,hi=(np.stack([pts.min(0),pts.max(0)])//100).astype(int).clip(0,19)
+  for j in range(lo[1],hi[1]+1):
+   for k in range(lo[0],hi[0]+1):cast[j*20+k].append(tuple(((pts-[100*k,100*j])*4).astype(int).ravel().tolist()))
 def cell(i):
  m=Model();ix=i%20;iz=i//20
  Z,X=np.mgrid[iz*25:iz*25+26,ix*25:ix*25+26].reshape(2,-1)
@@ -195,15 +211,13 @@ def cell(i):
  idx=np.arange(676).reshape(26,26)[:-1,:-1].ravel()[:,None]+[0,1,26,1,27,26]
  if v[:,1].max()>=0:
   tint=np.minimum(255,grid['color'][Z,X].astype(float)*.49+[145,153,152])
-  atlas=sunlight.paint(grid,ground,slope,i,objects)
+  atlas=sunlight.paint(grid,ground,slope,i,objects,cast[i])
   m.mesh(v,tint,idx,np.stack((X-ix*25,Z-iz*25),1)/25,atlas,n)
  if v[:,1].min()<0:
   water=v[[0,25,650,675]].copy();water[:,1]=0
   water[abs(water)==1000]*=1.4
   m.mesh(water,[51,125,133],[0,1,2,1,3,2])
- count=number()
- faces=np.frombuffer(zlib.decompress(get(number()),-15),dtype=[('xyz','<i2',(3,3)),('color','4u1')])
- assert len(faces)==count
+ faces=faceData[i]
  for mask,tex in [(faces['color'][:,3]<94,'sandstone_blocks_05.jpg'),(faces['color'][:,3]==96,'red_sandstone_wall.jpg'),(faces['color'][:,3]==115,'plastered_wall_03_Diffuse.jpg'),(faces['color'][:,3]>=120,'wood_table_001.jpg')]:
   if not mask.any():continue
   pts=faces['xyz'][mask][:,:,[0,2,1]]*[.01,.01,-.01]+[ix*100-950,0,950-iz*100]
@@ -211,9 +225,11 @@ def cell(i):
   uv=np.stack((np.where((d==0)[:,None],pts[:,:,2],pts[:,:,0]),np.where((d==1)[:,None],pts[:,:,2],-pts[:,:,1])),2)
   color=faces['color'][mask,:3].astype(float)
   level=pts[:,:,1].mean(1)-ground[np.rint((1000-pts[:,:,2].mean(1))/4).astype(int),np.rint((1000+pts[:,:,0].mean(1))/4).astype(int)]
-  color*=1-.26*np.exp(-np.maximum(0,level[:,None]))
+  color*=1-.34*np.exp(-np.maximum(0,level[:,None]))
   if tex.startswith('red'):color=color*.68+[65,73,76]
-  if tex.startswith('wood'):color=color*.88+[36,29,19]
+  if tex.startswith('wood'):color=color*.84+[65,54,39]
+  # Exterior walls face ambient bounce even on the side away from the sun.
+  if not tex.startswith('wood'):color=color*.92+[27,25,21]
   m.mesh(pts.reshape(-1,3),color.repeat(3,0),None,uv.reshape(-1,2)*(.62 if tex.startswith('red') else .42),tex)
  for kinds,tex in [([0],'Canopy.png'),([2],'Thicket.png'),([3,4],'Tuft.png')]:
   pts=[];uv=[];rgb=[]

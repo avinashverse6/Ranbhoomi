@@ -22,22 +22,17 @@ def sky():
      x+=n
   hdr=np.moveaxis(data[:,:3],1,2)*np.exp2(data[:,3,:,None].astype(float)-136)
   hdr=hdr/np.percentile(hdr[:h//2],90)
-  y,x=np.mgrid[0:512,0:512]/255.5-1
-  o=np.ones_like(x)
-  with open('assets/sky','wb') as out:
-   for a,b,c in [(o,-y,-x),(-o,-y,x),(x,o,y),(x,-o,-y),(x,-y,o),(-x,-y,-o)]:
-    u=((np.arctan2(c,a)/np.pi*.5+.5)*w).astype(int)%w
-    elevation=np.arctan2(b,np.hypot(a,c))
-    v=((.5-elevation/np.pi)*h).astype(int).clip(0,h//2-6)
-    radiance=hdr[v,u]
-    color=np.clip(radiance/(radiance+.68)*[.67,.88,1.14],0,1)
-    mist=np.clip(1-elevation/.22,0,1)[:,:,None]
-    color=color*(1-mist)+mist*[.48,.60,.68]
-    out.write(np.uint8(np.dstack([color,o])*255).tobytes())
-def paint(grid,ground,slope,i,objects):
+  # Latitude strip, horizon to zenith, wrapped by the game sky mesh.
+  lat=np.linspace(0,np.pi/2,512)
+  scan=hdr[((.5-lat/np.pi)*h).astype(int).clip(0,h//2-6)]
+  cloud=scan/(scan+.62)*[.91,1.08,1.27]
+  haze=np.exp(-lat*9)[:,None,None]
+  rgb=np.clip(cloud*(1-haze)+haze*np.array([.76,.82,.86]),0,1)
+  Image.fromarray((rgb*255).astype('B')).resize((2048,512)).save('assets/horizon.jpg',quality=93)
+def paint(grid,ground,slope,i,objects,cast):
  z,x=divmod(i,20);sub=np.s_[z*25:z*25+26,x*25:x*25+26]
  tile=grid[sub];h=ground[sub];k=tile['surface']
- res=256
+ res=512 if len(cast)>60 else 256
  def mask(a):
   im=Image.fromarray(np.uint8(np.clip(a*255.,0,255)))
   return im.resize((res,res),Image.Resampling.BICUBIC,box=(.5,.5,25.5,25.5))
@@ -59,6 +54,9 @@ def paint(grid,ground,slope,i,objects):
       U=u+height*2.5*f;V=v+height*1.6*f
       draw.polygon([(U+4*(w*j*cos(a)-d*l*sin(a)),V+4*(w*j*sin(a)+d*l*cos(a))) for j,l in ((-1,-1),(-1,1),(1,1),(1,-1))],fill=int(146+51*f))
     elif kind in (2,5):draw.ellipse((u-w*5,v-d*5,u+w*5,v+d*5),fill=159)
+ # Actual mesh silhouettes include canopies, projecting eaves and shaded doorways.
+ for face in cast:draw.polygon(face,fill=132)
+ light=light.filter(ImageFilter.GaussianBlur(.84))
  buf=io.BytesIO();Image.merge('RGB',(road,mask(k>1),light.resize((res,res)))).save(buf,format='PNG')
  return buf.getvalue()
 def foliage(im):

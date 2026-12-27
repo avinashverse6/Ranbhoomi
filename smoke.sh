@@ -100,7 +100,7 @@ PYMETRIC
 fi
 adb shell input tap 821 165
 await_event 'EQUIPPED 3'
-adb shell screenrecord --size 640x360 --bit-rate 1000000 --time-limit 10 /sdcard/traverse.mp4 >out/record.log 2>&1 &
+adb shell screenrecord --size 640x360 --bit-rate 1000000 --time-limit 12 /sdcard/traverse.mp4 >out/record.log 2>&1 &
 capture=$!
 adb shell input swipe 105 401 143 284 5200
 adb shell input swipe 572 214 649 224 480

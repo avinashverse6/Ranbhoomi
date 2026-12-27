@@ -35,7 +35,7 @@ final class Stage implements GLSurfaceView.Renderer {
  static final String BONE="mat3x4 b=mat3x4(0.);for(int i=0;i<4;i++){if(weights[i]==0.)continue;int j=int(ids[i])*3;b+=weights[i]*mat3x4(rows[j],rows[j+1],rows[j+2]);}vec3 p=vec4(pos,1.)*b;vec3 n=vec4(normal,0.)*b;";
  static final String FS="precision highp float;in vec2 st;in vec4 color;in float fog;in vec3 world;in float slope;uniform sampler2D tex;uniform int kind;uniform vec3 dye;out vec4 result;";
  static final String SURFACE="void main(){vec4 a=texture(tex,st);if(kind==4){result=a;return;}if(kind==1&&a.a<.34)discard;vec3 c=a.rgb*color.rgb*dye;result=vec4(mix(c,vec3(.76,.82,.86),fog),a.a*color.a);}";
- static final String LAND="uniform sampler2D grass,soil,track,stone,shore;uniform int coast;void main(){vec3 m=texture(tex,st).rgb;vec2 p=world.xz;vec3 c=mix(texture(grass,p*.21).rgb*vec3(.82,.89,.58),texture(soil,p*.17).rgb*vec3(.99,.77,.52),m.g);c=mix(c,texture(stone,p*.13).rgb*.86,smoothstep(.02,.18,1.-slope));if(coast!=0)c=mix(c,texture(shore,p*.22).rgb,1.-smoothstep(.1,2.1,world.y));c=mix(c,texture(track,p*.20).rgb*vec3(1.13,.96,.74),m.r);result=vec4(mix(c*color.rgb*m.b*1.13,vec3(.76,.82,.86),fog),1.);}";
+ static final String LAND="uniform sampler2D grass,soil,track,stone,shore;uniform int coast;void main(){vec3 m=texture(tex,st).rgb;vec2 p=world.xz;vec3 c=texture(grass,p*.16,-.38).rgb*vec3(.82,.89,.58);if((coast&4)!=0)c=mix(c,texture(soil,p*.17).rgb*vec3(.99,.77,.52),m.g);if((coast&2)!=0)c=mix(c,texture(stone,p*.13).rgb*.86,smoothstep(.02,.18,1.-slope));if((coast&1)!=0)c=mix(c,texture(shore,p*.22).rgb,1.-smoothstep(.1,2.1,world.y));if((coast&8)!=0)c=mix(c,texture(track,p*.20,-.32).rgb*vec3(1.13,.96,.74),m.r);result=vec4(mix(c*color.rgb*m.b*1.13,vec3(.76,.82,.86),fog),1.);}";
  final class Program{
   int id,matrix,projection,kind,dye,coast;
   Program(boolean skin,boolean land){
@@ -203,14 +203,14 @@ final class Stage implements GLSurfaceView.Renderer {
   }
   for(Part p:m.parts){
    if(d==null&&(foliage!=(p.kind==1)||p.kind!=4&&outside(p.box)))continue;
-   if(p.flag!=0&&(p.flag==5?!d.clip.equals("BowDraw"):d.item!=p.flag-1))continue;
+   if(d!=null&&p.flag!=0&&(p.flag==5?!d.clip.equals("BowDraw"):d.item!=p.flag-1))continue;
    Program use=m.bones>0?actor:p.kind==2?land:basic;
    if(use!=active){
     glUseProgram(use.id);active=use;glUniformMatrix4fv(use.projection,1,false,vp,0);
     if(use==actor){glEnableVertexAttribArray(4);glEnableVertexAttribArray(5);}
     else{glDisableVertexAttribArray(4);glDisableVertexAttribArray(5);}
    }
-   glUniformMatrix4fv(use.matrix,1,false,model,0);glUniform1i(use.kind,p.kind);if(use==land)glUniform1i(use.coast,p.box[1]<2.1f?1:0);
+   glUniformMatrix4fv(use.matrix,1,false,model,0);glUniform1i(use.kind,p.kind);if(use==land)glUniform1i(use.coast,p.flag);
    int style=d!=null&&d.index==0?current.style:0;
    float flash=d==null?0:d.flash;
    glUniform3f(use.dye,(style==2?1.12f:1)+flash*.65f,(style==2?.91f:1)+flash*.24f,style==1?1.16f:1);

@@ -171,7 +171,7 @@ final class Match {
   if(m>1){x/=m;z/=m;}
   boolean run=m>.12&&fast&&a.energy>1&&!a.low&&a.heal<=0&&!a.riding;
   a.energy=min(100,max(0,a.energy+dt*(run?-7:6)));
-  float v=(a.riding?(a.mount==1?6:a.mount==2?12:13):run?8.5f:a.low?2.35f:5.1f)*(b.wet(a.x,a.z)?.52f:1);
+  float v=(a.riding?(a.mount==1?6:a.mount==2?12:13):run?6.75f:a.low?1.85f:4.58f)*(b.wet(a.x,a.z)?.52f:1);
   if(a.riding&&m>.13f){
    float steer=(float)atan2(x,z)-a.yaw;
    float delta=(float)atan2(sin(steer),cos(steer));

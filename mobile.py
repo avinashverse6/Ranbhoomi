@@ -71,6 +71,14 @@ def model(path):
    v=np.column_stack(parts).astype('<f')
    assert np.isfinite(v).all() and idx.max()<size and len(idx)%3==0
    batches.append((kind,flag,tex,v,idx));total+=len(idx)//3
+ if name in ('courier','travel'):
+  body=np.concatenate([v for _,flag,_,v,_ in batches if not flag])
+  sole=body[body[:,1]<.19]
+  assert len(sole)>12
+  toes=np.column_stack((sole[:,:3],np.ones(len(sole))))
+  bones=sole[:,12:16].astype(int)
+  def floor_y(pose):
+   return np.min(((pose[bones,1]*toes[:,None,:]).sum(2)*sole[:,16:20]).sum(1))
  groups={}
  for kind,flag,tex,v,idx in batches:groups.setdefault((kind,flag,tex),[]).append((v,idx))
  batches=[]
@@ -78,7 +86,11 @@ def model(path):
   v=np.concatenate([q[0] for q in parts])
   offsets=np.cumsum([0]+[len(q[0]) for q in parts])
   idx=np.concatenate([q[1].astype(np.int64)+o for q,o in zip(parts,offsets)])
-  if name.isdigit() and ((kind==0 and len(idx)>3900) or (kind==1 and len(idx)>750)):
+  if kind==2:
+   # Bits describe whole-cell layers that contribute any colour.
+   mask=Image.open(M/tex)
+   flag=int(v[:,1].min()<2.1)+2*int(v[:,10].min()<.98)+4*int(mask.getextrema()[1][1]>0)+8*int(mask.getextrema()[0][1]>0)
+  if name.isdigit() and kind==0 and len(idx)>3900:
    # Split large shared building batches by spatial cluster. Keep crossing
    # triangles intact and use their actual bounds for conservative rejection.
    faces=idx.reshape(-1,3)
@@ -108,16 +120,40 @@ def model(path):
    for c in anim['channels']:
     a=anim['samplers'][c['sampler']];tracks[c['target']['node'],c['target']['path']]=(read(a['input']).flatten(),read(a['output']))
    duration=max((float(t[0][-1]) for t in tracks.values()),default=.7)
-   frames=max(2,round(duration*24)+1)
+   human=name in ('courier','travel')
+   run=human and anim['name']=='Run'
+   frames=41 if run else max(2,round(duration*24)+1)
    keys=[]
    for time in np.linspace(0,duration,frames):
-    cache={}
+    cache={};phase=time/duration
+    # Resample each leg separately. The authored clip has eight planted frame
+    # intervals per side, preceded by one repeated key. Preserve all joint rotations.
+    def legclock(side):
+     t=(phase+side)%1
+     step=t/.265 if t<.265 else 1+(t-.265)/.735
+     return ((step*.5+side)%1*16+1)/17*duration
+    expression={
+     'CrescentArc':(13,-20,6),'BellRise':(-8,18,-6),
+     'BowDraw':(5,-9,2),'ReedReach':(-10,15,-4)
+    }.get(anim['name'])
+    beat=0
+    if expression:
+     keysT=[0,.22,.54,.78,1]
+     k=min(3,int(np.searchsorted(keysT[1:],phase)))
+     t=(phase-keysT[k])/(keysT[k+1]-keysT[k])
+     vals=[0,*expression,0]
+     beat=np.deg2rad(vals[k]+(vals[k+1]-vals[k])*t*t*(3-2*t))
     def prop(i,key,default):
      if (i,key) not in tracks:return np.array(nodes[i].get(key,default))
-     ts,vs=tracks[i,key];j=np.searchsorted(ts,time)
+     local=time
+     if run:
+      bone=nodes[i].get('name','')
+      local=duration*(1+phase*16)/17
+      if bone.startswith(('pelvis.','upperleg','lowerleg','foot.')):local=legclock(.5 if bone.endswith('.L') else 0)
+     ts,vs=tracks[i,key];j=np.searchsorted(ts,local)
      if j==0:return vs[0]
      if j==len(ts):return vs[-1]
-     u=(time-ts[j-1])/(ts[j]-ts[j-1]);x,y=vs[j-1],vs[j]
+     u=(local-ts[j-1])/(ts[j]-ts[j-1]);x,y=vs[j-1],vs[j]
      if key=='rotation' and np.dot(x,y)<0:y=-y
      return x*(1-u)+y*u
     def joint(i):
@@ -127,9 +163,26 @@ def model(path):
        angle={2:.56,3:-.56,4:-.27,5:.27,6:.35,7:-.35}.get(i,0)*np.sin(time/duration*2*np.pi)
        q=np.array([np.sin(angle/2),0.,0.,np.cos(angle/2)])
       m=matrix(prop(i,'translation',[0,0,0]),q,prop(i,'scale',[1,1,1]))
-      cache[i]=joint(parents[i])@m if i in parents else m
+      world=joint(parents[i])@m if i in parents else m
+      bone=nodes[i].get('name','')
+      if human and bone=='root' and run:
+       flight=max(0,(phase%.5-.265)/.235)
+       world[1,3]+=.063*np.sin(flight*np.pi)
+      if human and bone in ('spine04','neck01'):
+       # Torso offset propagates through both arms, fingers and item sockets.
+       yaw=beat+(.085*np.sin(phase*2*np.pi) if run else 0)
+       tilt=.33*beat+(-.10 if run else 0)
+       if bone=='neck01':yaw*=-.7;tilt*=-.72
+       s,c=np.sin(yaw),np.cos(yaw);a,b=np.sin(tilt),np.cos(tilt)
+       world[:3,:3]=np.array([[c,s*a,s*b],[0,b,-a],[-s,c*a,c*b]])@world[:3,:3]
+      cache[i]=world
      return cache[i]
     pose=np.array([joint(j)@inv[k] for k,j in enumerate(joints)]+[joint(j) for j in extra],dtype='<f')[:,:3,:]
+    if run:
+     # Ground correction uses deformed shoes, including all four skin weights.
+     lift=.063*np.sin(np.pi*max(0,(phase%.5-.265)/.235))
+     pose[:,1,3]+=lift-floor_y(pose)
+     assert abs(floor_y(pose)-lift)<.001
     assert np.isfinite(pose).all();keys.append(pose.tobytes())
    clips.append(string(anim['name'])+pack(frames)+b''.join(keys))
  if count:print(name,count,len(clips),total)

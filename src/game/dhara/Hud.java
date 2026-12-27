@@ -249,8 +249,12 @@ final class Hud extends View {
   boolean danger=h.dist(g.cx,g.cz)>g.radius;
   float px=g.marked&&!danger?g.markX:g.cx,pz=g.marked&&!danger?g.markZ:g.cz;
   float angle=(float)atan2(px-h.x,pz-h.z)-g.yaw;
-  box(C-144,12,288,62,INK);
-  label(g.alive+" ALIVE     "+h.kills+" OUT     "+(int)g.time/60+":"+((int)g.time%60<10?"0":"")+(int)g.time%60,C,30,17,PAPER);
+  box(C-144,12,288,62,0xbb0a161f);
+  box(C-144,12,3,62,danger?RED:MINT);
+  label(g.alive+" ALIVE",C-88,30,17,PAPER);
+  label(h.kills+" OUT",C+6,30,17,GOLD);
+  label((int)g.time/60+":"+((int)g.time%60<10?"0":"")+(int)g.time%60,C+94,30,17,PAPER);
+  line(C-40,22,C-40,39,1,0x66ffffff);line(C+50,22,C+50,39,1,0x66ffffff);
   if(!danger&&(!g.marked||h.dist(px,pz)<3))label((g.marked?"Marker reached":"Inside refuge")+"   /   Radius "+(int)g.radius+"m",C,57,14,MINT);
   else label((danger?"OUTSIDE":g.marked?"Marker":"Refuge")+"   "+(cos(angle)>.94?"Ahead":sin(angle)>0?"Right":"Left")+" "+(int)h.dist(px,pz)+"m   R "+(int)g.radius,C,57,14,danger?RED:MINT);
   if(stats){box(12,142,100,29,INK);label(fps+" draws/s",62,156,14,MINT);}

@@ -21,7 +21,7 @@ public class Round {
    g.moveZ=1;g.tick(.04f);assert h.speed>0;g.dismount();assert !h.riding&&cart.live;
    for(int type=0;type<3;type++){
     Match.Item ride=null;for(Match.Item p:g.loot)if(p.kind==7&&p.rank==type){ride=p;break;}
-    assert ride!=null;h.x=ride.x;h.z=ride.z;g.take(h,ride);assert h.riding&&h.mount==type;g.dismount();assert ride.live&&!h.riding;
+    assert ride!=null;h.x=ride.x;h.z=ride.z;g.take(h,ride);assert h.riding&&h.mount==type;for(int frame=0;frame<90;frame++){g.walk(h,.52f,1,false,1f/60);assert !b.blocked(h.x,h.z,.95f)&&!b.wet(h.x,h.z);}g.dismount();assert ride.live&&!h.riding;
    }
 
   }

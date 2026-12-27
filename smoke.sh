@@ -120,6 +120,9 @@ await_event 'PAGE 4'
 adb shell input tap 498 233
 adb shell input tap 907 41
 await_event 'PAGE 3'
-adb shell input tap 480 149
-sleep 2
-adb logcat -d -s Dhara | grep 'PAGE 2' | wc -l | grep -E '^[3-9]$'
+adb logcat -c
+adb shell input tap 480 210
+await_event 'MATCH_LOAD round=2 alive=80 time=0.0 hp=100.0 item=0 kills=0'
+await_event 'PAGE 2'
+adb exec-out screencap -p >out/reset.png
+out/venv/bin/python pixels.py out/reset.png

@@ -13,6 +13,7 @@ final class Match {
  static final class Unit {
   float x,z,yaw,hp=100,energy=100,speed,delay,attack,jump,vy,hit,heal,think,tx,tz,stuck;
   float shotX,shotZ;
+  float motionTime;
   int mount,weapon,other=-1,rank,otherRank,meds=1,kills,arrows=18,target=-1;
   boolean vest,low,riding;
   Unit(float x,float z,int w){this.x=x;this.z=z;weapon=w;}
@@ -35,7 +36,8 @@ final class Match {
  final Random rng;
  final ArrayList<Item> loot=new ArrayList<>();
  final Unit[] units;final Unit hero;
- int alive,seed;float cx,cz,radius=1600,time,elapsed,accum;
+ int alive,seed;float cx,cz,radius=1600,time,accum;
+ float feedback;boolean eliminated;
  float moveX,moveZ,yaw,pitch=.21f,markX,markZ;
  boolean aim,fire,sprint,marked;
  Item cart;
@@ -46,9 +48,10 @@ final class Match {
   for(int i=0;i<units.length;i++){
    float[] p=Basin.sites[(site+i)%9];
    if(i==1)p=Basin.sites[site];
-   float r=i==0?0:i==1?72:i<9?16:48+i*2;
+   float r=i==0?0:i==1?72:i<9?16:32+(i*31)%84;
    Item point=clear(p[0]+r*sinf(i*2.4f),p[1]+r*cosf(i*2.4f),0,0);
-   units[i]=new Unit(point.x,point.z,i%4);units[i].think=i*.01f;
+   units[i]=new Unit(point.x,point.z,i%4);units[i].think=(i%17)*.016f;
+   units[i].motionTime=-(i%9)/60f;
   }
   hero=units[0];if(site==0)yaw=(float)PI;
   loot.add(new Item(hero.x,hero.z,3,1));
@@ -58,7 +61,7 @@ final class Match {
    for(int i=0;i<21;i++)loot.add(clear(p[0]+rng.nextInt(73)-36,p[1]+rng.nextInt(73)-36,i%7,grade()));
    loot.add(clear(p[0]+10,p[1]-10,7,++caravan%3));
   }
-  for(int x=-950;x<1000;x+=100)for(int z=-950;z<1000;z+=100)
+  for(int x=-950;x<1000;x+=68)for(int z=-950;z<1000;z+=68)
    if(b.sample(x,z,true)>12)loot.add(clear(x+rng.nextInt(31)-15,z+rng.nextInt(31)-15,rng.nextInt(7),grade()));
   for(ArrayList<Basin.Feature> group:b.grid)for(Basin.Feature f:group)
    if(f.kind==6&&b.near(f.x,f.z)==group)loot.add(clear(f.x,f.z,rng.nextInt(7),2));
@@ -117,6 +120,7 @@ final class Match {
   if(a.hp<=0)return;
   if(source!=null){a.hit=.25f;if(a.vest)damage*=.72f;}
   a.hp=max(0,a.hp-damage);
+  if(source==hero){feedback=.22f;eliminated=a.hp<=0;}
   if(a.hp>0)return;
   alive--;if(source!=null)source.kills++;
   loot.add(new Item(a.x,a.z,a.weapon,a.rank));loot.add(new Item(a.x,a.z,4,0));
@@ -205,8 +209,8 @@ final class Match {
  }
  void tick(float dt){
   if(over()||dt<=0)return;
-  time+=dt;radius=time<45?1600:time<245?1600-(time-45)*7.2f:max(0,160-(time-245)*2);
-  elapsed+=dt;
+  feedback=max(0,feedback-dt);time+=dt;radius=time<45?1600:time<245?1600-(time-45)*7.2f:max(0,160-(time-245)*2);
+
   for(int i=0;i<units.length&&!over();i++){
    Unit a=units[i];if(a.hp<=0)continue;
    a.delay=max(0,a.delay-dt);a.hit=max(0,a.hit-dt);a.attack=max(0,a.attack-dt);
@@ -218,9 +222,14 @@ final class Match {
     if(!a.riding)a.yaw=yaw;
     walk(a,moveX*cosf(yaw)+moveZ*sinf(yaw),moveZ*cosf(yaw)-moveX*sinf(yaw),sprint,dt);
     if(fire)attack(a);
-   }else if(elapsed>=.085f){
+   }else{
+    float distance=a.dist(hero.x,hero.z);
+    a.motionTime+=dt;
+    float interval=distance>170?.20f:distance>55?.10f:.05f;
+    if(a.motionTime+.00001f<interval)continue;
+    float elapsed=a.motionTime;a.motionTime=0;
     a.think-=elapsed;
-    if(a.think<=0){decide(a,i);a.think=a.dist(hero.x,hero.z)>155?.57f:.22f;}
+    if(a.think<=0){decide(a,i);a.think=distance>170?.8f:distance>55?.36f:.18f;}
     Unit u=a.target>=0?units[a.target]:null;
     if(u!=null&&u.hp>0){a.tx=u.x;a.tz=u.z;}
     a.yaw=(float)atan2(a.tx-a.x,a.tz-a.z);
@@ -228,6 +237,6 @@ final class Match {
     else walk(a,a.tx-a.x,a.tz-a.z,a.dist(a.tx,a.tz)>30,elapsed);
    }
   }
-  if(elapsed>=.085f)elapsed=0;
+
  }
 }

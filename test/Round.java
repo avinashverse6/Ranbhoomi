@@ -4,7 +4,11 @@ public class Round {
  public static void main(String[] args)throws Exception{
   Basin b=new Basin(Files.readAllBytes(Paths.get("assets/basin")));
   for(int site=0;site<9;site++){
-   Match g=new Match(b,71,site,30);
+   Match g=new Match(b,71,site,79);
+   assert g.units.length==80&&g.alive==80&&g.loot.size()>550;
+   int local=0;
+   for(int i=1;i<80;i++)if(g.hero.dist(g.units[i].x,g.units[i].z)<120)local++;
+   assert local>=3:site+" near "+local;
    for(Match.Unit a:g.units)assert !b.blocked(a.x,a.z,.38f)&&!b.wet(a.x,a.z);
    for(Match.Item p:g.loot)assert !b.blocked(p.x,p.z,.38f)&&!b.wet(p.x,p.z);
    Match.Unit h=g.hero;g.take(h,g.nearest(h,2.78f));assert h.weapon==3&&h.other==0;
@@ -23,10 +27,11 @@ public class Round {
   Match g=new Match(b,17,0,1);
   Match.Unit a=g.units[1];a.z=g.hero.z+1;a.x=g.hero.x;
   g.yaw=0;g.fire=true;
+  g.tick(1f/60);assert g.feedback>0;
   for(int j=0;j<200&&!g.over();j++)g.tick(1f/60);
   assert g.won()&&g.hero.kills==1;
   int wins=0,loss=0,kills=0;
-  for(int bots:new int[]{5,15,30})for(int seed=0;seed<6;seed++){
+  for(int bots:new int[]{5,15,30,79})for(int seed=0;seed<6;seed++){
    g=new Match(b,seed*4159+31,seed%3,bots);
    Match.Unit h=g.hero;g.take(h,g.nearest(h,2.7f));
    for(int tick=0;tick<340*60&&!g.over();tick++){

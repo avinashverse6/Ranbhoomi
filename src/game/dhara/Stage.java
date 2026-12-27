@@ -30,7 +30,7 @@ final class Stage {
  }
  final Districts districts;
  final String[] cast={"Guard","Ranger","Court","Scout","Runner","Elder"};
- final Rig[][] actors=new Rig[6][11];
+ final Rig[][] actors=new Rig[6][27];
  final int[][] props=new int[9][24];
  final int[] used=new int[9],shown=new int[9],bodyCount=new int[6],previous=new int[6];
  final Match.Item[] nearby=new Match.Item[22];
@@ -60,7 +60,7 @@ final class Stage {
    Match.Unit u=g.units[i];float d=u.dist(h.x,h.z);
    if(i>0&&(u.hp<=0||d>103||!visible(g,u.x,u.z,76)))continue;
    float y=g.b.floor(u.x,u.z),yaw=camp?-3:(float)toDegrees(u.yaw);
-   if(d<24)show(8,u.x,y+.029f,u.z,yaw,u.riding?2.3f:1);
+   if(d<16)show(8,u.x,y+.029f,u.z,yaw,u.riding?2.3f:1);
    if(i==0&&style==0){
     if(app.light()&&light==null)light=new Courier(app,"travel");
     if(!app.light()&&heavy==null)heavy=new Courier(app,"courier");
@@ -78,8 +78,8 @@ final class Stage {
    float bob=.016f*(float)Math.abs(Math.sin(rig.swing))*rig.stride;
    float root=y+bob+u.jump+(u.riding?seat[u.mount]-.85f:u.low?-.27f:0);
    app.place(rig.body.getRoot(),u.x,root,u.z,yaw,1);
-   rig.pose(clock+i,dt,u.speed,u.jump,u.riding,u.low,!u.riding&&u.weapon==3,u.attack,u.riding?0:prop(u.weapon),look);
-   if(u.vest)show(5,u.x,root+1.26f,u.z,yaw,1);
+   rig.pose(clock+i,dt,u.speed,u.jump,u.riding,u.low,!u.riding&&u.weapon==3,u.attack,u.riding||d>40?0:prop(u.weapon),look);
+   if(u.vest&&d<32)show(5,u.x,root+1.26f,u.z,yaw,1);
    }
    if(u.riding)ride(u.mount,u.x,y,u.z,u.yaw,u.speed);
    if(u.attack>.16&&u.weapon==3){

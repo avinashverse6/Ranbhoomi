@@ -183,7 +183,7 @@ def foliage_models():
  for number,name,diffuse,cutout,shape in [(10,'Broadleaf.png','island_tree_01_leaves_diff','island_tree_01_leaves_alpha',crown),(11,'Bracken.png','fern_02_Diffuse','fern_02_Alpha',fern)]:
   tex=Image.open(D/(diffuse+'.jpg')).convert('RGBA')
   tex.putalpha(Image.open(D/(cutout+'.jpg')).convert('L'))
-  tex=sunlight.foliage(tex.resize((512,512)))
+  tex=sunlight.foliage(tex)
   buf=io.BytesIO();tex.save(buf,format='PNG');textures[name]=buf.getvalue()
   m=Model()
   if number==10:

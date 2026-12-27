@@ -89,11 +89,22 @@ def model(path):
     pixels=(A/src['uri']).read_bytes() if 'uri' in src else view(src['bufferView'])
     if name in ('courier','travel'):
      key=mat['name']
-     if key in ('Skin','short04','male_casualsuit05','low-poly'):
-      pixels=Path('cast/'+key+('.png' if key=='short04' else '.jpg')).read_bytes()
-    if name in ('courier','travel') and 'normalTexture' in mat and mat['name']!='short04':
+     if key in ('Skin','short04','male_casualsuit05','low-poly','eyebrow004'):
+      pixels=Path('cast/'+key+('.png' if key in ('short04','eyebrow004') else '.jpg')).read_bytes()
+    if name in ('courier','travel') and 'normalTexture' in mat and mat['name'] not in ('short04','eyebrow004','low-poly'):
      normalImage=g['images'][g['textures'][mat['normalTexture']['index']]['source']]
      pixels=textile(pixels,view(normalImage['bufferView']),mat['name']=='Skin')
+     # Leave ambient creases on the skin, but do not shadow the eyes twice.
+    if name in ('courier','travel') and key=='low-poly':
+     eye=Image.open(io.BytesIO(pixels)).convert('RGB')
+     for center in ((151,362),(362,153)):
+      x,y=center
+      crop=eye.crop((x-104,y-104,x+104,y+104)).resize((144,144),Image.Resampling.LANCZOS)
+      mask=Image.new('L',crop.size)
+      from PIL import ImageDraw
+      ImageDraw.Draw(mask).ellipse((6,6,138,138),fill=255)
+      eye.paste(crop,(x-72,y-72),mask.filter(ImageFilter.GaussianBlur(3)))
+     stream=io.BytesIO();eye.save(stream,'PNG');pixels=stream.getvalue()
     tex=texture(pixels,name.isdigit() and 'uri' not in src)
     if mat.get('name') in ('short04','eyebrow004'):kind=5
     if name.isdigit() and 'uri' not in src:kind=2

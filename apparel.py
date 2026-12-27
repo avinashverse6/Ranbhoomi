@@ -68,7 +68,8 @@ def tailor(name,pos,tint,normal):
   tint[:,:3]+=cheek[:,None]*[.032,-.025,-.029]
   return base
  if name=='eyebrow004':
-  pos=pos.copy();pos[:,1]+=.0031*(1-abs(x)/.055)
+  pos=pos.copy();pos[:,1]+=.002*(1-abs(x)/.055)
+  pos[:,2]+=.0033
  if name=='short04':
   pos=pos.copy();pos[:,1]+=.009*np.maximum(0,(y-1.64)/.1)
   pos[:,0]*=1.035

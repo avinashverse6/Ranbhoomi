@@ -1,4 +1,5 @@
 Filament and gltfio 1.56.0, Copyright Google LLC and contributors. Apache License 2.0, see Filament.txt.
 Dhara cast derived from the CC0 MakeHuman HM08 topology. Textures and prop sources from Poly Haven, CC0. Credits in the source registers.
 
+Mare, Tusker and Rath: original project models and animations.
 Courier: original motion and equipment with CC0 MakeHuman System Assets male_casualsuit05, shoes02, eyebrow004, short04, eyes, skin and default rig. https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html and https://creativecommons.org/publicdomain/zero/1.0/

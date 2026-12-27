@@ -13,7 +13,7 @@ final class Match {
  static final class Unit {
   float x,z,yaw,hp=100,energy=100,speed,delay,attack,jump,vy,hit,heal,think,tx,tz,stuck;
   float shotX,shotZ;
-  int weapon,other=-1,rank,otherRank,meds=1,kills,arrows=18,target=-1;
+  int mount,weapon,other=-1,rank,otherRank,meds=1,kills,arrows=18,target=-1;
   boolean vest,low,riding;
   Unit(float x,float z,int w){this.x=x;this.z=z;weapon=w;}
   float dist(float px,float pz){return length(px-x,pz-z);}
@@ -53,9 +53,10 @@ final class Match {
   hero=units[0];if(site==0)yaw=(float)PI;
   loot.add(new Item(hero.x,hero.z,3,1));
   loot.add(clear(hero.x-4,hero.z-5,7,0));
+  int caravan=0;
   for(float[] p:Basin.sites){
    for(int i=0;i<21;i++)loot.add(clear(p[0]+rng.nextInt(73)-36,p[1]+rng.nextInt(73)-36,i%7,grade()));
-   loot.add(clear(p[0]+10,p[1]-10,7,0));
+   loot.add(clear(p[0]+10,p[1]-10,7,++caravan%3));
   }
   for(int x=-950;x<1000;x+=100)for(int z=-950;z<1000;z+=100)
    if(b.sample(x,z,true)>12)loot.add(clear(x+rng.nextInt(31)-15,z+rng.nextInt(31)-15,rng.nextInt(7),grade()));
@@ -94,6 +95,10 @@ final class Match {
  void dismount(){
   if(cart==null)return;
   Item exit=clear(hero.x,hero.z,7,0);
+  for(int i=0;i<12;i++){
+   float a=i*.524f+hero.yaw,x=hero.x+2.45f*cosf(a),z=hero.z+2.45f*sinf(a);
+   if(!b.blocked(x,z,1.3f)&&!b.wet(x,z)){exit.x=x;exit.z=z;break;}
+  }
   cart.x=exit.x;cart.z=exit.z;cart.live=true;cart=null;hero.riding=false;
  }
  void take(Unit a,Item p){
@@ -105,7 +110,7 @@ final class Match {
   }else if(p.kind==4){if(a.meds>=4)return;a.meds++;}
   else if(p.kind==5){if(a.vest)return;a.vest=true;}
   else if(p.kind==6){if(a.arrows>=48)return;a.arrows=min(48,a.arrows+12);}
-  else {if(a!=hero)return;a.riding=true;a.low=false;cart=p;}
+  else {if(a!=hero)return;a.mount=p.rank;a.riding=true;a.low=false;a.jump=a.vy=0;cart=p;}
   p.live=false;
  }
  void hurt(Unit a,float damage,Unit source){
@@ -133,14 +138,14 @@ final class Match {
   if(victim!=null)hurt(victim,power[id]*(1+.13f*a.rank)*(a==hero?1:.59f),a);
  }
  boolean fits(Unit a,float x,float z){
-  return !b.blocked(x,z,a.riding?.95f:.38f)&&(!a.riding||!b.wet(x,z));
+  return !b.blocked(x,z,a.riding?(a.mount==1?1.2f:.95f):.38f)&&(!a.riding||!b.wet(x,z));
  }
  void walk(Unit a,float x,float z,boolean fast,float dt){
   float m=length(x,z);
   if(m>1){x/=m;z/=m;}
   boolean run=m>.12&&fast&&a.energy>1&&!a.low&&a.heal<=0&&!a.riding;
   a.energy=min(100,max(0,a.energy+dt*(run?-7:6)));
-  float v=(a.riding?17:run?8.5f:a.low?2.35f:5.1f)*(b.wet(a.x,a.z)?.52f:1);
+  float v=(a.riding?(a.mount==1?6:a.mount==2?12:13):run?8.5f:a.low?2.35f:5.1f)*(b.wet(a.x,a.z)?.52f:1);
   if(a.riding&&m>.13f){
    float steer=(float)atan2(x,z)-a.yaw;
    float delta=(float)atan2(sin(steer),cos(steer));

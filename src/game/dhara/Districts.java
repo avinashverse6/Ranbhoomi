@@ -51,7 +51,7 @@ final class Districts {
    if(d.distance<(d.kind<10?48*48:28*28))candidates.add(d);
   }
   candidates.sort((a,b)->Float.compare(a.distance,b.distance));
-  for(int i=0;i<Math.min(40,candidates.size());i++){
+  for(int i=0;i<Math.min(app.hud.quality==0?24:40,candidates.size());i++){
    Decoration d=candidates.get(i);
    List<FilamentInstance> slots=props.get(d.kind);
    int j=used[d.kind]++;

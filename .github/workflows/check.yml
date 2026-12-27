@@ -50,5 +50,7 @@ jobs:
           path: |
             out/frame.png
             out/match.png
+            out/after.png
+            out/traverse.mp4
           retention-days: 14
           if-no-files-found: error

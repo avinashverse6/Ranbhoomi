@@ -41,6 +41,7 @@ await_event(){
  exit 1
 }
 await_event FRAME_OK
+adb shell dumpsys SurfaceFlinger --timestats -clear -enable >/dev/null || true
 adb shell input tap 756 418
 await_event 'PAGE 2'
 sleep 2
@@ -58,12 +59,20 @@ PYMETRIC
 fi
 adb shell input tap 821 165
 await_event 'EQUIPPED 3'
-adb shell input swipe 105 401 105 298 1200
+adb shell screenrecord --size 640x360 --bit-rate 1000000 --time-limit 10 /sdcard/traverse.mp4 >out/record.log 2>&1 &
+capture=$!
+adb shell input swipe 105 401 105 298 2300
 adb shell input swipe 572 214 649 224 480
 adb shell input tap 879 352
 await_event MOVE_OK
 await_event LOOK_UP
 await_event ATTACK_UP
+adb shell dumpsys SurfaceFlinger --timestats -dump | grep -Ei "SurfaceView|averageFPS|totalFrames|droppedFrames" | head -40 || true
+adb shell dumpsys SurfaceFlinger --timestats -disable >/dev/null || true
+wait "$capture" || cat out/record.log
+adb pull /sdcard/traverse.mp4 out/traverse.mp4 || true
+adb exec-out screencap -p >out/after.png
+out/venv/bin/python pixels.py out/after.png
 adb shell input tap 56 62
 await_event 'PAGE 4'
 adb shell input tap 498 233

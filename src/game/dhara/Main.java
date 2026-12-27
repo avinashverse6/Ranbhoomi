@@ -121,13 +121,19 @@ public final class Main extends Activity implements SurfaceHolder.Callback,Chore
   scene.addEntity(sun);camera.setExposure(15,1f/125,100);
   basin=new Basin(bytes("basin"));stage=new Stage(this);
   game=new Match(basin,3,0,5);hud=new Hud(this);
-  SurfaceView panel=new SurfaceView(this);panel.getHolder().addCallback(this);
+  panel=new SurfaceView(this);panel.getHolder().addCallback(this);
   android.widget.FrameLayout layout=new android.widget.FrameLayout(this);layout.addView(panel);layout.addView(hud);
   setContentView(layout);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   getWindow().getDecorView().setSystemUiVisibility(5894);
+  configure();
+ }
+ SurfaceView panel;
+ void configure(){
+  view.setShadowingEnabled(hud.quality==2);
+  view.setAntiAliasing(hud.quality==0?com.google.android.filament.View.AntiAliasing.NONE:com.google.android.filament.View.AntiAliasing.FXAA);
   android.util.DisplayMetrics metrics=new android.util.DisplayMetrics();
   getWindowManager().getDefaultDisplay().getRealMetrics(metrics);
-  int vh=Math.min(540,Math.min(metrics.widthPixels,metrics.heightPixels));
+  int vh=Math.min(hud.quality==0?405:hud.quality==1?540:720,Math.min(metrics.widthPixels,metrics.heightPixels));
   panel.getHolder().setFixedSize(vh*Math.max(metrics.widthPixels,metrics.heightPixels)/Math.min(metrics.widthPixels,metrics.heightPixels),vh);
  }
  @Override public void onBackPressed(){hud.back();}
@@ -161,8 +167,10 @@ public final class Main extends Activity implements SurfaceHolder.Callback,Chore
   if(renderer.beginFrame(chain,now)){
    renderer.render(view);renderer.endFrame();
    if(sample==0)sample=now;
-   else if(++submits>0&&now-sample>=1000000000L){
+   else submits++;
+   if(now-sample>=1000000000L){
     hud.fps=Math.round(submits*1e9f/(now-sample));sample=now;submits=0;
+    if(hud.page==Hud.PLAY)Log.i("Dhara","SUBMISSIONS_PER_SEC "+hud.fps);
    }
    if(++frames==8){Log.i("Dhara","FRAME_OK "+engine.getBackend());}
   }

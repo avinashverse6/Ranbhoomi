@@ -17,7 +17,7 @@ final class Hud extends View {
  boolean left,stats;
  int move=-1,look=-1,attack=-1;
  float W,C,mx,my,lx,ly,ratio,tx,ty;
- int fps;
+ int fps,quality;
  Canvas canvas;
  Hud(Main app){
   super(app);this.app=app;setFocusable(true);setClickable(true);
@@ -25,7 +25,7 @@ final class Hud extends View {
   count=prefs.getInt("count",1);style=prefs.getInt("style",0);site=prefs.getInt("site",0);scale=prefs.getInt("scale",1);
   cap=prefs.getInt("cap",30);sensitivity=prefs.getInt("sensitivity",3);left=prefs.getBoolean("left",false);
   played=prefs.getInt("played",0);wins=prefs.getInt("wins",0);best=prefs.getInt("best",0);
-  stats=prefs.getBoolean("stats",false);
+  quality=prefs.getInt("quality",0);stats=prefs.getBoolean("stats",false);
   if(!supports(cap))cap=30;
   int[] colors=new int[501*501];byte[] map=app.basin.map;
   for(int i=0;i<colors.length;i++){
@@ -39,7 +39,7 @@ final class Hud extends View {
   return rate==30||abs(hz-rate*round(hz/rate))<1&&hz>=rate-.5f;
  }
  void save(){
-  prefs.edit().putInt("style",style).putInt("site",site).putInt("count",count).putInt("cap",cap)
+  prefs.edit().putInt("quality",quality).putInt("style",style).putInt("site",site).putInt("count",count).putInt("cap",cap)
     .putInt("scale",scale).putBoolean("stats",stats).putInt("sensitivity",sensitivity).putBoolean("left",left)
     .putInt("played",played).putInt("wins",wins).putInt("best",best).apply();
  }
@@ -119,7 +119,7 @@ final class Hud extends View {
   }
   if(page==LOAD){if(draw){canvas.drawColor(INK);label("Entering "+Basin.names[site],C,267,24,GOLD);}return;}
   if(page==MAP){
-   if(draw){canvas.drawColor(INK);map(C-228,25,456,true);label("Tap to mark     /     Gold carts    ·    White caches    ·    Green refuge",C,506,15,PAPER);}
+   if(draw){canvas.drawColor(INK);map(C-228,25,456,true);label("Tap to mark     /     Gold rides    ·    White caches    ·    Green refuge",C,506,15,PAPER);}
    else if(hit(C-228,25,456,456)){
     float x=(tx-C)*2000/456,z=(253-ty)*2000/456;
     if(g.b.sample(x,z,true)>6){g.marked=true;g.markX=x;g.markZ=z;}enter(PLAY);
@@ -139,8 +139,11 @@ final class Hud extends View {
     if(row("Frame cap    "+cap,3,false)){
      for(int i=1;i<=4;i++){int v=rates[((cap/30)-1+i)%4];if(supports(v)){cap=v;break;}}
     }
-    if(row("FPS meter    "+(stats?"On":"Off"),4,false))stats=!stats;
-    if(row("Save",5,true)){save();enter(CAMP);}
+    if(row("Submission meter    "+(stats?"On":"Off"),4,false))stats=!stats;
+    if(button("Render   "+(quality==0?"Light":quality==1?"Balanced":"Detail"),C-146,421,292,45,false)){
+     quality=(quality+1)%3;app.configure();app.stage.districts.east=9000;
+    }
+    if(button("Save",C-146,473,292,46,true)){save();enter(CAMP);}
    }else if(page==PAUSE){
     if(row("Continue",0,true))enter(PLAY);
     if(row("Restart",1,false))start();
@@ -175,7 +178,7 @@ final class Hud extends View {
   if(control("Heal "+h.meds,72,455,32,h.heal>0)){h.remedy();return;}
   if(control("Sprint",W-90,246,34,g.sprint)){g.sprint=!g.sprint;h.low=false;return;}
   Match.Item near=h.riding?null:g.nearest(h,2.78f);
-  if(near!=null&&button(near.kind==7?"Ride cart":"Take "+Match.names[near.kind]+(near.kind<4?"  "+ranks[near.rank]:""),left?18:W-238,136,220,54,true)){
+  if(near!=null&&button(near.kind==7?(near.rank==0?"Ride horse":near.rank==1?"Ride elephant":"Drive chariot"):"Take "+Match.names[near.kind]+(near.kind<4?"  "+ranks[near.rank]:""),left?18:W-238,136,220,54,true)){
    g.take(h,near);android.util.Log.i("Dhara","EQUIPPED "+h.weapon);return;
   }
   if(!draw){

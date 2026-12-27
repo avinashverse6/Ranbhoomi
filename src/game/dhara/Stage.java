@@ -6,6 +6,21 @@ import static java.lang.Math.*;
 final class Stage {
  final Main app;
  Courier player;
+ final String[] names={"Mare","Tusker","Rath"};
+ final FilamentAsset[] mounts=new FilamentAsset[3];
+ final boolean[] displayed=new boolean[3];
+ final float[] seat={1.618f,2.728f,1.006f};
+ void ride(int k,float x,float y,float z,float yaw,float speed){
+  if(displayed[k])return;
+  displayed[k]=true;
+  if(mounts[k]==null)mounts[k]=app.load(names[k]);
+  FilamentAsset a=mounts[k];
+  float ahead=k==2?2.8f:0;
+  app.place(a.getRoot(),x+ahead*Match.sinf(yaw),y,z+ahead*Match.cosf(yaw),180+(float)toDegrees(yaw),1);
+  Animator anim=a.getInstance().getAnimator();
+  int clip=speed<.2f?0:k==1||speed>7?1:2;
+  anim.applyAnimation(clip,clock%anim.getAnimationDuration(clip));anim.updateBoneMatrices();
+ }
  final Districts districts;
  final String[] cast={"Guard","Ranger","Court","Scout","Runner","Elder"};
  final Rig[][] actors=new Rig[6][11];
@@ -32,6 +47,7 @@ final class Stage {
   Match.Unit h=g.hero;clock+=dt;
   if(last!=g){last=g;refresh=0;zoom=0;}
   java.util.Arrays.fill(used,0);java.util.Arrays.fill(bodyCount,0);
+  java.util.Arrays.fill(displayed,false);
   int detailed=1;
   for(int i=0;i<(camp?1:g.units.length);i++){
    Match.Unit u=g.units[i];float d=u.dist(h.x,h.z);
@@ -40,7 +56,7 @@ final class Stage {
    if(d<24)show(8,u.x,y+.029f,u.z,yaw,u.riding?2.3f:1);
    if(i==0&&style==0){
     if(player==null)player=new Courier(app);
-    player.update(u,g.b.floor(u.x,u.z),camp,dt);
+    player.update(u,y+(u.riding?seat[u.mount]-.37f:0),camp,dt);
    }else{
    if(i==0&&player!=null)app.place(player.asset.getRoot(),0,-500,0,0,1);
    int look=(style+i)%3;
@@ -49,12 +65,12 @@ final class Stage {
    Rig rig=actors[group][j];
    if(rig==null)rig=actors[group][j]=new Rig(app.instance(cast[group]),app.engine.getTransformManager());
    float bob=.016f*(float)Math.abs(Math.sin(rig.swing))*rig.stride;
-   float root=y+bob+u.jump+(u.riding?.76f:u.low?-.27f:0);
+   float root=y+bob+u.jump+(u.riding?seat[u.mount]-.85f:u.low?-.27f:0);
    app.place(rig.body.getRoot(),u.x,root,u.z,yaw,1);
    rig.pose(clock+i,dt,u.speed,u.jump,u.riding,u.low,!u.riding&&u.weapon==3,u.attack,u.riding?0:prop(u.weapon),look);
    if(u.vest)show(5,u.x,root+1.26f,u.z,yaw,1);
    }
-   if(u.riding)show(7,u.x,y,u.z,yaw,1);
+   if(u.riding)ride(u.mount,u.x,y,u.z,u.yaw,u.speed);
    if(u.attack>.16&&u.weapon==3){
     float t=1-(u.attack-.16f)*5;
     float x=u.x+t*(u.shotX-u.x),z=u.z+t*(u.shotZ-u.z);
@@ -75,10 +91,15 @@ final class Stage {
    for(Match.Item it:nearby)if(it!=null&&it.live){
     boolean cart=it.kind==7;
     if(!cart&&h.dist(it.x,it.z)<.62f)continue;
-    if(cart)show(8,it.x,g.b.floor(it.x,it.z)+.026f,it.z,90,2.45f);
+    if(cart){
+     if(h.dist(it.x,it.z)<38)ride(it.rank,it.x,g.b.floor(it.x,it.z),it.z,1.1f,0);
+     continue;
+    }
     show(it.kind,it.x,g.b.floor(it.x,it.z)+(cart?0:it.kind==3?.72f:it.kind<4?.29f:.21f),it.z,cart?0:clock*34,cart||it.kind<4?1:1.35f);
    }
   }
+  for(int k=0;k<3;k++)if(!displayed[k]&&mounts[k]!=null)
+   app.place(mounts[k].getRoot(),0,-500,0,0,1);
   for(int i=0;i<6;i++){
    for(int j=bodyCount[i];j<previous[i];j++)app.place(actors[i][j].body.getRoot(),0,-500,0,0,1);
    previous[i]=bodyCount[i];
@@ -87,10 +108,10 @@ final class Stage {
    for(int j=used[i];j<shown[i];j++)app.place(props[i][j],0,-500,0,0,1);
    shown[i]=used[i];
   }
-  float y=g.b.floor(h.x,h.z)+h.jump+(h.low?1.21f:h.riding?2.2f:1.4f);
+  float y=g.b.floor(h.x,h.z)+h.jump+(h.low?1.21f:h.riding?seat[h.mount]+.7f:1.4f);
   if(camp){app.camera.lookAt(h.x-.61,y+.13,-h.z-2.89,h.x-.61,y-.48,-h.z,0,1,0);return;}
   zoom+=((g.aim?1:0)-zoom)*min(1,dt*12);
-  float dx=Match.sinf(g.yaw),dz=Match.cosf(g.yaw),length=(h.riding?5.4f:3.85f)-zoom*1.9f;
+  float dx=Match.sinf(g.yaw),dz=Match.cosf(g.yaw),length=(h.riding?6.8f:3.85f)-zoom*1.9f;
   float back=length*Match.cosf(g.pitch),ox=-dx*back+.46f*dz,oz=-dz*back-.46f*dx,oy=length*Match.sinf(g.pitch),k=.05f;
   for(int n=1;n<=24;n++){
    float t=n/24f,x=h.x+t*ox,z=h.z+t*oz;
@@ -107,6 +128,7 @@ final class Courier {
  final Main app;
  final FilamentAsset asset;
  final Animator anim;
+ final int cord,flight;
  final int[] equipment=new int[4];
  final int[] moves=new int[4];
  final int idle,walk,run,jump,crouch,sit;
@@ -114,6 +136,7 @@ final class Courier {
  float time,oldTime,fade,phase;
  Courier(Main main){
   app=main;asset=main.load("courier");anim=asset.getInstance().getAnimator();
+  cord=asset.getFirstEntityByName("Cord");flight=asset.getFirstEntityByName("AshFlight");
   int k=0;
   for(String name:new String[]{"Crescent","Reed","Bell","Arc"}){
    int entity=asset.getFirstEntityByName(name);
@@ -136,20 +159,26 @@ final class Courier {
     app.scene.removeEntity(equipment[i]);
     if(i==item)app.scene.addEntity(equipment[i]);
    }
+   app.scene.removeEntity(cord);app.scene.removeEntity(flight);
+   if(item==3)app.scene.addEntity(cord);
    shown=item;
   }
-  app.place(asset.getRoot(),u.x,floor+u.jump+(u.riding?1.16f:0),u.z,
+  app.place(asset.getRoot(),u.x,floor+u.jump,u.z,
     180+(camp?-3:(float)Math.toDegrees(u.yaw)),1);
   int next=camp?idle:u.riding?sit:u.jump>.01f?jump:u.low?crouch:u.attack>0?moves[u.weapon]:
    u.speed<.12f?idle:u.speed>3?run:walk;
   if(next!=action){old=action;oldTime=time;action=next;time=fade=0;}
   float len=anim.getAnimationDuration(action);
   if(action==walk||action==run){
-   phase=(phase+dt*u.speed/(action==walk?.94f:1.36f))%1;
+   // Limit cadence when arcade travel exceeds the captured stride length.
+   float cycles=action==walk?Math.min(1.35f,u.speed/.94f):Math.min(2.15f,1.40f+.087f*u.speed);
+   phase=(phase+dt*cycles)%1;
    time=phase*len;
   }else if(action==jump)time=Math.min(time+dt,len);
   else if(action==moves[u.weapon])time=(1-u.attack/.36f)*len;
   else time=(time+dt)%len;
+  app.scene.removeEntity(flight);
+  if(action==moves[3])app.scene.addEntity(flight);
   anim.applyAnimation(action,time);
   fade=Math.min(1,fade+dt*(u.attack>0?14:7));
   if(old>=0&&fade<1)anim.applyCrossFade(old,oldTime,fade);

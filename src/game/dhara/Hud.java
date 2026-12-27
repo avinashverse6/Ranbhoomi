@@ -56,7 +56,7 @@ final class Hud extends View {
  }
  void camp(){app.game=new Match(app.basin,3,0,5);enter(CAMP);}
  void start(){
-  save();app.game=new Match(app.basin,new Random().nextInt(),site,sizes[count]);enter(LOAD);
+  save();app.game=new Match(app.basin,app.profile?71:new Random().nextInt(),site,sizes[count]);enter(LOAD);
   android.util.Log.i("Dhara","MATCH_LOAD");
  }
  void result(){record=app.game.hero.kills;played++;if(app.game.won())wins++;best=max(best,record);save();enter(END);}

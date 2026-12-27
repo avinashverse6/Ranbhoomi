@@ -9,6 +9,9 @@ import android.util.Log;
 import com.google.android.filament.*;
 import com.google.android.filament.gltfio.*;
 public final class Main extends Activity implements SurfaceHolder.Callback,Choreographer.FrameCallback {
+ boolean reference,profile;
+ boolean light(){return !reference&&hud.quality==0;}
+
  Engine engine;Renderer renderer;Camera camera;Scene scene;SwapChain chain;
  com.google.android.filament.View view;
  AssetLoader loader;ResourceLoader resources;UbershaderProvider materials;
@@ -93,6 +96,8 @@ public final class Main extends Activity implements SurfaceHolder.Callback,Chore
  }
  protected void onCreate(Bundle state){
   super.onCreate(state);
+  profile=android.os.Build.SUPPORTED_ABIS[0].equals("x86_64")&&getIntent().getBooleanExtra("profile",false);
+  reference=profile&&getIntent().getBooleanExtra("reference",false);
   Gltfio.init();
   engine=Engine.create(Engine.Backend.OPENGL);
   renderer=engine.createRenderer();scene=engine.createScene();view=engine.createView();
@@ -133,7 +138,7 @@ public final class Main extends Activity implements SurfaceHolder.Callback,Chore
   view.setAntiAliasing(hud.quality==0?com.google.android.filament.View.AntiAliasing.NONE:com.google.android.filament.View.AntiAliasing.FXAA);
   android.util.DisplayMetrics metrics=new android.util.DisplayMetrics();
   getWindowManager().getDefaultDisplay().getRealMetrics(metrics);
-  int vh=Math.min(hud.quality==0?405:hud.quality==1?540:720,Math.min(metrics.widthPixels,metrics.heightPixels));
+  int vh=Math.min(light()?324:hud.quality==0?405:hud.quality==1?540:720,Math.min(metrics.widthPixels,metrics.heightPixels));
   panel.getHolder().setFixedSize(vh*Math.max(metrics.widthPixels,metrics.heightPixels)/Math.min(metrics.widthPixels,metrics.heightPixels),vh);
  }
  @Override public void onBackPressed(){hud.back();}
@@ -148,6 +153,7 @@ public final class Main extends Activity implements SurfaceHolder.Callback,Chore
  public void doFrame(long now){
   Choreographer.getInstance().postFrameCallback(this);
   if(chain==null||height==0)return;
+  long t0=System.nanoTime(),cpu=profile?android.os.Debug.threadCpuTimeNanos():0;
   long delta=now-lastTime;
   long interval=1000000000L/hud.cap;
   if(now+500000L<due)return;
@@ -158,14 +164,21 @@ public final class Main extends Activity implements SurfaceHolder.Callback,Chore
    while(game.accum>=1f/60){game.tick(1f/60);game.accum-=1f/60;}
    if(game.over())hud.result();
   }
+  long t1=System.nanoTime();
   ready=stage.districts.stream(game.hero.x,game.hero.z);
+  long t2=System.nanoTime();
   if(hud.page==Hud.LOAD&&ready){hud.enter(Hud.PLAY);}
   boolean camp=hud.page==Hud.CAMP||hud.page==Hud.SETTINGS;
   stage.draw(game,dt,hud.style,camp,ready);
-  camera.setProjection(camp?43:58-22*stage.zoom,(double)width/height,.09,106,Camera.Fov.VERTICAL);
+  camera.setProjection(camp?43:58-22*stage.zoom,(double)width/height,.09,light()?78:106,Camera.Fov.VERTICAL);
   hud.invalidate();
+  long t3=System.nanoTime();
   if(renderer.beginFrame(chain,now)){
    renderer.render(view);renderer.endFrame();
+   if(profile){
+    long t4=System.nanoTime();
+    Log.i("Dhara","PERF "+hud.page+" "+delta/1000+" "+(t1-t0)/1000+" "+(t2-t1)/1000+" "+(t3-t2)/1000+" "+(t4-t3)/1000+" "+(android.os.Debug.threadCpuTimeNanos()-cpu)/1000+" "+scene.getRenderableCount()+" "+pool.size()+" "+ready);
+   }
    if(sample==0)sample=now;
    else submits++;
    if(now-sample>=1000000000L){

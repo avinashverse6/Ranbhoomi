@@ -343,3 +343,59 @@ a['COLOR_0']=m.acc(rgba,'B');m.g['accessors'][a['COLOR_0']]['normalized']=True
 m.g['materials'][0].update(alphaMode='BLEND',extensions={'KHR_materials_unlit':{}})
 m.g['extensionsUsed']=['KHR_materials_unlit']
 m.save('gear8')
+
+def travel_lod():
+ raw=(A/'courier.glb').read_bytes()
+ n=struct.unpack_from('<I',raw,12)[0]
+ g=json.loads(raw[20:20+n]);base=raw[28+n:]
+ blob=zlib.decompress((D/'trail.dat').read_bytes())
+ n=struct.unpack_from('<I',blob)[0]
+ l=json.loads(blob[4:4+n]);data=bytearray(blob[4+n:])
+ names=[g['nodes'][j]['name'] for j in g['skins'][0]['joints']]
+ order=np.array([names.index(s) for s in l['joints']])
+ assert sorted(order)==list(range(75))
+ def array(d,b,i):
+  a=d['accessors'][i];v=d['bufferViews'][a['bufferView']]
+  return np.frombuffer(b,dtype={5126:'<f',5121:'B',5123:'<H'}[a['componentType']],offset=v.get('byteOffset',0)+a.get('byteOffset',0),count=a['count']*{'VEC4':4,'MAT4':16}[a['type']]).reshape(a['count'],-1)
+ diff=np.max(abs(array(l,data,l['bind'])-array(g,base,g['skins'][0]['inverseBindMatrices'])[order]),axis=1)
+ assert all(d<.0001 or name=='Flight' for d,name in zip(diff,l['joints']))
+ materials=[m['name'] for m in g['materials']]
+ seen=set()
+ for mesh in l['meshes']:
+  for p in mesh['primitives']:
+   j=p['attributes']['JOINTS_0']
+   if j not in seen:
+    joints=array(l,data,j);assert not np.any((joints==l['joints'].index('Flight')) & (array(l,data,p['attributes']['WEIGHTS_0'])>0));joints[:]=order[joints];seen.add(j)
+   p['material']=materials.index(l['materials'][p['material']])
+   p['indices']+=len(g['accessors'])
+   for k in p['attributes']:p['attributes'][k]+=len(g['accessors'])
+  g['meshes'][[m['name'] for m in g['meshes']].index(mesh['name'])]=mesh
+ for a in l['accessors']:a['bufferView']+=len(g['bufferViews'])
+ for v in l['bufferViews']:v['byteOffset']=v.get('byteOffset',0)+len(base)
+ g['accessors']+=l['accessors'];g['bufferViews']+=l['bufferViews']
+ base+=data
+ for m in g['materials']:
+  m.pop('normalTexture',None)
+  p=m.get('pbrMetallicRoughness',{});p.pop('metallicRoughnessTexture',None)
+  p['roughnessFactor']=.79
+ # Compact accessors and views. Keep animation samplers and skin bindings intact.
+ refs=[(p,'indices') for m in g['meshes'] for p in m['primitives']]
+ refs+=[(p['attributes'],k) for m in g['meshes'] for p in m['primitives'] for k in p['attributes']]
+ refs+=[(s,k) for a in g['animations'] for s in a['samplers'] for k in ('input','output')]
+ refs+=[(s,'inverseBindMatrices') for s in g['skins']]
+ ids=sorted({d[k] for d,k in refs});remap={i:j for j,i in enumerate(ids)}
+ for d,k in refs:d[k]=remap[d[k]]
+ g['accessors']=[g['accessors'][i] for i in ids]
+ b=bytearray();views=[];mapping={}
+ for a in g['accessors']+g['images']:
+  i=a['bufferView']
+  if i not in mapping:
+   v=g['bufferViews'][i];start=v.get('byteOffset',0)
+   b.extend(bytes(-len(b)%4));v['byteOffset']=len(b);b.extend(base[start:start+v['byteLength']])
+   mapping[i]=len(views);views.append(v)
+  a['bufferView']=mapping[i]
+ g['bufferViews']=views
+ b.extend(bytes(-len(b)%4));g['buffers']=[dict(byteLength=len(b))]
+ j=json.dumps(g,separators=(',',':')).encode();j+=b' '*(-len(j)%4)
+ (A/'travel.glb').write_bytes(struct.pack('<4sIII4s',b'glTF',2,28+len(j)+len(b),len(j),b'JSON')+j+struct.pack('<I4s',len(b),b'BIN\0')+b)
+travel_lod()

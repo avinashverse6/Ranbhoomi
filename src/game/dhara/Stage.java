@@ -5,7 +5,14 @@ import static java.lang.Math.*;
 /** Mesh and animation pools are bounded even when all rivals converge. */
 final class Stage {
  final Main app;
- Courier player;
+ Courier player,heavy,light;
+ boolean visible(Match g,float x,float z,float range){
+  if(!app.light())return true;
+  float dx=x-g.hero.x,dz=z-g.hero.z,dd=dx*dx+dz*dz;
+  if(dd>range*range)return false;
+  float front=dx*Match.sinf(g.yaw)+dz*Match.cosf(g.yaw);
+  return dd<100||front+7>.46f*Math.sqrt(dd);
+ }
  final String[] names={"Mare","Tusker","Rath"};
  final FilamentAsset[] mounts=new FilamentAsset[3];
  final boolean[] displayed=new boolean[3];
@@ -51,16 +58,20 @@ final class Stage {
   int detailed=1;
   for(int i=0;i<(camp?1:g.units.length);i++){
    Match.Unit u=g.units[i];float d=u.dist(h.x,h.z);
-   if(i>0&&(u.hp<=0||d>103))continue;
+   if(i>0&&(u.hp<=0||d>103||!visible(g,u.x,u.z,76)))continue;
    float y=g.b.floor(u.x,u.z),yaw=camp?-3:(float)toDegrees(u.yaw);
    if(d<24)show(8,u.x,y+.029f,u.z,yaw,u.riding?2.3f:1);
    if(i==0&&style==0){
-    if(player==null)player=new Courier(app);
+    if(app.light()&&light==null)light=new Courier(app,"travel");
+    if(!app.light()&&heavy==null)heavy=new Courier(app,"courier");
+    Courier chosen=app.light()?light:heavy;
+    if(player!=null&&player!=chosen)app.place(player.asset.getRoot(),0,-500,0,0,1);
+    player=chosen;
     player.update(u,y+(u.riding?seat[u.mount]-.37f:0),camp,dt);
    }else{
    if(i==0&&player!=null)app.place(player.asset.getRoot(),0,-500,0,0,1);
    int look=(style+i)%3;
-   int group=i==0||d<7&&detailed-- >0?look:look+3;
+   int group=i==0||!app.light()&&d<7&&detailed-- >0?look:look+3;
    int j=bodyCount[group]++;
    Rig rig=actors[group][j];
    if(rig==null)rig=actors[group][j]=new Rig(app.instance(cast[group]),app.engine.getTransformManager());
@@ -77,7 +88,7 @@ final class Stage {
     show(4,x,y+1.35f+t*(g.b.floor(u.shotX,u.shotZ)-y)+1.8f*t*(1-t),z,yaw,.7f);
    }
   }
-  if(!camp&&ready){
+  if(!camp&&(ready||!app.reference)){
    refresh-=dt;
    if(refresh<=0){
     refresh=.21f;java.util.Arrays.fill(nearby,null);java.util.Arrays.fill(distances,53);
@@ -90,6 +101,7 @@ final class Stage {
    }
    for(Match.Item it:nearby)if(it!=null&&it.live){
     boolean cart=it.kind==7;
+    if(!visible(g,it.x,it.z,cart?35:23))continue;
     if(!cart&&h.dist(it.x,it.z)<.62f)continue;
     if(cart){
      if(h.dist(it.x,it.z)<38)ride(it.rank,it.x,g.b.floor(it.x,it.z),it.z,1.1f,0);
@@ -129,13 +141,14 @@ final class Courier {
  final FilamentAsset asset;
  final Animator anim;
  final int cord,flight;
+ boolean flying;
  final int[] equipment=new int[4];
  final int[] moves=new int[4];
  final int idle,walk,run,jump,crouch,sit;
  int action=-1,old=-1,shown=-2;
  float time,oldTime,fade,phase;
- Courier(Main main){
-  app=main;asset=main.load("courier");anim=asset.getInstance().getAnimator();
+ Courier(Main main,String model){
+  app=main;asset=main.load(model);anim=asset.getInstance().getAnimator();
   cord=asset.getFirstEntityByName("Cord");flight=asset.getFirstEntityByName("AshFlight");
   int k=0;
   for(String name:new String[]{"Crescent","Reed","Bell","Arc"}){
@@ -159,7 +172,7 @@ final class Courier {
     app.scene.removeEntity(equipment[i]);
     if(i==item)app.scene.addEntity(equipment[i]);
    }
-   app.scene.removeEntity(cord);app.scene.removeEntity(flight);
+   app.scene.removeEntity(cord);app.scene.removeEntity(flight);flying=false;
    if(item==3)app.scene.addEntity(cord);
    shown=item;
   }
@@ -177,8 +190,8 @@ final class Courier {
   }else if(action==jump)time=Math.min(time+dt,len);
   else if(action==moves[u.weapon])time=(1-u.attack/.36f)*len;
   else time=(time+dt)%len;
-  app.scene.removeEntity(flight);
-  if(action==moves[3])app.scene.addEntity(flight);
+  boolean fired=action==moves[3];
+  if(fired!=flying){if(fired)app.scene.addEntity(flight);else app.scene.removeEntity(flight);flying=fired;}
   anim.applyAnimation(action,time);
   fade=Math.min(1,fade+dt*(u.attack>0?14:7));
   if(old>=0&&fade<1)anim.applyCrossFade(old,oldTime,fade);

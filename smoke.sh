@@ -20,6 +20,48 @@ for i in {1..100};do [ "$(timeout 5 adb shell getprop sys.boot_completed | tr -d
 timeout 10 adb shell input keyevent 82
 adb shell wm size 540x960
 timeout 160 adb install out/x86_64.apk
+# Paired camera and seed, same virtual device. Exclude screenrecord overhead.
+for variant in reference light;do
+ echo "BENCH $variant"
+ adb shell am force-stop game.dhara
+ adb logcat -c
+ ref=false
+ if [ "$variant" = reference ];then ref=true;fi
+ adb shell am start -W -n game.dhara/.Main --ez profile true --ez reference "$ref"
+ for step in {1..60};do
+  if adb logcat -d -s Dhara | grep FRAME_OK;then break;fi
+  sleep 1
+ done
+ adb shell input tap 756 418
+ for step in {1..60};do
+  if adb logcat -d -s Dhara | grep 'PAGE 2';then break;fi
+  sleep 1
+ done
+ adb logcat -d -s Dhara | grep 'PAGE 2'
+ sleep 6
+ adb logcat -d -s Dhara >out/$variant-warm.txt
+ adb logcat -c
+ adb shell dumpsys SurfaceFlinger --timestats -clear -enable >/dev/null
+ sleep 17
+ adb shell dumpsys SurfaceFlinger --timestats -dump | grep -Ei "SurfaceView|averageFPS|totalFrames|droppedFrames" | head -40 || true
+ adb shell dumpsys SurfaceFlinger --timestats -disable >/dev/null
+ adb logcat -d -s Dhara >out/$variant.txt
+ adb shell dumpsys meminfo game.dhara | grep TOTAL || true
+ adb exec-out screencap -p >out/$variant.png
+ out/venv/bin/python pixels.py out/$variant.png
+ python3 - "$variant" <<'REPORT'
+import sys,statistics
+for suffix in ['-warm','']:
+ data=[l.split('PERF ')[1].split() for l in open('out/'+sys.argv[1]+suffix+'.txt') if 'PERF ' in l]
+ print(sys.argv[1],suffix or 'steady',len(data),'frames')
+ if not suffix:assert len(data)>2
+ if not data:continue
+ for i,title in enumerate(('delta_us','sim_us','stream_us','stage_us','render_call_us','main_cpu_us','renderables','assets'),1):
+  vals=sorted(int(row[i]) for row in data)
+  print(title,'median/p95/max',statistics.median(vals),vals[int(len(vals)*.95)],vals[-1])
+REPORT
+done
+adb shell am force-stop game.dhara
 for i in 1 2;do
  adb logcat -c
  timeout 45 adb shell am start -W -n game.dhara/.Main

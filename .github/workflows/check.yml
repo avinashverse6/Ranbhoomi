@@ -51,6 +51,9 @@ jobs:
             out/frame.png
             out/match.png
             out/after.png
+            out/reference.png
+            out/light.png
+            out/*.txt
             out/traverse.mp4
           retention-days: 14
           if-no-files-found: error

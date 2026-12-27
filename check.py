@@ -39,7 +39,8 @@ for path in Path('assets').glob('*.glb'):
  for image in g.get('images',[]):
   if 'uri' in image:
    key=image['uri'];textures[key]=textures.get(key,0)+1
- if path.stem=='courier':
+ if path.stem in ('travel','courier'):
+  print('Geometry',path.stem,'primitives',sum(len(m['primitives']) for m in g['meshes']),'body triangles',sum(g['accessors'][p['indices']]['count']//3 for m in g['meshes'][7:] for p in m['primitives']))
   assert len(g['skins'][0]['joints'])==75
   assert len(g['animations'])==18
   assert {'Idle','Walk','Run','Seated','JumpLand','Crouch','CrescentArc','ReedReach','BellRise','BowDraw'} <= {a['name'] for a in g['animations']}

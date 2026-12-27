@@ -21,3 +21,7 @@ Courier uses the modern outfit, a 75-joint skin and authored glTF actions. Alter
 Light uses a 405-line target without dynamic shadows. Balanced uses 540 with FXAA and Detail allows 720 with dynamic shadows. All are limited by screen size. The optional meter counts graphics submissions per second. Actual display refresh, heat, frame delivery and memory use require independent measurement.
 
 District file reads run on one worker. Filament updates and entity attachment stay on the engine thread. Content-addressed images share package storage. A first image read, asset parsing, new prop allocation and texture uploads may still stall. Two resource loaders keep separate caches. Encoded texture reuse does not guarantee GPU deduplication.
+
+## 0.3.1 performance study
+
+Light targets 324 lines for the world while preserving native UI. It uses the 10,763-triangle travel outfit with named joint remapping, lighter material inputs and tighter prop visibility. Balanced and Detail retain the full Courier. The travel mesh shares the existing character credits. The emulator benchmark compares the 0.3.0 Light configuration and the new profile using the same seed and camera before recording input. Submission timing is separate from SurfaceFlinger presentation. Scene renderables are not GPU draw calls. Neither metric predicts phone performance.

@@ -9,7 +9,23 @@ import android.util.Log;
 import com.google.android.filament.*;
 import com.google.android.filament.gltfio.*;
 public final class Main extends Activity implements SurfaceHolder.Callback,Choreographer.FrameCallback {
- boolean reference,profile;
+ boolean reference,profile,lab;
+ volatile int probeMode;
+ Replay replay;
+ @Override public boolean dispatchKeyEvent(KeyEvent e){
+  if(lab&&e.getKeyCode()==KeyEvent.KEYCODE_SPACE){
+   if(e.getAction()==KeyEvent.ACTION_UP){
+    probeMode++;
+    if(replay==null){
+     view.setVisibleLayers(255,probeMode==1||probeMode==2?2:probeMode==3?4:255);
+     view.setPostProcessingEnabled(probeMode!=2&&probeMode!=4);
+     Log.i("Dhara","PASS "+probeMode);
+    }
+   }
+   return true;
+  }
+  return super.dispatchKeyEvent(e);
+ }
  boolean light(){return hud.quality==0;}
 
  Engine engine;Renderer renderer;Camera camera;Scene scene;SwapChain chain;
@@ -99,6 +115,7 @@ public final class Main extends Activity implements SurfaceHolder.Callback,Chore
    RenderableManager render=engine.getRenderableManager();
    for(int entity:asset.getRenderableEntities()){
     int handle=render.getInstance(entity);
+    if(lab&&Character.isDigit(name.charAt(0)))render.setLayerMask(handle,255,2);
     render.setCastShadows(handle,true);render.setReceiveShadows(handle,true);
    }
    scene.addEntities(asset.getEntities());return asset;
@@ -116,6 +133,13 @@ public final class Main extends Activity implements SurfaceHolder.Callback,Chore
   super.onCreate(state);
   profile=android.os.Build.SUPPORTED_ABIS[0].equals("x86_64")&&getIntent().getBooleanExtra("profile",false);
   reference=profile&&getIntent().getBooleanExtra("reference",false);
+  lab=profile&&getIntent().getBooleanExtra("lab",false);
+  if(lab&&getIntent().getBooleanExtra("direct",false)){
+   basin=new Basin(bytes("basin"));game=new Match(basin,71,0,15);hud=new Hud(this);hud.enter(Hud.PLAY);
+   replay=new Replay(this);
+   android.widget.FrameLayout layout=new android.widget.FrameLayout(this);layout.addView(replay);layout.addView(hud);
+   setContentView(layout);getWindow().getDecorView().setSystemUiVisibility(5894);return;
+  }
   Gltfio.init();
   engine=Engine.create(Engine.Backend.OPENGL);
   renderer=engine.createRenderer();scene=engine.createScene();view=engine.createView();
@@ -149,6 +173,7 @@ public final class Main extends Activity implements SurfaceHolder.Callback,Chore
   setContentView(layout);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   getWindow().getDecorView().setSystemUiVisibility(5894);
   configure();
+  if(lab)hud.start();
  }
  SurfaceView panel;
  int configured=-1;
@@ -174,10 +199,14 @@ public final class Main extends Activity implements SurfaceHolder.Callback,Chore
   width=w;this.height=height;
  }
  public void surfaceDestroyed(SurfaceHolder h){if(chain!=null){engine.destroySwapChain(chain);engine.flushAndWait();chain=null;}}
- protected void onResume(){super.onResume();lastTime=due=sample=0;submits=frames=0;Choreographer.getInstance().postFrameCallback(this);}
- protected void onPause(){if(hud!=null)hud.pause();Choreographer.getInstance().removeFrameCallback(this);super.onPause();}
+ protected void onResume(){super.onResume();if(replay!=null)replay.onResume();lastTime=due=sample=0;submits=frames=0;Choreographer.getInstance().postFrameCallback(this);}
+ protected void onPause(){if(replay!=null)replay.onPause();else if(hud!=null)hud.pause();Choreographer.getInstance().removeFrameCallback(this);super.onPause();}
  public void doFrame(long now){
   Choreographer.getInstance().postFrameCallback(this);
+  if(replay!=null){
+   if(now+500000L>=due){due=(due==0||now-due>33333333L?now:due)+33333333L;replay.requestRender();hud.invalidate();}
+   return;
+  }
   if(chain==null||height==0)return;
   long t0=System.nanoTime(),cpu=profile?android.os.Debug.threadCpuTimeNanos():0;
   long delta=now-lastTime;
@@ -188,7 +217,7 @@ public final class Main extends Activity implements SurfaceHolder.Callback,Chore
   if(now+500000L<due)return;
   due=(due==0||now-due>interval?now:due)+interval;
   float dt=lastTime==0?.033f:Math.min(.09f,delta*1e-9f);lastTime=now;
-  if(hud.page==Hud.PLAY){
+  if(!lab&&hud.page==Hud.PLAY){
    game.accum+=dt;
    while(game.accum>=1f/60){game.tick(1f/60);game.accum-=1f/60;}
    if(game.over())hud.result();
@@ -196,7 +225,7 @@ public final class Main extends Activity implements SurfaceHolder.Callback,Chore
   long t1=System.nanoTime();
   ready=stage.districts.stream(game.hero.x,game.hero.z);
   long t2=System.nanoTime();
-  if(hud.page==Hud.LOAD&&ready){hud.enter(Hud.PLAY);}
+  if(hud.page==Hud.LOAD&&ready){hud.enter(Hud.PLAY);if(lab)Log.i("Dhara","PASS 0");}
   boolean camp=hud.page==Hud.CAMP||hud.page==Hud.SETTINGS;
   stage.draw(game,dt,hud.style,camp,ready);
   camera.setProjection(camp?43:58-22*stage.zoom,(double)width/height,.09,light()?78:106,Camera.Fov.VERTICAL);
@@ -218,6 +247,7 @@ public final class Main extends Activity implements SurfaceHolder.Callback,Chore
   }
  }
  protected void onDestroy(){
+  if(replay!=null){super.onDestroy();return;}
   surfaceDestroyed(null);
   io.shutdownNow();
   if(incoming!=null){terrain.asyncCancelLoad();loader.destroyAsset(incoming);}

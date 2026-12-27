@@ -410,3 +410,54 @@ def travel_lod():
  j=json.dumps(g,separators=(',',':')).encode();j+=b' '*(-len(j)%4)
  (A/'travel.glb').write_bytes(struct.pack('<4sIII4s',b'glTF',2,28+len(j)+len(b),len(j),b'JSON')+j+struct.pack('<I4s',len(b),b'BIN\0')+b)
 travel_lod()
+
+# Renderer lab. Export the exact nine Dyers Lane cell meshes for GLES replay.
+# Decode source colour maps before KTX compression for Android BitmapFactory.
+def probe():
+ lookup={}
+ for key,value in textures.items():
+  if isinstance(key,str) and value[:4]==b'\xabKTX':
+   lookup[shared(value)]=key
+ images={}; batches=[]
+ def image(key,raw):
+  if key not in images:images[key]=(len(images),raw)
+  return images[key][0]
+ for iz in range(7,10):
+  for ix in range(5,8):
+   cell=ix+iz*20
+   raw=(A/(str(cell)+'.glb')).read_bytes()
+   n=struct.unpack_from('<I',raw,12)[0];g=json.loads(raw[20:20+n]);data=raw[28+n:]
+   def view(i):
+    v=g['bufferViews'][i];start=v['byteOffset'];return data[start:start+v['byteLength']]
+   def read(i):
+    a=g['accessors'][i]
+    return np.frombuffer(view(a['bufferView']),{5126:'<f',5121:'B',5123:'<H',5125:'<I'}[a['componentType']]).reshape(a['count'],-1)
+   for p in g['meshes'][0]['primitives']:
+    a=p['attributes'];pos=read(a['POSITION']);color=read(a['COLOR_0'])[:,:3]/255
+    normal=read(a['NORMAL']);uv=read(a['TEXCOORD_0']) if 'TEXCOORD_0' in a else np.zeros((len(pos),2))
+    m=g['materials'][p['material']];base=m['pbrMetallicRoughness'].get('baseColorTexture')
+    alpha=int('alphaCutoff' in m);terrain=0
+    if base:
+     t=g['textures'][base['index']]
+     i=t['source'] if 'source' in t else t['extensions']['KHR_texture_basisu']['source']
+     src=g['images'][i]
+     if 'uri' in src:
+      k=src['uri']
+      if k in lookup:
+       out=io.BytesIO();im=Image.open(Path('out')/(lookup[k]+'.png')).convert('RGB');im.thumbnail((512,512));im.save(out,'JPEG',quality=88);payload=out.getvalue()
+      else:payload=(A/k).read_bytes()
+     else:
+      k=str(cell);payload=view(src['bufferView']);terrain=1
+     tex=image(k,payload)
+    else:
+     out=io.BytesIO();Image.new('RGB',(1,1),'white').save(out,'PNG');tex=image('white',out.getvalue())
+    idx=read(p['indices']).flatten()
+    verts=np.column_stack((pos,uv,np.sqrt(color),normal)).astype('<f')
+    batches.append((alpha,terrain,tex,verts,idx.astype('<I')))
+ with (A/'replay').open('wb') as f:
+  f.write(packed('III',len(images),len(batches),0))
+  for _,payload in images.values():f.write(packed('I',len(payload))+payload)
+  for alpha,terrain,tex,v,i in sorted(batches,key=lambda x:x[0]):
+   f.write(packed('IIIII',alpha,terrain,tex,len(v),len(i))+v.tobytes()+i.tobytes())
+ print('Replay',len(images),len(batches),sum(len(a[-1])//3 for a in batches))
+probe()

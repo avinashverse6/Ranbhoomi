@@ -1,10 +1,10 @@
 name: Native Android check
 concurrency:
-  group: dhara-stream-check
+  group: dhara-render-lab
   cancel-in-progress: false
 on:
   push:
-    branches: [development/dhara-stream]
+    branches: [research/gles-costs]
 permissions:
   contents: read
 jobs:
@@ -29,31 +29,10 @@ jobs:
           bash build.sh
       - run: bash smoke.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
         with:
-          name: Dhara-armv7
+          name: renderer-diagnostics
           path: |
-            out/armeabi-v7a.apk
-            out/armeabi-v7a.sha256
-          retention-days: 14
-          if-no-files-found: error
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: Dhara-arm64
-          path: |
-            out/arm64-v8a.apk
-            out/arm64-v8a.sha256
-          retention-days: 14
-          if-no-files-found: error
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: Dhara-emulator-preview
-          path: |
-            out/frame.png
-            out/match.png
-            out/after.png
-            out/reference.png
-            out/light.png
-            out/*.txt
-            out/traverse.mp4
-          retention-days: 14
-          if-no-files-found: error
+            out/diag-*.png
+            out/diag-*.txt
+          retention-days: 7

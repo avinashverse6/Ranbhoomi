@@ -1,10 +1,10 @@
 name: Native Android check
 concurrency:
-  group: dhara-native-check
+  group: dhara-stream-check
   cancel-in-progress: true
 on:
   push:
-    branches: [feasibility/filament-armv7]
+    branches: [development/dhara-stream]
 permissions:
   contents: read
 jobs:

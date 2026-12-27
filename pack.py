@@ -1,4 +1,4 @@
-"""Bake portable Dhara mesh data into self-contained glTF 2.0 cells and skinned cast."""
+"""Bake portable Dhara mesh data into shared-texture glTF 2.0 cells and skinned cast."""
 from pathlib import Path
 from math import *
 import numpy as np
@@ -8,6 +8,11 @@ import subprocess,io,json,struct,zlib
 D=Path("data");A=Path("assets");A.mkdir(exist_ok=True)
 def packed(fmt,*args):return struct.pack('<'+fmt,*args)
 textures={}
+import hashlib
+def shared(data):
+ name='tex-'+hashlib.sha256(data).hexdigest()+('.png' if data.startswith(b'\x89PNG') else '.ktx2')
+ if not (A/name).exists(): (A/name).write_bytes(data)
+ return name
 def texture(name,size):
  if name not in textures:
   image=Image.open(D/name);image.thumbnail((size,size))
@@ -66,7 +71,7 @@ class Model:
     a=self.add('images',dict(bufferView=self.buffer(tex),mimeType='image/jpeg'));tex='atlas.png'
    else:
     resolution=512 if 'fabric' in tex or 'Canopy' in tex or 'wall' in tex else 256
-    a=self.add('images',dict(bufferView=self.buffer(texture(tex,resolution)),mimeType='image/png' if tex.endswith('png') else 'image/ktx2'))
+    a=self.add('images',dict(uri=shared(texture(tex,resolution)),mimeType='image/png' if tex.endswith('png') else 'image/ktx2'))
    if tex.endswith('png'):slot=dict(source=a)
    else:
     self.g['extensionsRequired']=self.g['extensionsUsed']=['KHR_texture_basisu']

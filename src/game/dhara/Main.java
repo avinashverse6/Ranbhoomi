@@ -14,6 +14,47 @@ public final class Main extends Activity implements SurfaceHolder.Callback,Chore
  AssetLoader loader;ResourceLoader resources;UbershaderProvider materials;
  Match game; Basin basin; Stage stage; Hud hud;
  long lastTime; int width,height;boolean ready;
+ final java.util.concurrent.ExecutorService io=java.util.concurrent.Executors.newSingleThreadExecutor();
+ java.util.concurrent.Future<ByteBuffer> pending;
+ ResourceLoader terrain;
+ FilamentAsset incoming;
+ int reading=-1;
+ long due,sample;
+ int submits;
+ ByteBuffer buffer(String file){
+  byte[] raw=bytes(file);
+  ByteBuffer data=ByteBuffer.allocateDirect(raw.length);data.put(raw);data.flip();return data;
+ }
+ void supply(ResourceLoader target,FilamentAsset asset){
+  for(String uri:asset.getResourceUris()){
+   if(!uri.matches("tex-[0-9a-f]{64}[.](png|ktx2)"))throw new IllegalStateException("Unknown texture");
+   if(!target.hasResourceData(uri))target.addResourceData(uri,buffer(uri));
+  }
+ }
+ boolean streamCell(int requested){
+  if(reading<0){
+   if(requested<0)return true;
+   reading=requested;
+   pending=io.submit(()->buffer(requested+".glb"));return false;
+  }
+  if(incoming==null){
+   if(!pending.isDone())return false;
+   try{incoming=loader.createAsset(pending.get());}
+   catch(Exception ex){throw new IllegalStateException("District read",ex);}
+   pending=null;
+   if(incoming==null)throw new IllegalStateException("District mesh");
+   supply(terrain,incoming);
+   if(!terrain.asyncBeginLoad(incoming))throw new IllegalStateException("District resources");
+  }
+  terrain.asyncUpdateLoad();
+  if(terrain.asyncGetLoadProgress()<1)return false;
+  if(reading==requested){
+   incoming.releaseSourceData();
+   attach(Integer.toString(reading),incoming);
+  }else loader.destroyAsset(incoming);
+  incoming=null;reading=-1;
+  return requested<0||pool.containsKey(Integer.toString(requested));
+ }
  int cam,frames,sun;Skybox sky;Texture skyTexture;IndirectLight ambient;
  final Map<String,FilamentAsset> pool=new HashMap<>();
  byte[] bytes(String name){
@@ -27,19 +68,19 @@ public final class Main extends Activity implements SurfaceHolder.Callback,Chore
   scene.addEntities(copy.getEntities());return copy;
  }
  FilamentAsset load(String name){
-  try(InputStream in=getAssets().open(name+".glb")){
-   byte[] raw=new byte[in.available()];new DataInputStream(in).readFully(raw);
-   ByteBuffer data=ByteBuffer.allocateDirect(raw.length);data.put(raw);data.flip();
-   FilamentAsset asset=loader.createAsset(data);
-   if(asset==null)throw new IllegalStateException("Asset "+name);
-   resources.loadResources(asset);if(Character.isDigit(name.charAt(0)))asset.releaseSourceData();pool.put(name,asset);
+  FilamentAsset asset=loader.createAsset(buffer(name+".glb"));
+  if(asset==null)throw new IllegalStateException("Asset "+name);
+  supply(resources,asset);resources.loadResources(asset);
+  return attach(name,asset);
+ }
+ FilamentAsset attach(String name,FilamentAsset asset){
+   pool.put(name,asset);
    RenderableManager render=engine.getRenderableManager();
    for(int entity:asset.getRenderableEntities()){
     int handle=render.getInstance(entity);
     render.setCastShadows(handle,true);render.setReceiveShadows(handle,true);
    }
    scene.addEntities(asset.getEntities());return asset;
-  }catch(IOException e){throw new IllegalStateException(e);}
  }
  void drop(String name){
   FilamentAsset asset=pool.remove(name);scene.removeEntities(asset.getEntities());loader.destroyAsset(asset);
@@ -70,7 +111,7 @@ public final class Main extends Activity implements SurfaceHolder.Callback,Chore
       new int[]{0,face,2*face,3*face,4*face,5*face});
   sky=new Skybox.Builder().environment(skyTexture).build(engine);scene.setSkybox(sky);
   materials=new UbershaderProvider(engine);
-  loader=new AssetLoader(engine,materials,EntityManager.get());resources=new ResourceLoader(engine);
+  loader=new AssetLoader(engine,materials,EntityManager.get());resources=new ResourceLoader(engine);terrain=new ResourceLoader(engine);
   ambient=new IndirectLight.Builder().irradiance(1,new float[]{.84f,.88f,1}).intensity(24500).build(engine);scene.setIndirectLight(ambient);
   sun=EntityManager.get().create();
   LightManager.ShadowOptions shadows=new LightManager.ShadowOptions();
@@ -96,13 +137,15 @@ public final class Main extends Activity implements SurfaceHolder.Callback,Chore
   width=w;this.height=height;
  }
  public void surfaceDestroyed(SurfaceHolder h){if(chain!=null){engine.destroySwapChain(chain);engine.flushAndWait();chain=null;}}
- protected void onResume(){super.onResume();lastTime=0;frames=0;Choreographer.getInstance().postFrameCallback(this);}
+ protected void onResume(){super.onResume();lastTime=due=sample=0;submits=frames=0;Choreographer.getInstance().postFrameCallback(this);}
  protected void onPause(){if(hud!=null)hud.pause();Choreographer.getInstance().removeFrameCallback(this);super.onPause();}
  public void doFrame(long now){
   Choreographer.getInstance().postFrameCallback(this);
   if(chain==null||height==0)return;
   long delta=now-lastTime;
-  if(lastTime>0 && delta<970000000L/hud.cap)return;
+  long interval=1000000000L/hud.cap;
+  if(now+500000L<due)return;
+  due=(due==0||now-due>interval?now:due)+interval;
   float dt=lastTime==0?.033f:Math.min(.09f,delta*1e-9f);lastTime=now;
   if(hud.page==Hud.PLAY){
    game.accum+=dt;
@@ -117,11 +160,18 @@ public final class Main extends Activity implements SurfaceHolder.Callback,Chore
   hud.invalidate();
   if(renderer.beginFrame(chain,now)){
    renderer.render(view);renderer.endFrame();
-   if(++frames==8){engine.flushAndWait();Log.i("Dhara","FRAME_OK "+engine.getBackend());}
+   if(sample==0)sample=now;
+   else if(++submits>0&&now-sample>=1000000000L){
+    hud.fps=Math.round(submits*1e9f/(now-sample));sample=now;submits=0;
+   }
+   if(++frames==8){Log.i("Dhara","FRAME_OK "+engine.getBackend());}
   }
  }
  protected void onDestroy(){
   surfaceDestroyed(null);
+  io.shutdownNow();
+  if(incoming!=null){terrain.asyncCancelLoad();loader.destroyAsset(incoming);}
+  terrain.destroy();
   for(String key:new ArrayList<>(pool.keySet()))drop(key);
   scene.removeEntity(sun);engine.destroyEntity(sun);EntityManager.get().destroy(sun);
   scene.setIndirectLight(null);engine.destroyIndirectLight(ambient);

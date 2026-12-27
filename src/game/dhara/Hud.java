@@ -17,7 +17,7 @@ final class Hud extends View {
  boolean left,stats;
  int move=-1,look=-1,attack=-1;
  float W,C,mx,my,lx,ly,ratio,tx,ty;
- int fps,frames;long stamp;
+ int fps;
  Canvas canvas;
  Hud(Main app){
   super(app);this.app=app;setFocusable(true);setClickable(true);
@@ -191,7 +191,7 @@ final class Hud extends View {
   label(g.alive+" ALIVE     "+h.kills+" OUT     "+(int)g.time/60+":"+((int)g.time%60<10?"0":"")+(int)g.time%60,C,30,17,PAPER);
   if(h.dist(px,pz)<3)label((g.marked?"Marker reached":"Inside refuge")+"   /   Radius "+(int)g.radius+"m",C,57,14,MINT);
   else label((danger?"OUTSIDE":g.marked?"Marker":"Refuge")+"   "+(cos(angle)>.94?"Ahead":sin(angle)>0?"Right":"Left")+" "+(int)h.dist(px,pz)+"m   R "+(int)g.radius,C,57,14,danger?RED:MINT);
-  if(stats){box(12,142,100,29,INK);label(fps+" FPS",62,156,14,MINT);}
+  if(stats){box(12,142,100,29,INK);label(fps+" submit/s",62,156,14,MINT);}
   if(g.time<45){box(C-96,79,192,25,INK);label("Circle closes in "+(int)ceil(45-g.time)+"s",C,91,14,GOLD);}
   box(C-110,432,220,44,INK);
   label("HP "+(int)ceil(h.hp)+"     STA "+(int)ceil(h.energy)+(h.vest?"    VEST":""),C,443,13,PAPER);
@@ -210,7 +210,7 @@ final class Hud extends View {
  }
  protected void onDraw(Canvas out){
   ratio=getHeight()/540f;if(ratio==0)return;W=getWidth()/ratio;C=W/2;
-  long now=System.nanoTime();if(now-stamp>1000000000L){fps=frames;stamp=now;frames=0;}frames++;
+  
   out.save();out.scale(ratio,ratio);canvas=out;layout(-1);canvas=null;out.restore();
  }
  public boolean onTouchEvent(MotionEvent e){

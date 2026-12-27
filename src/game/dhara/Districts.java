@@ -42,7 +42,8 @@ final class Districts {
    float dx=ix*100-950-x,dz=iz*100-950-z;
    if(dx*dx+dz*dz<best){best=dx*dx+dz*dz;next=i;}
   }
-  if(next>=0){app.load(Integer.toString(next));resident[next]=true;return false;}
+  if(!app.streamCell(next))return false;
+  if(next>=0){resident[next]=true;return false;}
   if(Math.abs(east-x)+Math.abs(north-z)<4)return true;
   east=x;north=z;candidates.clear();Arrays.fill(used,0);
   for(int i=0;i<400;i++)if(resident[i])for(Decoration d:cells.get(i)){

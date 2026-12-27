@@ -7,7 +7,14 @@ for path in Path("assets").glob("*.glb"):
  magic,version,length,n,tag=struct.unpack_from('<4sIII4s',raw)
  assert magic==b'glTF' and tag==b'JSON' and version==2 and length==len(raw)
  g=json.loads(raw[20:20+n]);data=raw[28+n:]
- assert all('uri' not in x for x in g.get('images',[])+g['buffers'])
+ assert all('uri' not in x for x in g['buffers'])
+ for image in g.get('images',[]):
+  if 'uri' in image:
+   import hashlib
+   uri=image['uri']
+   assert Path(uri).name==uri
+   payload=(path.parent/uri).read_bytes()
+   assert uri=='tex-'+hashlib.sha256(payload).hexdigest()+('.png' if image['mimeType']=='image/png' else '.ktx2')
  def get(i):
   acc=g['accessors'][i];v=g['bufferViews'][acc['bufferView']]
   s=v['byteOffset'];a=np.frombuffer(data[s:s+v['byteLength']],{5126:'<f',5123:'<H',5121:'B',5125:'<I'}[acc['componentType']])

@@ -1,7 +1,7 @@
 name: Native Android check
 concurrency:
   group: dhara-stream-check
-  cancel-in-progress: true
+  cancel-in-progress: false
 on:
   push:
     branches: [development/dhara-stream]

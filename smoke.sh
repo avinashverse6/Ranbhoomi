@@ -46,6 +46,16 @@ await_event 'PAGE 2'
 sleep 2
 adb exec-out screencap -p >out/match.png
 out/venv/bin/python pixels.py out/match.png
+adb shell dumpsys meminfo game.dhara | grep 'TOTAL' || true
+adb shell dumpsys SurfaceFlinger --list | grep SurfaceView | head -1 >out/layer.txt || true
+layer=$(tr -d '\r' <out/layer.txt)
+if [ -n "$layer" ];then
+ adb shell "dumpsys SurfaceFlinger --latency '$layer'" >out/times.txt || true
+ python3 - <<'PYMETRIC'
+times=sorted(set(int(t[1]) for line in open('out/times.txt') if len(t:=line.split())==3 and t[1].isdigit() and 0<int(t[1])<2**63-1))
+if len(times)>2:print('EMU layer presents',len(times),'rate',(len(times)-1)*1e9/(times[-1]-times[0]))
+PYMETRIC
+fi
 adb shell input tap 821 165
 await_event 'EQUIPPED 3'
 adb shell input swipe 105 401 105 298 1200

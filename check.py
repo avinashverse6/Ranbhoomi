@@ -32,3 +32,17 @@ for path in Path("assets").glob("*.glb"):
  peak=max(peak,len(raw))
 assert all(Path(f'assets/{i}.glb').exists() for i in range(400))
 print("GLB verified",total,"triangles, largest packed cell or object",peak)
+textures={}
+for path in Path('assets').glob('*.glb'):
+ raw=path.read_bytes()
+ g=json.loads(raw[20:20+struct.unpack_from('<I',raw,12)[0]])
+ for image in g.get('images',[]):
+  if 'uri' in image:
+   key=image['uri'];textures[key]=textures.get(key,0)+1
+ if path.stem=='courier':
+  assert len(g['skins'][0]['joints'])==75
+  assert len(g['animations'])==18
+  assert {'Idle','Walk','Run','Seated','JumpLand','Crouch','CrescentArc','ReedReach','BellRise','BowDraw'} <= {a['name'] for a in g['animations']}
+  assert {'Crescent','Reed','Bell','Arc'} <= {n['name'] for n in g['nodes'] if 'mesh' in n}
+assert Path('assets/courier.glb').is_file() and textures
+print('Shared texture count',len(textures),'bytes',sum(Path('assets',k).stat().st_size for k in textures),'redundant bytes avoided',sum(Path('assets',k).stat().st_size*(n-1) for k,n in textures.items()))

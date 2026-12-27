@@ -5,6 +5,7 @@ import static java.lang.Math.*;
 /** Mesh and animation pools are bounded even when all rivals converge. */
 final class Stage {
  final Main app;
+ Courier player;
  final Districts districts;
  final String[] cast={"Guard","Ranger","Court","Scout","Runner","Elder"};
  final Rig[][] actors=new Rig[6][11];
@@ -35,18 +36,24 @@ final class Stage {
   for(int i=0;i<(camp?1:g.units.length);i++){
    Match.Unit u=g.units[i];float d=u.dist(h.x,h.z);
    if(i>0&&(u.hp<=0||d>103))continue;
+   float y=g.b.floor(u.x,u.z),yaw=camp?-3:(float)toDegrees(u.yaw);
+   if(d<24)show(8,u.x,y+.029f,u.z,yaw,u.riding?2.3f:1);
+   if(i==0&&style==0){
+    if(player==null)player=new Courier(app);
+    player.update(u,g.b.floor(u.x,u.z),camp,dt);
+   }else{
+   if(i==0&&player!=null)app.place(player.asset.getRoot(),0,-500,0,0,1);
    int look=(style+i)%3;
    int group=i==0||d<7&&detailed-- >0?look:look+3;
    int j=bodyCount[group]++;
    Rig rig=actors[group][j];
    if(rig==null)rig=actors[group][j]=new Rig(app.instance(cast[group]),app.engine.getTransformManager());
-   float y=g.b.floor(u.x,u.z),yaw=camp?-3:(float)toDegrees(u.yaw);
-   if(d<24)show(8,u.x,y+.029f,u.z,yaw,u.riding?2.3f:1);
    float bob=.016f*(float)Math.abs(Math.sin(rig.swing))*rig.stride;
    float root=y+bob+u.jump+(u.riding?.76f:u.low?-.27f:0);
    app.place(rig.body.getRoot(),u.x,root,u.z,yaw,1);
    rig.pose(clock+i,dt,u.speed,u.jump,u.riding,u.low,!u.riding&&u.weapon==3,u.attack,u.riding?0:prop(u.weapon),look);
    if(u.vest)show(5,u.x,root+1.26f,u.z,yaw,1);
+   }
    if(u.riding)show(7,u.x,y,u.z,yaw,1);
    if(u.attack>.16&&u.weapon==3){
     float t=1-(u.attack-.16f)*5;
@@ -92,5 +99,60 @@ final class Stage {
   }
   float x=h.x+k*ox,z=h.z+k*oz;
   app.camera.lookAt(x,y+k*oy,-z,x+dx,y+k*oy-tan(g.pitch),-z-dz,0,1,0);
+ }
+}
+
+/** Single high-detail actor. Equipment remains parented to the authored hand sockets. */
+final class Courier {
+ final Main app;
+ final FilamentAsset asset;
+ final Animator anim;
+ final int[] equipment=new int[4];
+ final int[] moves=new int[4];
+ final int idle,walk,run,jump,crouch,sit;
+ int action=-1,old=-1,shown=-2;
+ float time,oldTime,fade,phase;
+ Courier(Main main){
+  app=main;asset=main.load("courier");anim=asset.getInstance().getAnimator();
+  int k=0;
+  for(String name:new String[]{"Crescent","Reed","Bell","Arc"}){
+   int entity=asset.getFirstEntityByName(name);
+   if(entity==0)throw new IllegalStateException(name);
+   equipment[k++]=entity;
+  }
+  k=0;
+  for(String n:new String[]{"CrescentArc","ReedReach","BellRise","BowDraw"})moves[k++]=find(n);
+  idle=find("Idle");walk=find("Walk");run=find("Run");jump=find("JumpLand");
+  crouch=find("Crouch");sit=find("Seated");
+ }
+ int find(String name){
+  for(int i=0;i<anim.getAnimationCount();i++)if(name.equals(anim.getAnimationName(i)))return i;
+  throw new IllegalStateException(name);
+ }
+ void update(Match.Unit u,float floor,boolean camp,float dt){
+  int item=u.riding?-1:u.weapon;
+  if(shown!=item){
+   for(int i=0;i<4;i++){
+    app.scene.removeEntity(equipment[i]);
+    if(i==item)app.scene.addEntity(equipment[i]);
+   }
+   shown=item;
+  }
+  app.place(asset.getRoot(),u.x,floor+u.jump+(u.riding?1.16f:0),u.z,
+    180+(camp?-3:(float)Math.toDegrees(u.yaw)),1);
+  int next=camp?idle:u.riding?sit:u.jump>.01f?jump:u.low?crouch:u.attack>0?moves[u.weapon]:
+   u.speed<.12f?idle:u.speed>3?run:walk;
+  if(next!=action){old=action;oldTime=time;action=next;time=fade=0;}
+  float len=anim.getAnimationDuration(action);
+  if(action==walk||action==run){
+   phase=(phase+dt*u.speed/(action==walk?.94f:1.36f))%1;
+   time=phase*len;
+  }else if(action==jump)time=Math.min(time+dt,len);
+  else if(action==moves[u.weapon])time=(1-u.attack/.36f)*len;
+  else time=(time+dt)%len;
+  anim.applyAnimation(action,time);
+  fade=Math.min(1,fade+dt*(u.attack>0?14:7));
+  if(old>=0&&fade<1)anim.applyCrossFade(old,oldTime,fade);
+  anim.updateBoneMatrices();
  }
 }

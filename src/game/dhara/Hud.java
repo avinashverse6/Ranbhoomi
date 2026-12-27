@@ -9,7 +9,7 @@ import static java.lang.Math.*;
 final class Hud extends View {
  static final int CAMP=0,LOAD=1,PLAY=2,PAUSE=3,MAP=4,BAG=5,END=6,SETTINGS=7;
  static final int INK=0xe2132429,GOLD=0xffedba6c,MINT=0xff63daca,PAPER=0xfff5f0da,RED=0xffed735b;
- static final String[] cast={"Nilan","Tara","Reva"},ranks={"Common","Rare","Epic","Legendary"};
+ static final String[] cast={"Courier","Tara","Reva"},ranks={"Common","Rare","Epic","Legendary"};
  static final int[] sizes={5,15,30},rates={30,60,90,120};
  final Main app;final SharedPreferences prefs;final Paint p=new Paint(3);
  final Bitmap chart=Bitmap.createBitmap(501,501,Bitmap.Config.ARGB_8888);
@@ -210,7 +210,7 @@ final class Hud extends View {
  }
  protected void onDraw(Canvas out){
   ratio=getHeight()/540f;if(ratio==0)return;W=getWidth()/ratio;C=W/2;
-  
+
   out.save();out.scale(ratio,ratio);canvas=out;layout(-1);canvas=null;out.restore();
  }
  public boolean onTouchEvent(MotionEvent e){

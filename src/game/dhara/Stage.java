@@ -59,9 +59,9 @@ final class Stage implements GLSurfaceView.Renderer {
  static final class Transfer {ByteBuffer bytes;int w,h,id,row,level,levels;}
  Mesh pending;
  int uploadBytes;
- static final class Part {int kind,flag,count,vbo,ibo;float[] box=new float[6];String texture;ByteBuffer vertices,indices;}
+ static final class Part {int kind,flag,count,vbo,ibo,vertexOffset,indexOffset;float[] box=new float[6];String texture;ByteBuffer vertices,indices;}
  static final class Mesh {
-  String name;int bones,part;Part[] parts;final HashMap<String,Clip> clips=new HashMap<>();
+  String name;int bones,part,vertexBuffer,indexBuffer;ByteBuffer vertexData,indexData;Part[] parts;final HashMap<String,Clip> clips=new HashMap<>();
   final HashSet<String> masks=new HashSet<>();final LinkedHashMap<String,Transfer> images=new LinkedHashMap<>();
  }
  final Map<String,Image> images=new HashMap<>();
@@ -109,13 +109,35 @@ final class Stage implements GLSurfaceView.Renderer {
    String key=string(b).replace(n+"_","");Clip c=new Clip();c.frames=b.getInt();c.keys=new float[c.frames*m.bones*12];
    b.asFloatBuffer().get(c.keys);b.position(b.position()+c.keys.length*4);m.clips.put(key,c);
   }
+  // Pack the cell on the I/O worker. Preserve local indices, align each
+  // vertex range to its stride and keep independent culling per part.
+  boolean cell=Character.isDigit(n.charAt(0));
+  int vertexBytes=0,indexBytes=0;
   for(int i=0;i<m.parts.length;i++){
    Part p=m.parts[i]=new Part();p.kind=b.getInt();p.flag=b.getInt();int size=b.getInt();p.count=b.getInt();p.texture=string(b);for(int j=0;j<6;j++)p.box[j]=b.getFloat();
-   p.vertices=chunk(b,size*(m.bones>0?80:48));p.indices=chunk(b,p.count*4);
+   if(cell){
+    if(m.bones!=0)throw new IllegalStateException(n);
+    p.vertexOffset=b.position();b.position(b.position()+size*48);
+    p.indexOffset=b.position();b.position(b.position()+p.count*4);
+    vertexBytes+=size*48;indexBytes+=p.count*4;
+   }else{
+    p.vertices=chunk(b,size*(m.bones>0?80:48));p.indices=chunk(b,p.count*4);
+   }
    if(p.kind==2)m.masks.add(p.texture);
    if(p.kind==2||!known.contains(p.texture)&&!m.images.containsKey(p.texture))m.images.put(p.texture,pixels(p.texture,p.kind==2));
   }
-  if(b.hasRemaining())throw new IllegalStateException(n);return m;
+  if(b.hasRemaining())throw new IllegalStateException(n);
+  if(cell&&m.parts.length>0){
+   m.vertexData=ByteBuffer.allocateDirect(vertexBytes).order(ByteOrder.nativeOrder());
+   m.indexData=ByteBuffer.allocateDirect(indexBytes).order(ByteOrder.nativeOrder());
+   for(Part p:m.parts){
+    int v=p.vertexOffset,i=p.indexOffset;
+    p.vertexOffset=m.vertexData.position();p.indexOffset=m.indexData.position();
+    m.vertexData.put(b.array(),v,i-v);m.indexData.put(b.array(),i,p.count*4);
+   }
+   m.vertexData.flip();m.indexData.flip();
+  }
+  return m;
  }
  Mesh want(String name){
   Mesh m=meshes.get(name);if(m!=null)return m;
@@ -160,10 +182,19 @@ final class Stage implements GLSurfaceView.Renderer {
    }
    Image image=new Image();image.id=t.id;images.put(key,image);known.add(key);it.remove();
   }
+  if(m.vertexData!=null){
+   uploadBytes+=m.vertexData.remaining();m.vertexBuffer=buffer(GL_ARRAY_BUFFER,m.vertexData);m.vertexData=null;
+   if(budget(start))return false;
+  }
+  if(m.indexData!=null){
+   uploadBytes+=m.indexData.remaining();m.indexBuffer=buffer(GL_ELEMENT_ARRAY_BUFFER,m.indexData);m.indexData=null;
+   if(budget(start))return false;
+  }
   while(m.part<m.parts.length){
    Part p=m.parts[m.part++];
+   if(p.vertices==null){p.vbo=m.vertexBuffer;p.ibo=m.indexBuffer;}else{
    uploadBytes+=p.vertices.remaining()+p.indices.remaining();
-   p.vbo=buffer(GL_ARRAY_BUFFER,p.vertices);p.ibo=buffer(GL_ELEMENT_ARRAY_BUFFER,p.indices);p.vertices=p.indices=null;
+   p.vbo=buffer(GL_ARRAY_BUFFER,p.vertices);p.ibo=buffer(GL_ELEMENT_ARRAY_BUFFER,p.indices);p.vertices=p.indices=null;}
    Image t=images.get(p.texture);t.refs++;
    if(p.kind==4){glBindTexture(GL_TEXTURE_2D,t.id);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);}
    if(p.kind==2){
@@ -175,8 +206,9 @@ final class Stage implements GLSurfaceView.Renderer {
   meshes.put(m.name,m);loading.remove(m.name);return true;
  }
  void drop(Mesh m){
+  if(m.vertexBuffer!=0)glDeleteBuffers(2,new int[]{m.vertexBuffer,m.indexBuffer},0);
   for(Part p:m.parts){
-   glDeleteBuffers(2,new int[]{p.vbo,p.ibo},0);Image t=images.get(p.texture);
+   Image t=images.get(p.texture);
    if(--t.refs==0&&p.kind==2){
     glDeleteTextures(1,new int[]{t.id},0);images.remove(p.texture);known.remove(p.texture);
    }
@@ -298,12 +330,12 @@ final class Stage implements GLSurfaceView.Renderer {
    glBindTexture(GL_TEXTURE_2D,images.get(p.texture).id);
    glBindBuffer(GL_ARRAY_BUFFER,p.vbo);glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,p.ibo);
    int stride=m.bones==0?48:80;
-   glVertexAttribPointer(0,3,GL_FLOAT,false,stride,0);glVertexAttribPointer(1,2,GL_FLOAT,false,stride,12);
-   glVertexAttribPointer(2,4,GL_FLOAT,false,stride,20);glVertexAttribPointer(3,3,GL_FLOAT,false,stride,36);
-   if(m.bones>0){glVertexAttribPointer(4,4,GL_FLOAT,false,stride,48);glVertexAttribPointer(5,4,GL_FLOAT,false,stride,64);}
+   glVertexAttribPointer(0,3,GL_FLOAT,false,stride,p.vertexOffset);glVertexAttribPointer(1,2,GL_FLOAT,false,stride,p.vertexOffset+12);
+   glVertexAttribPointer(2,4,GL_FLOAT,false,stride,p.vertexOffset+20);glVertexAttribPointer(3,3,GL_FLOAT,false,stride,p.vertexOffset+36);
+   if(m.bones>0){glVertexAttribPointer(4,4,GL_FLOAT,false,stride,p.vertexOffset+48);glVertexAttribPointer(5,4,GL_FLOAT,false,stride,p.vertexOffset+64);}
    if(p.kind==6)glUniform2f(use.tile,d.item,d.phase);
    if(p.kind==3||p.kind==6||p.kind==5){glEnable(GL_BLEND);glDepthMask(false);}
-   glDrawElements(GL_TRIANGLES,p.count,GL_UNSIGNED_INT,0);draws++;triangles+=p.count/3;
+   glDrawElements(GL_TRIANGLES,p.count,GL_UNSIGNED_INT,p.indexOffset);draws++;triangles+=p.count/3;
    if(p.kind==3||p.kind==6||p.kind==5){glDepthMask(true);glDisable(GL_BLEND);}
   }
  }

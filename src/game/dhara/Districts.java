@@ -28,20 +28,16 @@ final class Districts {
     }
    chosen.sort((d,e)->Float.compare(d.distance,e.distance));
   }
-  int plants=5+q*4,edges=2+q;
+  int plants=5+q*4;
   int budget=q==0?16:q==1?24:40;
   for(Detail d:chosen)if(f.visible(d.x,d.z,47)){
    if(d.name.equals("prop15")){
     f.add(d.distance<144?"prop15":"prop16",d.x,d.y,d.z,d.yaw,d.size);
     continue;
    }
-   boolean edge=d.name.equals("prop17");
-   boolean grass=edge||d.name.equals("prop12")||d.name.equals("prop13")||d.name.equals("prop14");
+   boolean grass=d.name.equals("prop12")||d.name.equals("prop13")||d.name.equals("prop14");
    if(grass){
     if(d.distance>169+q*120||plants<=0)continue;
-    // Do not exhaust the verge budget on the field behind the player.
-    if((d.x-a)*f.dx+(d.z-b)*f.dz < -2.6f)continue;
-    if(edge){if(edges<=0)continue;edges--;}
     plants--;
    }else if(budget>0)budget--;else continue;
    f.add(d.name,d.x,d.y,d.z,d.yaw,d.size);

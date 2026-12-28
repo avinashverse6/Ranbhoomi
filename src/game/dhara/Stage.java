@@ -616,7 +616,7 @@ final class Stage implements GLSurfaceView.Renderer {
    if(f.source.flight!=0){ok&=want("Pushpak")!=null;ok&=want("Silk")!=null;}
    ok&=want("travel")!=null;
    ok&=want("prop12")!=null;ok&=want("prop13")!=null;ok&=want("prop14")!=null;
-   ok&=want("prop15")!=null;ok&=want("prop16")!=null;ok&=want("prop17")!=null;
+   ok&=want("prop15")!=null;ok&=want("prop16")!=null;
    ok&=want("Glint")!=null;ok&=want("Aura")!=null;ok&=want("Suncrest")!=null;ok&=want("Ward")!=null;ok&=want("gear1")!=null;ok&=want("Ash")!=null;
    for(String bot:Rig.bots)ok&=want(bot)!=null;
    for(String bot:Rig.farBots)ok&=want(bot)!=null;

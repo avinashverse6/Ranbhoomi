@@ -52,5 +52,5 @@ def plants(out,point,a,w,d,side,ground,index):
    dx,dz=i-col,j-row
    A,B=ground[row,col:col+2];C,D=ground[row+1,col:col+2]
    y=A+(B-A)*dx+(C-A)*dz if dx+dz<=1 else D+(C-D)*(1-dx)+(B-D)*(1-dz)
-   kind=17 if dist<1 or dist>3 else 13
-   out.write(struct.pack('<B5f',kind,X,y-.023,-Z,-a+rng.uniform(-.48,.48),rng.uniform(1.78,2.48)))
+   kind=12 if dist<1 else 13
+   out.write(struct.pack('<B5f',kind,X,y-.023,-Z,a+rng.uniform(-2,2),rng.uniform(1.55,2.28)))

@@ -206,11 +206,3 @@ to make the edge readable in motion. Reuse the wood_shutter scan and
 the documented Poly Haven meadow meshes under the previous visibility
 budgets. Keep doorway shoulders clear. Compare identical Medium shop
 cameras against 791d0c9 and inspect both stair recordings before rollout.
-
-The yard clump uses four transformed copies of Grass Medium 01 sharing
-one material in a single indexed mesh (1,240 triangles). It uses existing
-plant slots with limits of 2/3/4 clusters on Low/Medium/High. The shared
-leaf texture preserves approximate alpha-test coverage on intermediate
-mips with a bounded offline alpha adjustment. No additional texture binding
-or runtime filtering pass. The visual checks compare Medium street and
-interior views plus the end of a timed swipe at the original resolution.

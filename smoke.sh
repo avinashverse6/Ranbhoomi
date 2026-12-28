@@ -183,7 +183,7 @@ for mode in gada loft;do
  adb exec-out screencap -p >out/$mode-camp.png
  adb shell input tap 756 418
  await_event 'PAGE 2'
- sleep 3
+ sleep 5
  adb exec-out screencap -p >out/$mode-game.png
  if [ "$mode" = loft ];then
   adb shell input swipe 105 401 105 260 1380

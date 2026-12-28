@@ -143,8 +143,27 @@ def model(path):
       col[valid,:3]=col[valid,:3]*.43+.57*rgb[valid]/num[valid,None]
      beard=np.exp(-((pts[:,1]-1.535)/.032)**2)*np.clip((pts[:,2]-.066)/.045,0,1)
      col[:,:3]*=1-beard[:,None]*[.28,.23,.17]
+     # Underpaint beneath the existing hair where the two head shapes differ.
+     scalp=np.clip((pts[:,1]-1.594-.82*np.maximum(0,pts[:,2]+.014))/.014,0,1)
+     col[:,:3]+=scalp[:,None]*([.116,.084,.068]-col[:,:3])
      weight=np.clip((pts[:,1]-1.466)/.11,0,1)
      facial=np.column_stack((pts,studio['uv'],col,studio['n'],np.tile([73,70,0,0],(len(pts),1)),weight,1-weight,np.zeros((len(pts),2)))).astype('<f')
+     if name=='travel':
+      # Average nearby samples, retaining the neck blend and normal direction.
+      _,group=np.unique(np.rint(pts/.007),axis=0,return_inverse=True)
+      group=group.ravel()
+      v=np.zeros((group.max()+1,20),dtype='<f')
+      np.add.at(v,group,facial)
+      v/=np.bincount(group)[:,None]
+      v[:,9:12]/=np.maximum(1e-7,np.linalg.norm(v[:,9:12],axis=1,keepdims=True))
+      assert np.allclose(v[:,16:].sum(axis=1),1)
+      tri=group[links]
+      va,vb,vc=v[tri,:3].transpose(1,0,2)
+      tri=tri[np.linalg.norm(np.cross(vb-va,vc-va),axis=1)>1e-9]
+      _,keep=np.unique(np.sort(tri,axis=1),axis=0,return_index=True)
+      facial=v
+      faces=tri[np.sort(keep)].ravel()
+      print('Travel face',len(v),len(faces)//3)
      batches.append((0,0,white,facial,faces));total+=len(faces)//3
     elif label=='eyebrow004':
      pos=pos.copy();pos[:,1]+=.008;pos[:,2]+=.005

@@ -4,9 +4,11 @@ import java.util.*;
 final class Districts {
  static int column(float v){return Math.min(19,Math.max(0,(int)((v+1000)/100)));}
  static int cell(float x,float z){return column(x)+20*column(z);}
+ static final String[] names=new String[256];
+ static {for(int i=0;i<names.length;i++)names[i]="prop"+i;}
  static final class Detail {
   String name;float x,y,z,yaw,size,distance;
-  Detail(ByteBuffer b){name="prop"+b.get();x=b.getFloat();y=b.getFloat();z=b.getFloat();yaw=b.getFloat();size=b.getFloat();}
+  Detail(ByteBuffer b){name=names[b.get()&255];x=b.getFloat();y=b.getFloat();z=b.getFloat();yaw=b.getFloat();size=b.getFloat();}
  }
  final List<List<Detail>> cells=new ArrayList<>();final List<Detail> chosen=new ArrayList<>();
  float x=5000,z;int quality;

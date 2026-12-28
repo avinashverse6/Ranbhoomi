@@ -403,6 +403,8 @@ final class Stage implements GLSurfaceView.Renderer {
   if(!f.camp&&ready!=f.source){
    if(f.source.flight!=0){ok&=want("Pushpak")!=null;ok&=want("Silk")!=null;}
    ok&=want("travel")!=null;
+   ok&=want("prop12")!=null;ok&=want("prop13")!=null;ok&=want("prop14")!=null;
+   ok&=want("gear1")!=null;ok&=want("Ash")!=null;
    for(String bot:Rig.bots)ok&=want(bot)!=null;
   }
   int size=0;

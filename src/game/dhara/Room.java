@@ -7,7 +7,7 @@ import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.*;
 
-final class Room implements AutoCloseable {
+class Room implements AutoCloseable {
  static final int PORT=38271,MAGIC=0x44520101, SIZE=12+80*20;
  static final SecureRandom random=new SecureRandom();
  static InetAddress address(String text)throws IOException{
@@ -66,15 +66,17 @@ final class Room implements AutoCloseable {
  }
  int claim(int i,long t){tickets[i]=t;mask|=1<<i;return i;}
  synchronized void release(int i){motion.set(i,null);mask&=~(1<<i);}
+ InetAddress endpoint()throws IOException{return address(ip);}
+ boolean allowed(InetAddress source){return source.isSiteLocalAddress();}
  void listen(){
   try(ServerSocket ss=new ServerSocket()){
    listener=ss;if(closing)return;
    if(ip==null)ip=local();
-   ss.setReuseAddress(true);ss.bind(new InetSocketAddress(address(ip),PORT),4);
+   ss.setReuseAddress(true);ss.bind(new InetSocketAddress(endpoint(),PORT),4);
    joined=true;status="Waiting";
    while(!closing){
     Socket s=ss.accept();
-    if(!s.getInetAddress().isSiteLocalAddress()||!limit.tryAcquire()){s.close();continue;}
+    if(!allowed(s.getInetAddress())||!limit.tryAcquire()){s.close();continue;}
     open.add(s);new Thread(()->serve(s),"room-peer").start();
    }
   }catch(Exception e){status="No local interface or port busy";}
@@ -105,7 +107,7 @@ final class Room implements AutoCloseable {
    Socket s=new Socket();open.add(s);
    try(Socket peer=s){
     peer.setTcpNoDelay(true);peer.setSoTimeout(3500);
-    peer.connect(new InetSocketAddress(address(ip),PORT),1800);
+    peer.connect(new InetSocketAddress(endpoint(),PORT),1800);
     DataInputStream in=new DataInputStream(new BufferedInputStream(peer.getInputStream()));
     DataOutputStream out=new DataOutputStream(new BufferedOutputStream(peer.getOutputStream()));
     out.writeInt(MAGIC);out.writeInt(pin);out.writeLong(ticket);out.flush();

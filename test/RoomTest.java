@@ -3,6 +3,11 @@ import java.nio.file.*;
 import java.net.*;
 import java.util.*;
 public class RoomTest {
+ static class Loop extends Room{
+  Loop(boolean serve,int code){super(serve,"loop",code);}
+  InetAddress endpoint(){return InetAddress.getLoopbackAddress();}
+  boolean allowed(InetAddress source){return source.isLoopbackAddress();}
+ }
  interface Check{boolean ok();}
  static void waitFor(Check c)throws Exception{
   for(int i=0;i<150;i++){if(c.ok())return;Thread.sleep(40);}
@@ -12,11 +17,11 @@ public class RoomTest {
   for(String bad:new String[]{"example.com","8.8.8.8","192.168.1.255","127.0.0.1","172.32.1.4","192.168.0.256"}){
    try{Room.address(bad);throw new AssertionError();}catch(java.io.IOException expected){}
   }
-  Room h=new Room(true,Room.local(),0);ArrayList<Room> guests=new ArrayList<>();
+  Room h=new Loop(true,0);ArrayList<Room> guests=new ArrayList<>();
   try{
    h.launch();waitFor(()->h.joined);assert !h.begin();
    for(int i=0;i<5;i++){
-    Room g=new Room(false,h.ip,i==0?0:h.pin);guests.add(g);g.launch();
+    Room g=new Loop(false,i==0?0:h.pin);guests.add(g);g.launch();
     if(i==0||i==4)waitFor(()->g.status.contains("rejected"));else waitFor(()->g.joined);
    }
    assert h.mask==15&&h.begin();

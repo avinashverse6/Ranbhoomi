@@ -25,6 +25,9 @@ adb shell wm size 540x960
 
 }
 boot_avd
+# Wait for Android services to settle before launching the first activity.
+sleep 15
+test "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1
 # Two signed packages, one fresh emulator, identical route and scripted gesture.
 # Clear package data only on this ephemeral test AVD.
 for version in control Dhara flat;do
@@ -241,6 +244,9 @@ adb shell am force-stop game.dhara
 timeout 12 adb emu kill
 wait "$avd_pid" || true
 boot_avd
+# Wait for Android services to settle before launching the first activity.
+sleep 15
+test "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1
 adb shell pm path game.dhara | grep package:
 # Each action receives the same stationary virtual rival. This is restricted
 # to the x86_64 profile entry. All taps go through the production HUD.

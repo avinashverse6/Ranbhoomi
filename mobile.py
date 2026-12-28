@@ -65,6 +65,21 @@ def occlusion(parts):
  offset=0
  for v in pieces:
   v[:,5:8]*=vis[offset:offset+len(v),None];offset+=len(v)
+def parked(name,groups,pose):
+ parts=[]
+ for (kind,flag,tex),group in groups.items():
+  assert not flag
+  v=np.concatenate([q[0] for q in group])
+  offsets=np.cumsum([0]+[len(q[0]) for q in group])
+  idx=np.concatenate([q[1].astype(np.int64)+o for q,o in zip(group,offsets)])
+  mat=(pose[v[:,12:16].astype(int)]*v[:,16:20,None,None]).sum(1)
+  fixed=v[:,:12].copy()
+  fixed[:,:3]=np.einsum('nij,nj->ni',mat,np.c_[v[:,:3],np.ones(len(v))])
+  fixed[:,9:12]=np.einsum('nij,nj->ni',mat[:,:,:3],v[:,9:12])
+  assert np.isfinite(fixed).all()
+  box=np.array([fixed[:,:3].min(0),fixed[:,:3].max(0)],'<f')
+  parts.append(pack(kind,0,len(v),len(idx))+string(tex)+box.tobytes()+fixed.tobytes()+idx.astype('<I').tobytes())
+ (M/('Park'+name+'.mesh')).write_bytes(pack(0,0,len(parts))+b''.join(parts))
 def model(path):
  name=path.stem
  if name in ['Court','Guard','Ranger','gear7']:return
@@ -142,6 +157,8 @@ def model(path):
    for surface in ('body','head','opacity'):
     v=fitted[surface];indices=fitted[surface+'i']
     assert np.isfinite(v).all() and indices.max()<len(v) and np.allclose(v[:,16:].sum(1),1)
+    # Compact the mismatched neck with a continuous collar-to-jaw blend.
+    v[:,1]-=.046*np.clip((v[:,1]-1.434)/.124,0,1)
     img=Image.open('cast/m013_'+surface+'.webp')
     buf=io.BytesIO();img.save(buf,'PNG')
     batches.append((int(surface=='opacity'),0,texture(buf.getvalue()),v,indices))
@@ -285,6 +302,8 @@ def model(path):
       bones4=pose[body[:,12:16].astype(int)]
       shadows[row].append(((bones4*xyzw[:,None,None,:]).sum(3)*body[:,16:20,None]).sum(1))
     assert np.isfinite(pose).all();keys.append(pose.tobytes())
+   if name in ('Mare','Rath','Tusker') and anim['name'].endswith('Rest'):
+    parked(name,groups,np.frombuffer(keys[0],'<f').reshape(count,3,4))
    clips.append(string(anim['name'])+pack(frames)+b''.join(keys))
    if human and anim['name']=='ReedReach':
     # Original one-shot release variation, inheriting the hand socket hierarchy.

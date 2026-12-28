@@ -5,6 +5,7 @@ import android.opengl.Matrix;
 /** UI-owned state copied into a frame before ownership passes to GL. */
 final class Rig {
  static final String[] rides={"Mare","Tusker","Rath"},bots={"Scout","Runner","Elder"};
+ static final String[] parked={"ParkMare","ParkTusker","ParkRath"};
  static final String[] gear={"gear0","gear1","gear2","gear3","gear4","gear5","gear6","gear7","gear8"};
  static final String[] pickups={"pickup0","pickup1","pickup2","pickup3"};
  static final String[] action={"CrescentArc","ReedReach","BellRise","BowDraw"};
@@ -34,6 +35,10 @@ final class Rig {
     float t=ahead+j*size*.42f;
     add("gear8",x+Match.sinf(yaw)*t,y+.052f,z+Match.cosf(yaw)*t,yaw,size);
    }
+  }
+  if(speed<0&&(x-hx)*(x-hx)+(z-hz)*(z-hz)>36){
+   add(parked[k],x+ahead*Match.sinf(yaw),y,z+ahead*Match.cosf(yaw),yaw+3.141593f,1);
+   return;
   }
   add(rides[k],x+ahead*Match.sinf(yaw),y,z+ahead*Match.cosf(yaw),yaw+3.141593f,1)
     .animate(clip,clock*(speed>7?1.5f:speed>.2f?.94f:.45f),-1,-1);
@@ -137,7 +142,7 @@ final class Rig {
     int budget=26;
     for(Match.Item it:g.loot)if(it.live&&f.visible(it.x,it.z,it.kind==7?38:22)){
      float floor=g.b.floor(it.x,it.z)+it.level;
-     if(it.kind==7){f.ride(it.rank,it.x,floor,it.z,1.1f,0,clock);continue;}
+     if(it.kind==7){f.ride(it.rank,it.x,floor,it.z,1.1f,-1,clock);continue;}
      if(h.dist(it.x,it.z)<.62f||budget<=0)continue;
      if(it.kind<4&&h.dist(it.x,it.z)<12)f.add(pickups[it.kind],it.x,floor+.025f,it.z,it.x+it.z,1);
      else f.add(gear[it.kind],it.x,floor+(it.kind==3?.72f:it.kind<4?.29f:.21f),it.z,it.x+it.z,1.35f);

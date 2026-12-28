@@ -318,6 +318,15 @@ final class Stage implements GLSurfaceView.Renderer {
   }
   return false;
  }
+ final float[] dynamicBounds=new float[6];
+ boolean hidden(Rig.Draw d){
+  if(d.missile||d.index==0||d.name.equals("shade"))return false;
+  float pad=(d.name.startsWith("Park")||d.clip!=null&&d.index<0)?9:d.name.equals("Pushpak")||d.name.equals("Silk")?32:4;
+  pad*=Math.max(1,d.scale);
+  dynamicBounds[0]=d.x-pad;dynamicBounds[1]=d.y-pad;dynamicBounds[2]=-d.z-pad;
+  dynamicBounds[3]=d.x+pad;dynamicBounds[4]=d.y+pad;dynamicBounds[5]=-d.z+pad;
+  return outside(dynamicBounds);
+ }
  final float[] skyMatrix=new float[16];
  void draw(Mesh m,Rig.Draw d,boolean foliage){draw(m,d,foliage,false);}
  void draw(Mesh m,Rig.Draw d,boolean foliage,boolean terrain){
@@ -412,6 +421,15 @@ final class Stage implements GLSurfaceView.Renderer {
    Mesh m=want(Integer.toString(i+j*20));if(m!=null)region[size++]=m;else ok=false;
   }
   for(int i=0;i<f.count;i++)if(want(f.list[i].name)==null&&f.list[i].clip!=null)ok=false;
+  // Warm both sides of a visible mount transition without blocking play.
+  if(ok&&loading.size()<4)for(int i=0;i<f.count;i++){
+   Rig.Draw d=f.list[i];
+   if((d.x-f.hx)*(d.x-f.hx)+(d.z-f.hz)*(d.z-f.hz)>225)continue;
+   for(int k=0;k<Rig.rides.length;k++){
+    if(d.name.equals(Rig.parked[k]))want(Rig.rides[k]);
+    if(d.name.equals(Rig.rides[k]))want(Rig.parked[k]);
+   }
+  }
   if(ok&&loading.isEmpty()&&(ex!=0||ez!=0)){
    prefetch:for(int j=zmin;j<=zmax;j++)for(int i=xmin;i<=xmax;i++)
     if(want(Integer.toString(i+20*j))==null)break prefetch;
@@ -450,6 +468,7 @@ final class Stage implements GLSurfaceView.Renderer {
   if(cacheValid)restore();
   for(int i=0;i<f.count;i++){
    Rig.Draw d=f.list[i];Mesh m=meshes.get(d.name);
+   if(hidden(d))continue;
    if(probe==1&&d.clip!=null||probe==2&&d.clip==null)continue;
    if(m!=null)draw(m,d,false);
   }

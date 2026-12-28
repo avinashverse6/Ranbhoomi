@@ -24,6 +24,7 @@ final class Stage implements GLSurfaceView.Renderer {
  }
  final ExecutorService io=Executors.newSingleThreadExecutor();
  volatile TransferContext transfer;
+ boolean localOnly;
  volatile boolean stopped;
  void stop(){
   stopped=true;generation++;queued.clear();
@@ -68,7 +69,7 @@ final class Stage implements GLSurfaceView.Renderer {
  int uploadBytes;
  static final class Part {int vao,kind,flag,count,vbo,ibo,vertexOffset,indexOffset;float[] box=new float[6];String texture;ByteBuffer vertices,indices;}
  static final class Mesh {
-  boolean staged;int token;String name;int bones,part,vertexBuffer,indexBuffer;ByteBuffer vertexData,indexData;Part[] parts;final HashMap<String,Clip> clips=new HashMap<>();
+  long fence;int polls;boolean staged;int token;String name;int bones,part,vertexBuffer,indexBuffer;ByteBuffer vertexData,indexData;Part[] parts;final HashMap<String,Clip> clips=new HashMap<>();
   final HashSet<String> masks=new HashSet<>();final LinkedHashMap<String,Transfer> images=new LinkedHashMap<>();
  }
  final Map<String,Image> images=new HashMap<>();
@@ -153,7 +154,7 @@ final class Stage implements GLSurfaceView.Renderer {
    TransferContext worker=transfer;
    // A pickup or ride entering the view can block the same queue as terrain.
    // Keep startup on the existing path. No speculative global loading.
-   boolean async=ready!=null&&!name.equals("ground")&&!name.equals("dawn");
+   boolean async=!localOnly&&ready!=null&&!name.equals("ground")&&!name.equals("dawn");
    io.execute(()->{
     try{if(token!=generation)return;Mesh value=read(name);
      value.token=token;
@@ -200,9 +201,11 @@ final class Stage implements GLSurfaceView.Renderer {
    p.vbo=buffer(GL_ARRAY_BUFFER,p.vertices);p.ibo=buffer(GL_ELEMENT_ARRAY_BUFFER,p.indices);
   }
   glBindBuffer(GL_ARRAY_BUFFER,0);glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,0);glBindTexture(GL_TEXTURE_2D,0);
-  glFinish();
+  m.fence=glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE,0);
+  glFlush();
   int err=glGetError();
-  if(err!=GL_NO_ERROR){
+  if(err!=GL_NO_ERROR||m.fence==0){
+   if(m.fence!=0){glDeleteSync(m.fence);m.fence=0;}
    for(Transfer t:m.images.values())if(t.id!=0)glDeleteTextures(1,new int[]{t.id},0);
    glDeleteBuffers(2,new int[]{m.vertexBuffer,m.indexBuffer},0);
    for(Part p:m.parts)glDeleteBuffers(2,new int[]{p.vbo,p.ibo},0);
@@ -470,6 +473,20 @@ final class Stage implements GLSurfaceView.Renderer {
    if(pending==null)pending=queued.poll();
    if(pending==null)break;
    if(pending.token!=generation){pending=null;continue;}
+   if(pending.fence!=0){
+    int status=glClientWaitSync(pending.fence,0,0L);
+    if(status==GL_TIMEOUT_EXPIRED){pending.polls++;break;}
+    glDeleteSync(pending.fence);pending.fence=0;
+    if(status==GL_WAIT_FAILED){
+     // A driver without usable shared sync falls back to local uploads.
+     glGetError();
+     for(Transfer t:pending.images.values())if(t.id!=0)glDeleteTextures(1,new int[]{t.id},0);
+     glDeleteBuffers(2,new int[]{pending.vertexBuffer,pending.indexBuffer},0);
+     for(Part p:pending.parts)glDeleteBuffers(2,new int[]{p.vbo,p.ibo},0);
+     String retry=pending.name;pending=null;loading.remove(retry);localOnly=true;want(retry);continue;
+    }
+    if(app.profile)Log.i("Dhara","RESIDENT "+pending.name+" deferredFrames="+pending.polls);
+   }
    long before=app.profile?System.nanoTime():0;
    boolean complete=upload(pending,start);
    if(app.profile){

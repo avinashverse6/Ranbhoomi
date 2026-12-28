@@ -13,7 +13,8 @@ import javax.microedition.khronos.opengles.GL10;
 final class Stage implements GLSurfaceView.Renderer {
  final Main app; final Rig.Motion motion;
  volatile Match ready; volatile int fps;volatile boolean restarted=true;
- volatile long simMicros;
+ volatile long simMicros,mainCpuUs,mainCalls;
+ long prevCpu,prevCalls;
  final ArrayBlockingQueue<Rig> spare=new ArrayBlockingQueue<>(3);
  final java.util.concurrent.atomic.AtomicReference<Rig> next=new java.util.concurrent.atomic.AtomicReference<>();
  Rig current;
@@ -59,9 +60,9 @@ final class Stage implements GLSurfaceView.Renderer {
  static final class Transfer {ByteBuffer bytes;int w,h,id,row,level,levels;}
  Mesh pending;
  int uploadBytes;
- static final class Part {int kind,flag,count,vbo,ibo,vertexOffset,indexOffset;float[] box=new float[6];String texture;ByteBuffer vertices,indices;}
+ static final class Part {int page,base,kind,flag,count,vbo,ibo,vertexOffset,indexOffset;float[] box=new float[6];String texture;ByteBuffer vertices,indices;}
  static final class Mesh {
-  String name;int bones,part,vertexBuffer,indexBuffer;ByteBuffer vertexData,indexData;Part[] parts;final HashMap<String,Clip> clips=new HashMap<>();
+  int[] vao;String name;int bones,part,vertexBuffer,indexBuffer;ByteBuffer vertexData,indexData;Part[] parts;final HashMap<String,Clip> clips=new HashMap<>();
   final HashSet<String> masks=new HashSet<>();final LinkedHashMap<String,Transfer> images=new LinkedHashMap<>();
  }
  final Map<String,Image> images=new HashMap<>();
@@ -109,34 +110,26 @@ final class Stage implements GLSurfaceView.Renderer {
    String key=string(b).replace(n+"_","");Clip c=new Clip();c.frames=b.getInt();c.keys=new float[c.frames*m.bones*12];
    b.asFloatBuffer().get(c.keys);b.position(b.position()+c.keys.length*4);m.clips.put(key,c);
   }
-  // Pack the cell on the I/O worker. Preserve local indices, align each
-  // vertex range to its stride and keep independent culling per part.
   boolean cell=Character.isDigit(n.charAt(0));
-  int vertexBytes=0,indexBytes=0;
+  int nv=0,ni=0;
+  if(cell){
+   if(m.bones!=0||b.getInt()!=0x50414745)throw new IllegalStateException(n);
+   m.vao=new int[b.getInt()];nv=b.getInt();ni=b.getInt();
+  }
   for(int i=0;i<m.parts.length;i++){
-   Part p=m.parts[i]=new Part();p.kind=b.getInt();p.flag=b.getInt();int size=b.getInt();p.count=b.getInt();p.texture=string(b);for(int j=0;j<6;j++)p.box[j]=b.getFloat();
-   if(cell){
-    if(m.bones!=0)throw new IllegalStateException(n);
-    p.vertexOffset=b.position();b.position(b.position()+size*48);
-    p.indexOffset=b.position();b.position(b.position()+p.count*4);
-    vertexBytes+=size*48;indexBytes+=p.count*4;
-   }else{
+   Part p=m.parts[i]=new Part();p.kind=b.getInt();p.flag=b.getInt();
+   int size=0;
+   if(cell){p.page=b.getInt();p.base=b.getInt();p.indexOffset=b.getInt()*2;}
+   else size=b.getInt();
+   p.count=b.getInt();p.texture=string(b);for(int j=0;j<6;j++)p.box[j]=b.getFloat();
+   if(!cell){
     p.vertices=chunk(b,size*(m.bones>0?80:48));p.indices=chunk(b,p.count*4);
    }
    if(p.kind==2)m.masks.add(p.texture);
    if(p.kind==2||!known.contains(p.texture)&&!m.images.containsKey(p.texture))m.images.put(p.texture,pixels(p.texture,p.kind==2));
   }
+  if(cell&&nv!=0){m.vertexData=chunk(b,nv*28);m.indexData=chunk(b,ni*2);}
   if(b.hasRemaining())throw new IllegalStateException(n);
-  if(cell&&m.parts.length>0){
-   m.vertexData=ByteBuffer.allocateDirect(vertexBytes).order(ByteOrder.nativeOrder());
-   m.indexData=ByteBuffer.allocateDirect(indexBytes).order(ByteOrder.nativeOrder());
-   for(Part p:m.parts){
-    int v=p.vertexOffset,i=p.indexOffset;
-    p.vertexOffset=m.vertexData.position();p.indexOffset=m.indexData.position();
-    m.vertexData.put(b.array(),v,i-v);m.indexData.put(b.array(),i,p.count*4);
-   }
-   m.vertexData.flip();m.indexData.flip();
-  }
   return m;
  }
  Mesh want(String name){
@@ -176,24 +169,39 @@ final class Stage implements GLSurfaceView.Renderer {
     int rows=t.h-t.row,size=rows*t.w*4;
     int offset=t.bytes.position();
     glTexSubImage2D(GL_TEXTURE_2D,t.level,0,t.row,t.w,rows,GL_RGBA,GL_UNSIGNED_BYTE,t.bytes);
-    t.bytes.position(offset+size);uploadBytes+=size;t.row+=rows;
+    t.bytes.position(offset+size);atlasBytes+=size;uploadBytes+=size;t.row+=rows;
     if(t.row==t.h){t.w=Math.max(1,t.w/2);t.h=Math.max(1,t.h/2);t.level++;t.row=0;}
     if(budget(start))return false;
    }
    Image image=new Image();image.id=t.id;images.put(key,image);known.add(key);it.remove();
   }
   if(m.vertexData!=null){
-   uploadBytes+=m.vertexData.remaining();m.vertexBuffer=buffer(GL_ARRAY_BUFFER,m.vertexData);m.vertexData=null;
+   geometryBytes+=m.vertexData.remaining();uploadBytes+=m.vertexData.remaining();m.vertexBuffer=buffer(GL_ARRAY_BUFFER,m.vertexData);m.vertexData=null;
    if(budget(start))return false;
   }
   if(m.indexData!=null){
-   uploadBytes+=m.indexData.remaining();m.indexBuffer=buffer(GL_ELEMENT_ARRAY_BUFFER,m.indexData);m.indexData=null;
+   geometryBytes+=m.indexData.remaining();uploadBytes+=m.indexData.remaining();m.indexBuffer=buffer(GL_ELEMENT_ARRAY_BUFFER,m.indexData);m.indexData=null;
    if(budget(start))return false;
+  }
+  if(m.vao!=null&&m.parts.length>0&&m.vao[0]==0){
+   glGenVertexArrays(m.vao.length,m.vao,0);
+   int page=-1;
+   for(Part part:m.parts)if(part.page!=page){
+    page=part.page;int offset=part.base*28;
+    glBindVertexArray(m.vao[page]);
+    glBindBuffer(GL_ARRAY_BUFFER,m.vertexBuffer);glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,m.indexBuffer);
+    for(int j=0;j<4;j++)glEnableVertexAttribArray(j);
+    glVertexAttribPointer(0,3,GL_FLOAT,false,28,offset);
+    glVertexAttribPointer(1,2,GL_FLOAT,false,28,offset+12);
+    glVertexAttribPointer(2,4,GL_UNSIGNED_BYTE,true,28,offset+20);
+    glVertexAttribPointer(3,3,GL_BYTE,true,28,offset+24);
+   }
+   glBindVertexArray(0);
   }
   while(m.part<m.parts.length){
    Part p=m.parts[m.part++];
    if(p.vertices==null){p.vbo=m.vertexBuffer;p.ibo=m.indexBuffer;}else{
-   uploadBytes+=p.vertices.remaining()+p.indices.remaining();
+   geometryBytes+=p.vertices.remaining()+p.indices.remaining();uploadBytes+=p.vertices.remaining()+p.indices.remaining();
    p.vbo=buffer(GL_ARRAY_BUFFER,p.vertices);p.ibo=buffer(GL_ELEMENT_ARRAY_BUFFER,p.indices);p.vertices=p.indices=null;}
    Image t=images.get(p.texture);t.refs++;
    if(p.kind==4){glBindTexture(GL_TEXTURE_2D,t.id);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);}
@@ -206,6 +214,7 @@ final class Stage implements GLSurfaceView.Renderer {
   meshes.put(m.name,m);loading.remove(m.name);return true;
  }
  void drop(Mesh m){
+  if(m.vao!=null)glDeleteVertexArrays(m.vao.length,m.vao,0);
   if(m.vertexBuffer!=0)glDeleteBuffers(2,new int[]{m.vertexBuffer,m.indexBuffer},0);
   for(Part p:m.parts){
    Image t=images.get(p.texture);
@@ -221,6 +230,7 @@ final class Stage implements GLSurfaceView.Renderer {
   glEnable(GL_DEPTH_TEST);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
   glClearColor(.76f,.82f,.86f,1);
   for(int i=0;i<4;i++)glEnableVertexAttribArray(i);
+  if(app.profile)Log.i("Dhara","timerQueryExtension="+glGetString(GL_EXTENSIONS).contains("GL_EXT_disjoint_timer_query"));
   Log.i("Dhara","GLES "+glGetString(GL_VERSION));
  }
  // Cache the opaque district and alpha-tested canopy only during an exact
@@ -341,20 +351,33 @@ final class Stage implements GLSurfaceView.Renderer {
    }
    if(m.bones!=0)animate(m,d);
   }
-  for(Part p:m.parts){
+  int bound=-1;
+  for(int part=0;part<m.parts.length;part++){
+   Part p=m.parts[part];
    if(d==null&&(terrain!=(p.kind==2)||foliage!=(p.kind==1)||p.kind!=4&&outside(p.box)))continue;
    if(d!=null&&p.flag!=0&&(p.flag==5?!d.clip.equals("BowDraw"):d.item!=p.flag-1))continue;
    Program use=m.bones>0?actor:p.kind==2?land:p.kind==0?opaque:basic;
    if(use!=active){
     glUseProgram(use.id);active=use;glUniformMatrix4fv(use.projection,1,false,vp,0);
-    if(use==actor){glEnableVertexAttribArray(4);glEnableVertexAttribArray(5);}
-    else{glDisableVertexAttribArray(4);glDisableVertexAttribArray(5);}
+    if(m.vao==null&&use==actor){glEnableVertexAttribArray(4);glEnableVertexAttribArray(5);}
+    else if(m.vao==null){glDisableVertexAttribArray(4);glDisableVertexAttribArray(5);}
    }
    glUniformMatrix4fv(use.matrix,1,false,model,0);glUniform1i(use.kind,p.kind);if(use==land)glUniform1i(use.coast,p.flag);
    int style=d!=null&&d.index==0?current.style:0;
    float flash=d==null?0:d.flash;
    glUniform3f(use.dye,(style==2?1.12f:1)+flash*.65f,(style==2?.91f:1)+flash*.24f,style==1?1.16f:1);
    glBindTexture(GL_TEXTURE_2D,images.get(p.texture).id);
+   if(m.vao!=null){
+    if(bound!=p.page){bound=p.page;glBindVertexArray(m.vao[bound]);}
+    int count=p.count;
+    while(part+1<m.parts.length){
+     Part q=m.parts[part+1];
+     if(q.page!=bound||q.kind!=p.kind||q.flag!=p.flag||!q.texture.equals(p.texture)||outside(q.box))break;
+     count+=q.count;part++;merged++;
+    }
+    glDrawElements(GL_TRIANGLES,count,GL_UNSIGNED_SHORT,p.indexOffset);
+    draws++;triangles+=count/3;continue;
+   }
    glBindBuffer(GL_ARRAY_BUFFER,p.vbo);glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,p.ibo);
    int stride=m.bones==0?48:80;
    glVertexAttribPointer(0,3,GL_FLOAT,false,stride,p.vertexOffset);glVertexAttribPointer(1,2,GL_FLOAT,false,stride,p.vertexOffset+12);
@@ -365,8 +388,10 @@ final class Stage implements GLSurfaceView.Renderer {
    glDrawElements(GL_TRIANGLES,p.count,GL_UNSIGNED_INT,p.indexOffset);draws++;triangles+=p.count/3;
    if(p.kind==3||p.kind==6||p.kind==5){glDepthMask(true);glDisable(GL_BLEND);}
   }
+  if(bound>=0)glBindVertexArray(0);
  }
  int previousTile=-1;
+ int merged,terrainDraws,terrainTris,sceneDraws,sceneTris;long cpuNs,atlasBytes,geometryBytes;
  long stamp,prev,peak;int frames,warm;
  final Mesh[] region=new Mesh[9];
  public void onDrawFrame(GL10 unused){
@@ -378,7 +403,8 @@ final class Stage implements GLSurfaceView.Renderer {
   f=current;
   if(restarted){warm=frames=0;stamp=0;restarted=false;}
   long start=System.nanoTime();dt=Math.min(.15f,(start-prev)*1e-9f);prev=start;
-  draws=triangles=0;active=null;
+  long cpuStart=app.profile?android.os.Debug.threadCpuTimeNanos():0;
+  draws=triangles=merged=terrainDraws=terrainTris=sceneDraws=sceneTris=0;active=null;
   uploadBytes=0;
   for(int i=0;i<8;i++){
    if(pending==null)pending=queued.poll();
@@ -455,8 +481,11 @@ final class Stage implements GLSurfaceView.Renderer {
    Mesh tmp=region[0];region[0]=region[i];region[i]=tmp;break;
   }
   if(probe!=5)for(int i=0;i<size;i++)draw(region[i],null,false);
+  terrainDraws=draws;terrainTris=triangles;
   if(probe!=4)for(int i=0;i<size;i++)draw(region[i],null,false,true);
+  terrainDraws=draws-terrainDraws;terrainTris=triangles-terrainTris;
   if(probe!=5)for(int i=0;i<size;i++)draw(region[i],null,true);
+  sceneDraws=draws;sceneTris=triangles;
   // Opaque solids can reject expensive terrain fragments early. Fill only
   // uncovered depth with sky, then restore world transforms for actors.
   Mesh sky=meshes.get("dawn");
@@ -478,6 +507,7 @@ final class Stage implements GLSurfaceView.Renderer {
    if(m!=null)draw(m,d,false);
   }
   submitNs+=System.nanoTime()-start;
+  if(app.profile)cpuNs+=android.os.Debug.threadCpuTimeNanos()-cpuStart;
   if(ok){
    ready=f.source;
    if(++warm==4){
@@ -488,8 +518,9 @@ final class Stage implements GLSurfaceView.Renderer {
   if(stamp==0)stamp=start;
   else if(++frames>0&&start-stamp>=1000000000L){
    fps=Math.round(frames*1e9f/(start-stamp));
-   if(app.profile)Log.i("Dhara","SAMPLE drawHz="+fps+" renderUsAvg="+submitNs/1000/Math.max(1,frames)+" batches="+draws+" tris="+triangles+" peakUploadUs="+peak/1000+" simulationUs="+simMicros+" textures="+images.size()+" reuse="+cacheValid);
-   submitNs=0;frames=0;stamp=start;peak=0;simMicros=0;
+   if(app.profile)Log.i("Dhara","SAMPLE drawHz="+fps+" renderUsAvg="+submitNs/1000/Math.max(1,frames)+" batches="+draws+" tris="+triangles+" peakUploadUs="+peak/1000+" simulationUs="+simMicros+" textures="+images.size()+" reuse="+cacheValid+" mainUs="+(mainCpuUs-prevCpu)/Math.max(1L,mainCalls-prevCalls)+" glThreadUs="+cpuNs/1000/Math.max(frames,1)+" merged="+merged+" static="+sceneDraws+"/"+sceneTris+" terrain="+terrainDraws+"/"+terrainTris+" textureBytes="+atlasBytes+" bufferBytes="+geometryBytes);
+   prevCpu=mainCpuUs;prevCalls=mainCalls;
+   cpuNs=atlasBytes=geometryBytes=submitNs=0;frames=0;stamp=start;peak=0;simMicros=0;
   }
  }
 }

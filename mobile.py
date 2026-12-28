@@ -363,4 +363,6 @@ for key in sorted(mipped|{'grass_ground','brown_mud_03','grass_path_2','rocky_te
    out.write(im.tobytes())
    if max(im.size)==1:break
    im=im.resize(tuple(max(1,n//2) for n in im.size),Image.Resampling.LANCZOS)
+import pages
+pages.bake()
 print('Mobile bytes',sum(f.stat().st_size for f in M.iterdir()))

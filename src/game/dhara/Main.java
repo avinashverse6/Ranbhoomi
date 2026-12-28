@@ -44,7 +44,7 @@ public final class Main extends Activity implements Choreographer.FrameCallback 
  public void doFrame(long now){
   Choreographer.getInstance().postFrameCallback(this);
   float dt=last==0?0:Math.min(.15f,(now-last)*1e-9f);last=now;
-  long start=System.nanoTime();int steps=0;
+  long start=System.nanoTime(),cpu=profile?android.os.Debug.threadCpuTimeNanos():0;int steps=0;
   if(hud.page==Hud.PLAY){
    float before=game.feedback,level=game.hero.level;int prior=game.flight;game.accum+=dt;
    while(game.accum>=1f/60){game.tick(1f/60);game.accum-=1f/60;steps++;}
@@ -56,7 +56,7 @@ public final class Main extends Activity implements Choreographer.FrameCallback 
   if(hud.page==Hud.LOAD&&stage.ready==game)hud.enter(Hud.PLAY);
   boolean playing=hud.page==Hud.PLAY||hud.page==Hud.LOAD;
   if(now-paint>=32500000L){paint=now;hud.fps=stage.fps;if(playing)hud.invalidate();}
-  if(profile)stage.simMicros+=(System.nanoTime()-start)/1000;
+  if(profile){stage.simMicros+=(System.nanoTime()-start)/1000;stage.mainCpuUs+=(android.os.Debug.threadCpuTimeNanos()-cpu)/1000;stage.mainCalls++;}
   int cap=playing?hud.cap:stage.ready!=game?30:hud.page==Hud.CAMP?15:6;
   long interval=1000000000L/cap;
   if(now+500000<due&&due-now<=interval)return;

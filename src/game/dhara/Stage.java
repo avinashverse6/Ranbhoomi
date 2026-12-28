@@ -23,7 +23,14 @@ final class Stage implements GLSurfaceView.Renderer {
   motion.capture(f,g,h,now);Rig old=next.getAndSet(f);if(old!=null)spare.offer(old);
  }
  final ExecutorService io=Executors.newSingleThreadExecutor();
- void stop(){io.shutdownNow();}
+ volatile TransferContext transfer;
+ volatile boolean stopped;
+ void stop(){
+  stopped=true;generation++;queued.clear();
+  TransferContext last=transfer;
+  if(last!=null)io.execute(last::close);
+  io.shutdown();
+ }
  int shader(int type,String src){
   int id=glCreateShader(type);glShaderSource(id,"#version 300 es\n"+src);glCompileShader(id);
   int[] ok=new int[1];glGetShaderiv(id,GL_COMPILE_STATUS,ok,0);
@@ -61,7 +68,7 @@ final class Stage implements GLSurfaceView.Renderer {
  int uploadBytes;
  static final class Part {int vao,kind,flag,count,vbo,ibo,vertexOffset,indexOffset;float[] box=new float[6];String texture;ByteBuffer vertices,indices;}
  static final class Mesh {
-  String name;int bones,part,vertexBuffer,indexBuffer;ByteBuffer vertexData,indexData;Part[] parts;final HashMap<String,Clip> clips=new HashMap<>();
+  boolean staged;int token;String name;int bones,part,vertexBuffer,indexBuffer;ByteBuffer vertexData,indexData;Part[] parts;final HashMap<String,Clip> clips=new HashMap<>();
   final HashSet<String> masks=new HashSet<>();final LinkedHashMap<String,Transfer> images=new LinkedHashMap<>();
  }
  final Map<String,Image> images=new HashMap<>();
@@ -143,8 +150,12 @@ final class Stage implements GLSurfaceView.Renderer {
   Mesh m=meshes.get(name);if(m!=null)return m;
   if(loading.size()<10&&loading.add(name)){
    int token=generation;
+   TransferContext worker=transfer;
+   boolean async=ready!=null&&(Character.isDigit(name.charAt(0))||name.startsWith("prop"));
    io.execute(()->{
     try{if(token!=generation)return;Mesh value=read(name);
+     value.token=token;
+     if(token==generation&&async&&worker.bind())stageBuffers(value);
      if(token==generation)queued.put(value);
     }catch(InterruptedException ignored){Thread.currentThread().interrupt();}
     catch(RuntimeException e){failure=e;}
@@ -154,6 +165,58 @@ final class Stage implements GLSurfaceView.Renderer {
  }
  int buffer(int type,ByteBuffer data){
   int[] id=new int[1];glGenBuffers(1,id,0);glBindBuffer(type,id[0]);glBufferData(type,data.remaining(),data,GL_STATIC_DRAW);return id[0];
+ }
+ // Runs only on the loader. Newly created storage is never drawn until complete.
+ void stageBuffers(Mesh m){
+  long start=System.nanoTime();int bytes=0;
+  for(Map.Entry<String,Transfer> e:m.images.entrySet()){
+   Transfer t=e.getValue();
+   boolean mask=m.masks.contains(e.getKey());
+   if(!mask&&known.contains(e.getKey()))continue;
+   int[] ids=new int[1];glGenTextures(1,ids,0);
+   t.id=ids[0];glBindTexture(GL_TEXTURE_2D,t.id);
+   glTexStorage2D(GL_TEXTURE_2D,t.levels,GL_RGBA8,t.w,t.h);
+   glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,t.levels==1?GL_LINEAR:GL_LINEAR_MIPMAP_LINEAR);
+   if(mask){
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+   }
+   while(t.level<t.levels){
+    int amount=t.w*t.h*4;
+    glTexSubImage2D(GL_TEXTURE_2D,t.level,0,0,t.w,t.h,GL_RGBA,GL_UNSIGNED_BYTE,t.bytes);
+    t.bytes.position(t.bytes.position()+amount);bytes+=amount;
+    t.w=Math.max(1,t.w/2);t.h=Math.max(1,t.h/2);t.level++;
+   }
+  }
+  if(m.vertexData!=null){
+   bytes+=m.vertexData.remaining()+m.indexData.remaining();
+   m.vertexBuffer=buffer(GL_ARRAY_BUFFER,m.vertexData);
+   m.indexBuffer=buffer(GL_ELEMENT_ARRAY_BUFFER,m.indexData);
+  }
+  for(Part p:m.parts)if(p.vertices!=null){
+   bytes+=p.vertices.remaining()+p.indices.remaining();
+   p.vbo=buffer(GL_ARRAY_BUFFER,p.vertices);p.ibo=buffer(GL_ELEMENT_ARRAY_BUFFER,p.indices);
+  }
+  glBindBuffer(GL_ARRAY_BUFFER,0);glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,0);glBindTexture(GL_TEXTURE_2D,0);
+  glFinish();
+  int err=glGetError();
+  if(err!=GL_NO_ERROR){
+   for(Transfer t:m.images.values())if(t.id!=0)glDeleteTextures(1,new int[]{t.id},0);
+   glDeleteBuffers(2,new int[]{m.vertexBuffer,m.indexBuffer},0);
+   for(Part p:m.parts)glDeleteBuffers(2,new int[]{p.vbo,p.ibo},0);
+   transferFailure(m,err);return;
+  }
+  m.vertexData=m.indexData=null;
+  for(Part p:m.parts)p.vertices=p.indices=null;
+  for(Transfer t:m.images.values())if(t.id!=0)t.bytes=null;
+  m.staged=true;
+  if(app.profile)Log.i("Dhara","WORKER "+m.name+" us="+(System.nanoTime()-start)/1000+" bytes="+bytes);
+ }
+ void transferFailure(Mesh m,int err){
+  Log.w("Dhara","Transfer fallback "+err);
+  Mesh clean=read(m.name);
+  m.parts=clean.parts;m.images.clear();m.images.putAll(clean.images);
+  m.vertexBuffer=m.indexBuffer=0;m.vertexData=clean.vertexData;m.indexData=clean.indexData;
  }
  int palette;
  // No draw references a partially uploaded resource. A long driver call
@@ -166,12 +229,15 @@ final class Stage implements GLSurfaceView.Renderer {
   while(it.hasNext()){
    Map.Entry<String,Transfer> entry=it.next();
    String key=entry.getKey();Transfer t=entry.getValue();
-   if(images.containsKey(key)){it.remove();continue;}
+   if(images.containsKey(key)){
+    if(t.id!=0)glDeleteTextures(1,new int[]{t.id},0);
+    it.remove();continue;
+   }
    if(t.id==0){
     int[] id=new int[1];glGenTextures(1,id,0);t.id=id[0];glBindTexture(GL_TEXTURE_2D,t.id);
     glTexStorage2D(GL_TEXTURE_2D,t.levels,GL_RGBA8,t.w,t.h);
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,t.levels==1?GL_LINEAR:GL_LINEAR_MIPMAP_LINEAR);
-   }else glBindTexture(GL_TEXTURE_2D,t.id);
+   }else if(t.level<t.levels)glBindTexture(GL_TEXTURE_2D,t.id);
    while(t.level<t.levels){
     int rows=t.h-t.row;
     if(ready!=null)rows=Math.min(rows,Math.max(1,524288/(t.w*4)));
@@ -195,12 +261,12 @@ final class Stage implements GLSurfaceView.Renderer {
   }
   while(m.part<m.parts.length){
    Part p=m.parts[m.part++];
-   if(p.vertices==null){p.vbo=m.vertexBuffer;p.ibo=m.indexBuffer;}else{
+   if(m.staged&&p.vbo!=0){/* private prop buffers */}else if(p.vertices==null){p.vbo=m.vertexBuffer;p.ibo=m.indexBuffer;}else{
    uploadBytes+=p.vertices.remaining()+p.indices.remaining();
    p.vbo=buffer(GL_ARRAY_BUFFER,p.vertices);p.ibo=buffer(GL_ELEMENT_ARRAY_BUFFER,p.indices);p.vertices=p.indices=null;}
    Image t=images.get(p.texture);t.refs++;
    if(p.kind==4){glBindTexture(GL_TEXTURE_2D,t.id);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);}
-   if(p.kind==2){
+   if(p.kind==2&&!m.staged){
     glBindTexture(GL_TEXTURE_2D,t.id);
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
    }
@@ -222,6 +288,10 @@ final class Stage implements GLSurfaceView.Renderer {
   }
  }
  public void onSurfaceCreated(GL10 gl,EGLConfig cfg){
+  if(stopped)return;
+  TransferContext old=transfer;
+  if(old!=null)io.execute(old::close);
+  transfer=new TransferContext();
   backdrop=0;copyProgram=0;cacheValid=false;generation++;pending=null;known.clear();queued.clear();loading.clear();images.clear();meshes.clear();ready=null;active=null;
   opaque=new Program(false,false,true);basic=new Program(false,false);actor=new Program(true,false);land=new Program(false,true);
   int[] id=new int[1];glGenBuffers(1,id,0);palette=id[0];glBindBuffer(GL_UNIFORM_BUFFER,palette);glBufferData(GL_UNIFORM_BUFFER,3840,null,GL_DYNAMIC_DRAW);glBindBufferBase(GL_UNIFORM_BUFFER,0,palette);
@@ -397,6 +467,7 @@ final class Stage implements GLSurfaceView.Renderer {
   for(int i=0;i<8;i++){
    if(pending==null)pending=queued.poll();
    if(pending==null)break;
+   if(pending.token!=generation){pending=null;continue;}
    long before=app.profile?System.nanoTime():0;
    boolean complete=upload(pending,start);
    if(app.profile){
@@ -439,11 +510,6 @@ final class Stage implements GLSurfaceView.Renderer {
    ok&=want("prop15")!=null;ok&=want("prop16")!=null;
    ok&=want("Glint")!=null;ok&=want("Aura")!=null;ok&=want("Suncrest")!=null;ok&=want("Ward")!=null;ok&=want("gear1")!=null;ok&=want("Ash")!=null;
    for(String bot:Rig.bots)ok&=want(bot)!=null;
-   // These non-cell meshes otherwise accumulate on first approach.
-   for(String name:Rig.pickups)ok&=want(name)!=null;
-   for(int i=0;i<Rig.gear.length;i++)if(i!=7)ok&=want(Rig.gear[i])!=null;
-   for(String name:Rig.parked)ok&=want(name)!=null;
-   for(String name:Rig.rides)ok&=want(name)!=null;
   }
   int size=0;
   for(int i=Math.max(0,x-1);i<=Math.min(19,x+1);i++)for(int j=Math.max(0,z-1);j<=Math.min(19,z+1);j++){

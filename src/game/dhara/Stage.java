@@ -348,7 +348,6 @@ final class Stage implements GLSurfaceView.Renderer {
  public void onSurfaceChanged(GL10 gl,int w,int h){disposeBackdrop();width=w;height=h;glViewport(0,0,w,h);aspect=w/(float)h;Log.i("Dhara","VIEW "+w+"x"+h);}
  final FloatBuffer pose=ByteBuffer.allocateDirect(3840).order(ByteOrder.nativeOrder()).asFloatBuffer();
  final float[] model=new float[16],projection=new float[16],vp=new float[16];
- final int[] discardDepth={GL_DEPTH};
  final float[][] outgoing=new float[80][960];
  final float[][] previous=new float[80][960];
  final int[] lastBones=new int[80];final String[] lastClip=new String[80];final float[] fade=new float[80];
@@ -602,7 +601,6 @@ final class Stage implements GLSurfaceView.Renderer {
    if(m!=null)draw(m,d,false);
   }
   glBindVertexArray(0);
-  if(probe!=10)glInvalidateFramebuffer(GL_FRAMEBUFFER,1,discardDepth,0);
   if(app.profile){
    staticNs+=objects-scenery;actorsNs+=System.nanoTime()-objects;
    cpuNs+=android.os.Debug.threadCpuTimeNanos()-cpu;batches+=draws;faces+=triangles;

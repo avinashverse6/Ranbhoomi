@@ -361,6 +361,26 @@ final class Hud extends View {
   }
   if(danger||h.hit>0)canvas.drawColor(h.hit>0?0x32ee271c:0x1add3c23);
  }
+ // UI-thread snapshot. Changes to the touch layout also invalidate immediately.
+ Match lastGame;Match.Item lastPrompt;
+ int lastSecond,lastRadius,lastAlive,lastRate;
+ float lastX,lastZ,lastYaw,lastHp,lastEnergy;
+ boolean wasActive;
+ boolean needsPaint(Match g){
+  Match.Unit h=g.hero;
+  boolean active=g.flight!=0||move>=0||look>=0||attack>=0||g.fire||
+    h.delay>0||h.attack>0||g.feedback>0||h.hit>0||h.heal>0||h.riding||
+    h.dist(g.cx,g.cz)>g.radius||h.speed>.01f;
+  int second=(int)g.time,radius=(int)g.radius,rate=stats?fps:0;
+  Match.Item prompt=active?null:g.nearest(h,2.78f);
+  boolean dirty=active||wasActive||lastGame!=g||lastPrompt!=prompt||
+   second!=lastSecond||radius!=lastRadius||lastAlive!=g.alive||rate!=lastRate||
+   lastX!=h.x||lastZ!=h.z||lastYaw!=g.yaw||lastHp!=h.hp||lastEnergy!=h.energy;
+  wasActive=active;lastGame=g;lastPrompt=prompt;lastAlive=g.alive;
+  lastSecond=second;lastRadius=radius;lastRate=rate;
+  lastX=h.x;lastZ=h.z;lastYaw=g.yaw;lastHp=h.hp;lastEnergy=h.energy;
+  return dirty;
+ }
  protected void onDraw(Canvas out){
   ratio=getHeight()/540f;if(ratio==0)return;W=getWidth()/ratio;C=W/2;
   if(page==CAMP&&app.stage.ready==null){

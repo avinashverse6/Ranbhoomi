@@ -62,7 +62,7 @@ public final class Main extends Activity implements Choreographer.FrameCallback 
   }
   if(hud.page==Hud.LOAD&&stage.ready==game)hud.enter(Hud.PLAY);
   boolean playing=hud.page==Hud.PLAY||hud.page==Hud.LOAD;
-  if(now-paint>=32500000L){paint=now;hud.fps=stage.fps;if(hud.page==Hud.PLAY&&probe!=9)hud.invalidate();}
+  if(now-paint>=32500000L){paint=now;hud.fps=stage.fps;if(hud.page==Hud.PLAY&&probe!=9&&(probe==10||hud.needsPaint(game)))hud.invalidate();}
   if(profile)stage.simMicros+=(System.nanoTime()-start)/1000;
   int cap=playing?hud.cap:stage.ready!=game?30:hud.page==Hud.CAMP?15:6;
   long interval=1000000000L/cap;

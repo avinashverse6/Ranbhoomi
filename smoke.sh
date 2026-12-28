@@ -100,14 +100,18 @@ for version in control Dhara;do
  done
  # Paired static shop and exterior, identical camera hook on both builds.
  for street in 1 2 3 4;do
+  # Hold both exterior views after two simulation seconds. The stair replay stays live.
+  freeze=3
+  if [ "$street" = 4 ];then freeze=0;fi
   adb logcat -c
-  timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ei tier 1 --ez merchant true --ei ward "$street"
+  timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ei tier 1 --ez merchant true --ei ward "$street" --ei probe "$freeze"
   for j in {1..45};do if adb logcat -d -s Dhara|grep FRAME_OK;then break;fi;sleep 1;done
   adb logcat -d -s Dhara|grep FRAME_OK
   adb shell input tap 756 418
   for j in {1..45};do if adb logcat -d -s Dhara|grep 'PAGE 2';then break;fi;sleep 1;done
   adb logcat -d -s Dhara|grep MERCHANT_ROOM
   sleep 6
+  adb logcat -d -s Dhara | grep 'PAGE ' | tail -1 | grep 'PAGE 2'
   adb exec-out screencap -p >out/$version-street-$street.png
   if [ "$street" = 4 ];then
    adb shell screenrecord --size 960x540 --bit-rate 3000000 --time-limit 6 /sdcard/mill.mp4 >/dev/null 2>&1 &

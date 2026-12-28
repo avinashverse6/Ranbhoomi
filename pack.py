@@ -217,6 +217,18 @@ for variant in range(3):
  v=clump['v'];height=np.clip(v[:,1:2]/v[:,1].max(),0,1)
  m.mesh(v,(.61+.39*height)*[235,247,208],clump['t'],clump['uv'],name,clump['n']+[0,.65,0],True)
  m.save('prop'+str(12+variant))
+ if variant==0:
+  # Four offsets in one draw share the same material, vertex data baked once.
+  vs=[];ns=[];ts=[];cs=[]
+  for j,(u,t,ang,H) in enumerate([(-.19,.015,.3,.67),(-.07,-.03,2.,1),(.055,.06,4.7,.8),(.16,-.07,5.6,.61)]):
+   R=np.array([[cos(ang),0,sin(ang)],[0,1,0],[-sin(ang),0,cos(ang)]])
+   vs.append((v@R)*[1.46,H,1.46]+[u,0,t])
+   ns.append(clump['n']@R+[0,.65,0])
+   cs.append((.56+.44*height)*[224+7*j,235,168+12*j])
+   ts.append(clump['t'].astype(int)+j*len(v))
+  m=Model()
+  m.mesh(np.vstack(vs),np.vstack(cs),np.concatenate(ts),np.tile(clump['uv'],(4,1)),name,np.vstack(ns),True)
+  m.save('prop17')
 # Bounds come from the same transformed furniture vertices as the visible instance.
 with (A/'basin').open('ab') as blockers:
  for k,x,y,z,a,s in furn:

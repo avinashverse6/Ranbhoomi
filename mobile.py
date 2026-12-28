@@ -11,6 +11,7 @@ with (M/'Notices.txt').open('ab') as n:
 def pack(*v):return struct.pack('<'+'I'*len(v),*v)
 def string(s):return pack(len(s))+s.encode('ascii')
 mipped=set()
+verge=set()
 def texture(data,mask=False):
  name='t'+hashlib.sha256(data).hexdigest()[:24]
  if not mask:mipped.add(name)
@@ -152,6 +153,7 @@ def model(path):
       tint[:,:3]*=(.58+.55*np.sqrt(rise[:,None]))
       tint[:,:3]*=(1+.06*np.sin(pos[:,2:3]*19+pos[:,1:2]*7))
     tex=texture(pixels,name.isdigit() and 'uri' not in src)
+    if name=='prop17':verge.add(tex)
     if mat.get('name') in ('short04','eyebrow004'):kind=5
     if name.isdigit() and 'uri' not in src:kind=2
    if name.isdigit() and tex==white and size==4 and np.all(pos[:,1]==0) and np.ptp(pos[:,0])>=99:
@@ -432,6 +434,7 @@ assert (M/"fortSurface").stat().st_size==1398108
 rough={'grass_ground':.82,'brown_mud_03':.68,'grass_path_2':.79,'rocky_terrain_02':.62,'ganges_river_pebbles':.44}
 for key in sorted(mipped|{'grass_ground','brown_mud_03','grass_path_2','rocky_terrain_02','ganges_river_pebbles'}):
  im=Image.open(M/key).convert('RGBA')
+ if key in verge:coverage=100*np.mean(np.asarray(im)[:,:,3]>=97)
  if key in rough:
   lum=im.convert('L')
   delta=np.asarray(lum,dtype=float)-np.asarray(lum.filter(ImageFilter.GaussianBlur(3)))
@@ -444,6 +447,12 @@ for key in sorted(mipped|{'grass_ground','brown_mud_03','grass_path_2','rocky_te
   while True:
    if key in rough:
     packed=im.copy();packed.putalpha(alpha);out.write(packed.tobytes())
+   elif key in verge and 32<=im.width<1024:
+    # Match the area surviving the .38 cutoff, never flood opaque mip tails.
+    A8=np.asarray(im)[:,:,3]
+    gain=np.clip(98/max(1,float(np.percentile(A8,100-coverage))),1,1.85)
+    level=im.copy();level.putalpha(Image.fromarray(np.clip(A8*gain,0,255).astype('B')))
+    out.write(level.tobytes())
    else:out.write(im.tobytes())
    if max(im.size)==1:break
    im=im.resize(tuple(max(1,n//2) for n in im.size),Image.Resampling.LANCZOS)

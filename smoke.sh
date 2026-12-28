@@ -30,9 +30,9 @@ sleep 15
 test "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1
 # Two signed packages, one fresh emulator, identical route and scripted gesture.
 # Clear package data only on this ephemeral test AVD.
-for version in control Dhara flat;do
+for version in control Dhara layers mip foliage flat;do
  probe=0
- if [ "$version" = flat ];then probe=19;else timeout 160 adb install "out/$version.apk";fi
+ case "$version" in layers) probe=20;; mip) probe=21;; foliage) probe=22;; flat) probe=19;; *) timeout 160 adb install "out/$version.apk";; esac
  adb logcat -c
  timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ei probe "$probe"
  for j in {1..45};do if adb logcat -d -s Dhara|grep FRAME_OK;then break;fi;sleep 1;done
@@ -52,8 +52,9 @@ for version in control Dhara flat;do
  grep 'CELL_CHANGE cached=true' out/$version-route.txt
  adb exec-out screencap -p >out/$version-arrival.png
  python3 frames.py out/$version-moving.txt
+ adb shell dumpsys meminfo game.dhara | grep TOTAL || true
  adb shell am force-stop game.dhara
- if [ "$version" = flat ];then adb shell pm clear game.dhara;continue;fi
+ if [ "$probe" -ge 19 ];then adb shell pm clear game.dhara;continue;fi
  # Repeat with the same menu selections at Orchards. These taps are on
  # the launcher's normal site selector in both versions.
  adb shell pm clear game.dhara
@@ -85,12 +86,12 @@ for version in control Dhara flat;do
  if [ "$version" = control ];then adb uninstall game.dhara;else adb shell pm clear game.dhara;fi
 done
 # Same seed and camera, 324-line reference then 450-line Low.
-for variant in reference light medium high redraw instanced crowdFull crowdFar forceHud dryLand wetLand oldWater skyWater pulseView;do
+for variant in reference light medium high redraw instanced crowdFull crowdFar forceHud dryLand wetLand mist oldWater skyWater pulseView;do
  probe=0
- case "$variant" in noActors) probe=1;; noProps) probe=2;; redraw) probe=3;; noLand) probe=4;; noBuildings) probe=5;; plainLand) probe=6;; bindPose) probe=7;; actorsOff) probe=8;; stillHud) probe=9;; forceHud) probe=10;; instanced) probe=11;; crowdFull) probe=12;; crowdFar) probe=13;; dryLand) probe=14;; wetLand) probe=15;; oldWater) probe=16;; skyWater) probe=17;; pulseView) probe=18;; esac
+ case "$variant" in noActors) probe=1;; noProps) probe=2;; redraw) probe=3;; noLand) probe=4;; noBuildings) probe=5;; plainLand) probe=6;; bindPose) probe=7;; actorsOff) probe=8;; stillHud) probe=9;; forceHud) probe=10;; instanced) probe=11;; crowdFull) probe=12;; crowdFar) probe=13;; dryLand) probe=14;; wetLand) probe=15;; mist) probe=23;; oldWater) probe=16;; skyWater) probe=17;; pulseView) probe=18;; esac
  tier=0
  if [ "$variant" = medium ];then tier=1;fi
- if [ "$variant" = high ] || { [ "$probe" -ge 14 ] && [ "$probe" -le 17 ]; };then tier=2;adb shell wm size 800x1280;sleep 1;fi
+ if [ "$variant" = high ] || [ "$variant" = mist ] || { [ "$probe" -ge 14 ] && [ "$probe" -le 17 ]; };then tier=2;adb shell wm size 800x1280;sleep 1;fi
  echo "BENCH $variant"
  adb shell am force-stop game.dhara
  adb logcat -c

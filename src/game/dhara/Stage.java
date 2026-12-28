@@ -115,14 +115,14 @@ final class Stage implements GLSurfaceView.Renderer {
   }
   int loc(String n){return glGetUniformLocation(id,n);}
  }
- final Program[] layers=new Program[16];
+ final Program[] terrainVariants=new Program[16];
  Program terrainProgram(int flags){
-  if(!app.profile||app.probe!=20||flags<0||flags>=layers.length)return land;
-  if(layers[flags]==null){
+  if(!app.profile||app.probe!=20||flags<0||flags>=terrainVariants.length)return land;
+  if(terrainVariants[flags]==null){
    String code=LAND.replace("uniform int coast;","const int coast="+flags+";");
-   layers[flags]=new Program(false,false,false,false,code);
+   terrainVariants[flags]=new Program(false,false,false,false,code);
   }
-  return layers[flags];
+  return terrainVariants[flags];
  }
  Program opaque,basic,actor,land,active,grouped,earth,water,halo,stone;
  static final String[] scans={"grass_ground","brown_mud_03","grass_path_2","rocky_terrain_02","ganges_river_pebbles"};
@@ -368,7 +368,7 @@ final class Stage implements GLSurfaceView.Renderer {
   earth=water=stone=null;
   halo=new Program(false,false,false,false,HALO);
   grouped=new Program(false,false,false,true);
-  opaque=new Program(false,false,true);basic=new Program(false,false);actor=new Program(true,false);land=new Program(false,true);java.util.Arrays.fill(layers,null);
+  opaque=new Program(false,false,true);basic=new Program(false,false);actor=new Program(true,false);land=new Program(false,true);java.util.Arrays.fill(terrainVariants,null);
   int[] id=new int[1];glGenBuffers(1,id,0);palette=id[0];glBindBuffer(GL_UNIFORM_BUFFER,palette);glBufferData(GL_UNIFORM_BUFFER,3840,null,GL_DYNAMIC_DRAW);glBindBufferBase(GL_UNIFORM_BUFFER,0,palette);
   glEnable(GL_DEPTH_TEST);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
   glClearColor(.76f,.82f,.86f,1);

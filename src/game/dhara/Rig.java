@@ -91,10 +91,19 @@ final class Rig {
     if(u.inFlight()){
      float t=1-u.event/u.travelWindow(),x=u.originX+t*(u.shotX-u.originX),z=u.originZ+t*(u.shotZ-u.originZ);
      float base=u.originY+(g.b.floor(u.shotX,u.shotZ)+u.level-u.originY)*t;
-     Draw dart=f.add(u.toss?"gear1":"Ash",x,base+1.18f+3.5f*t*(1-t),z,(float)atan2(u.shotX-u.originX,u.shotZ-u.originZ),1);
+     // Ease the art away from the sleeve. Keep short effects below the skyline.
+     float gap=Match.length(u.shotX-u.originX,u.shotZ-u.originZ);
+     float lift=min(3.5f,.43f*gap);
+     float height=base+1.18f+lift*t*(1-t);
+     if(!u.toss&&gap>.5f){
+      float lead=min(.44f,gap*.22f)*(1-t)/gap;
+      x+=lead*(u.shotX-u.originX);z+=lead*(u.shotZ-u.originZ);
+      height+=.19f*(1-t);
+     }
+     Draw dart=f.add(u.toss?"gear1":"Ash",x,height,z,(float)atan2(u.shotX-u.originX,u.shotZ-u.originZ),1);
      dart.missile=true;dart.phase=t;
      if(!u.toss&&t>.08f){
-      Draw glint=f.add("Glint",x,base+1.18f+3.5f*t*(1-t),z,dart.yaw,1);
+      Draw glint=f.add("Glint",x,height,z,dart.yaw,1);
       glint.missile=true;glint.phase=t;
      }
     }

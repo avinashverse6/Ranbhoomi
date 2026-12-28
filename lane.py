@@ -40,6 +40,12 @@ def build(Model,A,textures,objects,cast,ground):
    pts=np.stack((X,y+t,-Z),1)
    shade=np.clip(.69+.29*np.minimum(1,t*2.4),.52,1)[:,None]
    col=shade*([248,214,179] if tex=='wall' else [229,182,125] if tex=='trim' else [250,244,233])
+   if tex=='wall':
+    # World-space mineral wash and damp courses, without extra draw calls.
+    weather=np.sin(1.8*X+.63*Z)+.42*np.cos(5*X-4*Z+1.3*t)
+    damp=np.clip((1.27+.33*weather-t)*1.4,0,1)[:,None]
+    col=col*(1+.065*weather[:,None])*(1-damp*[.31,.17,.19])
+    col=np.minimum(255,col+[4,9,14])
    cells[int((x+1000)//100)+20*int((z+1000)//100)].append((pts,col,art[k][:,3:],tex+'.jpg'))
    if key=='cab':continue
    proj=np.stack([X+1000+.94*t,Z+1000-.56*t],1).reshape(-1,3,2)

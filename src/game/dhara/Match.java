@@ -48,6 +48,7 @@ final class Match {
  final ArrayList<Item> loot=new ArrayList<>();
  final Unit[] units;final Unit hero;
  int alive,seed;float cx,cz,radius=1600,time,accum;
+ float pingX,pingZ,ping;
  float feedback;boolean eliminated;
  float moveX,moveZ,yaw,pitch=.264f,markX,markZ;
  boolean aim,fire,sprint,marked;
@@ -99,6 +100,8 @@ final class Match {
   for(int i=1;i<units.length;i++)if(units[i].dist(x,z)<1.45f)return false;
   return abs(h-b.floor(x+.5f,z))<.42f&&abs(h-b.floor(x,z+.5f))<.42f;
  }
+ boolean approach;
+ float landX,landZ;
  void fly(float dt){
   airTime+=dt;
   if(flight==1){
@@ -110,17 +113,25 @@ final class Match {
   glideX+=alpha*(8*(moveX*cosf(yaw)+moveZ*sinf(yaw))-glideX);
   glideZ+=alpha*(8*(moveZ*cosf(yaw)-moveX*sinf(yaw))-glideZ);
   float x=hero.x+glideX*dt,z=hero.z+glideZ*dt;
-  if(abs(x)<970&&abs(z)<970){hero.x=x;hero.z=z;}
-  fall=min(5.4f,fall+dt*6);alt=max(0,alt-fall*dt);
-  if(alt<8&&!landing(hero.x,hero.z)){
-   for(int i=1;i<=1400;i++){
-    float r=.18f*(1+i/12),a=i*2.4f;
+  if(!approach&&abs(x)<970&&abs(z)<970){hero.x=x;hero.z=z;}
+  fall=min(5.4f,fall+dt*6);
+  if(!approach&&alt<6){
+   // Commit to a clear touchdown without moving the player to the search result.
+   for(int i=0;i<=1800;i++){
+    float r=i==0?0:.18f*(1+i/12),a=i*2.4f;
     float u=hero.x+r*cosf(a),v=hero.z+r*sinf(a);
-    if(landing(u,v)){hero.x=u;hero.z=v;break;}
+    if(landing(u,v)){landX=u;landZ=v;approach=true;break;}
    }
+   if(!approach){landX=pathX;landZ=pathZ;approach=landing(landX,landZ);}
   }
-  if(alt==0){
-   if(!landing(hero.x,hero.z)){hero.x=pathX;hero.z=pathZ;}
+  if(approach){
+   float gap=hero.dist(landX,landZ),blend=min(1,dt*11/max(.001f,gap));
+   hero.x+=(landX-hero.x)*blend;hero.z+=(landZ-hero.z)*blend;
+   fall=min(fall,alt*11/max(.001f,gap));
+  }
+  alt=max(0,alt-fall*dt);
+  if(alt<=.001f&&approach&&hero.dist(landX,landZ)<.01f){
+   hero.x=landX;hero.z=landZ;alt=0;
    flight=0;hero.yaw=yaw;moveX=moveZ=0;
    loot.get(0).x=hero.x;loot.get(0).z=hero.z;
    for(int k=0;k<3;k++)loot.add(clear(hero.x+3*k-3,hero.z+3,k,1));
@@ -222,7 +233,7 @@ final class Match {
   }
   damage=min(damage,a.hp);
   a.hp=max(0,a.hp-damage);
-  if(source==hero){hero.amount=damage;feedback=.22f;eliminated=a.hp<=0;}
+  if(source==hero){pingX=a.x;pingZ=a.z;ping=1.3f;hero.amount=damage;feedback=.22f;eliminated=a.hp<=0;}
   if(a.hp>0)return;
   if(a==hero)lostToCircle=source==null;
   alive--;if(source!=null)source.kills++;
@@ -271,7 +282,7 @@ final class Match {
   if(!b.floorStep(a.x,a.z,a.level,x,z,pad))return false;
   if(b.blocked(x,z,pad)||a.riding&&b.wet(x,z))return false;
   float distance=a.dist(x,z);
-  if(distance<.0001f)return true;
+  if(distance<.0001f&&!a.riding)return true;
   float rise=abs(b.floor(x,z)-b.floor(a.x,a.z));
   if(rise>.56f&&!b.bridge(a.x,a.z)&&!b.bridge(x,z))return false;
   if(rise>distance*(a.riding?.62f:1.04f)&&rise<.24f){
@@ -293,7 +304,9 @@ final class Match {
   if(a.riding&&m>.13f){
    float steer=(float)atan2(x,z)-a.yaw;
    float delta=(float)atan2(sin(steer),cos(steer));
+   float oldYaw=a.yaw;
    a.yaw+=max(-dt*3.8f,min(dt*3.8f,delta));
+   if(!fits(a,a.x,a.z))a.yaw=oldYaw;
    v*=.3f+.7f*max(0,cosf(delta));
    x=sinf(a.yaw)*min(1,m);z=cosf(a.yaw)*min(1,m);
   }
@@ -376,11 +389,29 @@ final class Match {
   else if(a.dist(cx,cz)>140)route(a);
   else {float t=index*2.37f+time*.032f;a.tx=cx+min(90,radius*.44f)*sinf(t);a.tz=cz+min(90,radius*.44f)*cosf(t);}
  }
+ long debt;
+ float prevX,prevZ,prevFloor,prevJump,travel;
+ boolean interpolate;
+ int advance(long elapsed,boolean freeze){
+  debt+=min(250000000L,max(0L,elapsed))*60;
+  int steps=0;
+  while(debt>=1000000000L){
+   if(freeze&&time>=2){debt=0;interpolate=false;break;}
+   prevX=hero.x;prevZ=hero.z;prevFloor=b.floor(prevX,prevZ)+hero.level;prevJump=hero.jump;
+   int air=flight;
+   tick(1f/60);steps++;debt-=1000000000L;
+   float delta=hero.dist(prevX,prevZ);
+   interpolate=air==0&&delta<.32f;
+   if(interpolate&&hero.jump==0&&!hero.riding)travel+=delta;
+  }
+  return steps;
+ }
+ float lag(){return interpolate?1-debt*1e-9f:0;}
  void tick(float dt){
   if(over()||dt<=0)return;
   if(flight!=0){fly(dt);return;}
   wave=max(0,wave-dt);recharge=max(0,recharge-dt);
-  feedback=max(0,feedback-dt);time+=dt;radius=time<45?1600:time<245?1600-(time-45)*7.2f:max(0,160-(time-245)*2);
+  ping=max(0,ping-dt);feedback=max(0,feedback-dt);time+=dt;radius=time<45?1600:time<245?1600-(time-45)*7.2f:max(0,160-(time-245)*2);
 
   for(int i=0;i<units.length&&!over();i++){
    Unit a=units[i];if(a.hp<=0)continue;

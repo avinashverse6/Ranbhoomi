@@ -49,7 +49,49 @@ def houses(mesh,items):
    u,b,v=np.array(vs).T
    mesh.mesh(np.column_stack((x+u*cos(a)-v*sin(a),y+b,-z-u*sin(a)-v*cos(a))),rgb,None,uv,tex)
    vs.clear();rgb.clear();uv.clear()
+  # Deep jambs, hinged side leaves and a layered lintel within the surveyed walls.
+  upper=gallery((k,x,z,y,w,d,a,h))
+  for side in (-1,1):
+   front=side*(d+.17);inside=side*(d-.16)
+   for hand in (-1,1):
+    u=.80*hand
+    panel([(u,.32,inside),(u,.32,front),(u,2.72,front),(u,2.72,inside)],[174,138,96])
+    if hand==1 or theme==1:
+     for col in range(4):
+      l=hand*(.85+.163*col);r=l+hand*.157
+      panel([(l,.36,front),(r,.36,front),(r,2.66,front),(l,2.66,front)],[204-12*col,152-8*col,111])
+     for Y in (.52,1.42,2.45):
+      face(.86*hand,1.49*hand,Y,Y+.086,.184,[100,95,79])
+   for j in range(7):
+    l=-.736+j*.21
+    face(l,l+.088,2.73,2.94,.17,[240,197,118])
+   # Small shades over the existing side window bays.
+   for hand in (-1,1):
+    c=hand*w*.57
+    for storey in range(2 if upper else 1):
+     Y=3.2*storey
+     for top in (1.18,2.65):
+      face(c-1.05,c+1.05,Y+top,Y+top+.076,.162,[183,141,109])
+     if theme!=3:
+      panel([(c-1.14,2.84+Y,front),(c+1.14,2.84+Y,front),(c+1.17,2.67+Y,front+.42*side),(c-1.17,2.67+Y,front+.42*side)],accent)
+   # Recessed indoor wall panels have no protrusion into the stair corridor.
+   for hand in (-1,1):
+    face(hand*.84,hand*w,.38,.88,-.17,[169,137,109])
+    face(hand*.84,hand*w,.87,.93,-.175,accent)
+   if upper:
+    face(-w,w,3.4,3.57,.168,[147,108,87])
+    for j in range(-5,6):
+     face(j*.147,j*.147+.038,4.60,5.87,.15,accent)
+    for t in [4.63,5.25,5.83]:face(-.81,.81,t,t+.05,.16,[223,167,97])
   emit('wood_table_001.jpg')
+  for side in (-1,1):
+   for hand in (-1,1):
+    for j in range(3):
+     b=-.31+j*.21
+     face(.81*hand,w*hand,b,b+.21,.14,[201,183,157] if j<2 else [234,211,169])
+    for j in range(5):
+     face(hand*(w-.36),hand*w,.34+.52*j,.81+.52*j,.16,[225,204,174])
+  emit('sandstone_blocks_05.jpg')
   for i,(width,depth,col) in enumerate([(1.11,1.55,accent),(.995,1.44,[216,188,138]),(.95,1.39,accent)]):
    t=.325+.003*i
    panel([(-width,t,-depth),(width,t,-depth),(width,t,depth),(-width,t,depth)],col,1.8)

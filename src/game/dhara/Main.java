@@ -62,15 +62,15 @@ public final class Main extends Activity implements Choreographer.FrameCallback 
  protected void onDestroy(){stage.stop();super.onDestroy();}
  public void doFrame(long now){
   Choreographer.getInstance().postFrameCallback(this);
-  float dt=last==0?0:Math.min(.15f,(now-last)*1e-9f);last=now;
+  long elapsed=last==0?0:now-last;float dt=Math.min(.15f,elapsed*1e-9f);last=now;
   long start=System.nanoTime();int steps=0;
   if(trial!=null&&hud.page==Hud.PLAY){
    game.accum+=dt;
    while(game.accum>=1f/60){trial.tick(game);game.accum-=1f/60;}
    if(game.time>=19)trial.finish(true);
   }else if(hud.page==Hud.PLAY){
-   float before=game.feedback,level=game.hero.level;int prior=game.flight;game.accum+=dt;
-   while(game.accum>=1f/60){if(profile&&probe>=3&&probe<19&&game.time>=2){game.accum=0;break;}game.tick(1f/60);game.accum-=1f/60;steps++;}
+   float before=game.feedback,level=game.hero.level;int prior=game.flight;
+   steps=game.advance(elapsed,profile&&probe>=3&&probe<19);
    if(profile&&game.feedback>before)android.util.Log.i("Dhara","IMPACT "+game.hero.weapon);
    if(profile&&level!=game.hero.level&&getIntent().getBooleanExtra("gallery",false))android.util.Log.i("Dhara","STAIR_HEIGHT "+game.hero.level);
    if(profile&&game.hero.level>=3.19f&&level<3.19f)android.util.Log.i("Dhara","UPSTAIRS");
@@ -82,6 +82,7 @@ public final class Main extends Activity implements Choreographer.FrameCallback 
   if(now-paint>=32500000L){paint=now;hud.fps=stage.fps;if(hud.page==Hud.PLAY&&probe!=9&&(probe==10||hud.needsPaint(game)))hud.invalidate();}
   if(profile)stage.simMicros+=(System.nanoTime()-start)/1000;
   int cap=playing?hud.cap:stage.ready!=game?30:hud.page==Hud.CAMP?15:6;
+  if(playing&&profile&&getIntent().getBooleanExtra("slowView",false))cap=10;
   long interval=1000000000L/cap;
   if(now+500000<due&&due-now<=interval)return;
   due=(due==0||now-due>interval?now:due)+interval;

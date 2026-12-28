@@ -25,29 +25,74 @@ def build(Model):
  def save(name):
   m=Model();m.mesh(v,rgb,tri);m.save(name)
  v=[];rgb=[];tri=[]
- rings([(-5,.01,.01,1.2,copper),(-3.9,1.14,.53,.55,copper),(-2.1,1.72,.88,.1,teal),(1.9,1.72,.98,.08,teal),(3.6,1.14,.54,.2,copper),(5,.03,.02,.8,red)],24,hull)
- rings([(.83,1.6,2.88,dark),(.96,1.76,3.17,copper),(1.03,1.75,3.15,ivory),(1.05,.01,.01,teal)],32,dome)
+ # Twilight ferry. Six swept, ribbed textile bays and a raised glass clerestory
+ # over a tapered timber keel. All silhouettes are original to this scene.
+ shell=Model()
+ def flush(tex):
+  xyz=np.array(v)
+  faces=np.array(tri).reshape(-1,3)
+  flat=xyz[faces]
+  normals=np.abs(np.cross(flat[:,1]-flat[:,0],flat[:,2]-flat[:,0]))
+  # Planar projections per face with shared scans, no per-panel materials.
+  ids=np.argmax(normals,axis=1)
+  uv=np.stack([np.where(ids[:,None]==0,flat[:,:,2],flat[:,:,0]),np.where(ids[:,None]==1,flat[:,:,2],flat[:,:,1])],2)
+  shell.mesh(flat.reshape(-1,3),np.array(rgb)[faces].reshape(-1,3),None,uv.reshape(-1,2)*.54,tex)
+  init()
+ def quad(a,b,c,d,tone):
+  start=len(v)
+  for pt in [a,b,c,d]:add(pt,tone)
+  tri.extend([[start,start+1,start+2],[start,start+2,start+3]])
+ def pod(x,y,z,length,width,height):
+  rings([(f*length+z,r*width,r*height,y+.2*f*f,col) for f,r,col in
+   [(-1,.028,[218,166,97]),(-.67,.78,[192,141,103]),(-.34,1,[231,190,145]),(.43,.94,[215,178,137]),(.79,.65,[189,134,102]),(1,.065,[162,108,76])]],20,
+    lambda t,i,z,w,h,y,col:([x+w*cos(t),y+h*sin(t),z],col))
+ pod(0,0,0,5.75,1.48,1.04)
  for side in (-1,1):
-  for k in range(7):
-   # Overlapping feather panels, swept aft in a fan.
-   root=-2.6+k*.74;tip=root+2.25
-   span=side*(6.7-k*.49)
-   i=len(v)
-   for x,y,z in [(side,0,root),(side*3.5,.31,root+.47),(span,1.17,tip),(span*.97,1.08,tip+.25),(side*3,.2,root+1.44),(side,-.1,root+1.28)]:
-    add([x,y,z],ivory if k%3==0 else teal if k%3==1 else red)
-   for j in range(1,5):tri.append([i,i+j,i+j+1])
-   cable(v[i+1],v[i+2],.045,copper)
-  for z in (-1.27,0,1.27):cable([side*1.07,1,z],[side*1.07,2.17,z],.065,copper)
-  for z in np.linspace(-2.6,2.6,9):
-   cable([side*1.53,.27,z],[side*1.5,.75,z],.066,ivory)
-  cable([side*.73,.94,2],[side*1.13,3.45,4.73],.08,copper)
-  for j in range(3):
-   i=len(v)
-   for t in (0,.33,.66,1):
-    for h in (0,.33):add([side*(1.1+t*.49),3.3-j*.43-h+.13*sin(6*t),4.59+t*2.7-j*.17],red if j!=1 else ivory)
-   for k in range(i,i+6,2):tri.extend([[k,k+1,k+2],[k+2,k+1,k+3]])
- rings([(2.09,1.76,2.39,copper),(2.18,1.75,2.38,red),(2.39,1.29,1.73,red),(2.71,1,1.39,teal),(3.14,.32,.57,copper),(3.7,.02,.02,ivory)],24,dome)
- save('Pushpak');init()
+  pod(side*3.35,.38,1.35,3.55,.46,.48)
+  for k in range(3):
+   t=k*.24
+   quad((side*.9,.28,1+t),(side*3.46,.66,2+t),(side*3.4,.4,2.28+t),(side*.9,.04,1.42+t),[178,130,91])
+ flush('wood_table_001.jpg')
+ def sail(side,bay,u,t):
+  r=(bay+u)/3
+  x=side*(1+5.9*r)
+  y=.45+1.36*r*r+.29*sin(pi*u)*sin(pi*t)+.37*sin(pi*t)
+  z=-3.65+r*3.85+(6.8-4.7*r)*t+.65*r*t
+  return x,y,z
+ for side in (-1,1):
+  for bay in range(3):
+   for j in range(10):
+    for k in range(10):
+     color=[214,175,111] if j in (0,9) or k in (0,8) else [42,95,110] if (j+k)%9 else [73,122,125]
+     quad(*[sail(side,bay,(j+u)/10,(k+t)/10) for u,t in [(0,0),(1,0),(1,1),(0,1)]],color)
+  for j in range(6):
+   q=j/6
+   def fin(u,v):
+    return side*(3.32+.47*v),.63+v*(2.18-.37*u),2.25+u*2.58+v*(1.48-u*1.27)
+   quad(fin(q,0),fin(q+1/6,0),fin(q+1/6,1),fin(q,1),[174,87,48] if j not in (0,5) else [244,201,125])
+ flush('fabric_pattern_07_col_1.jpg')
+ metal=[244,195,119];edge=[166,108,64]
+ for side in (-1,1):
+  for bay in range(3):
+   for u in [0,1] if bay==2 else [0]:
+    for t in np.arange(0,1,.2):cable(sail(side,bay,u,t),sail(side,bay,u,t+.2),.056,metal)
+   for t in (0,1):cable(sail(side,bay,0,t),sail(side,bay,1,t),.059,metal)
+  for z in (-.1,1.9,3.65):
+   for j in range(12):
+    def collar(a):
+     return side*3.35+.48*cos(a),.41+.5*sin(a),z
+    cable(collar(j*pi/6),collar((j+1)*pi/6),.045,metal)
+  for j in range(9):
+   q=-2.8+j*.7
+   cable([side*1.3,.75,q],[side*.94,1.7,q*.86],.064,metal)
+   cable([side*1.31,.72,q],[side*1.26,.72,q+.68],.057,edge)
+ rings([(.71,1.39,3.88,metal),(.87,1.39,3.88,edge),(.92,1.26,3.54,metal)],32,dome)
+ rings([(1.59,1.23,3.29,edge),(1.7,1.3,3.38,metal),(1.83,1.17,3.14,edge),(2.09,.6,2.04,metal),(2.13,.08,1.88,edge)],32,dome)
+ for z in (-2.3,0,2.3):
+  cable([0,1.93,z],[0,2.47,z],.065,metal)
+ flush('brass_pot_01.jpg')
+ rings([(.85,1.26,3.51,[18,38,48]),(1.39,1.15,3.29,[70,110,125]),(1.65,1.07,3.13,[32,63,76])],32,dome)
+ shell.mesh(v,rgb,tri);shell.save('Pushpak');init()
  for j in range(14):
   base=len(v)
   for k in range(7):

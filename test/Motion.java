@@ -1,0 +1,29 @@
+package game.dhara;
+import java.nio.file.*;
+public class Motion{
+ public static void main(String[] args)throws Exception{
+  Basin b=new Basin(Files.readAllBytes(Paths.get("assets/basin")));
+  for(int site=0;site<9;site++){
+   Match ref=null;
+   for(int rate:new int[]{60,5,10,15,30,120}){
+    Match m=new Match(b,71,site,79);long old=0;int steps=0;
+    for(int i=1;i<=rate*4;i++){
+     if(i==rate+1)m.hero.leap();
+     m.moveX=i<=rate*2?.56f:0;m.moveZ=i<=rate*3?.8f:0;
+     long now=i*1000000000L/rate;steps+=m.advance(now-old,false);old=now;
+     assert !b.blocked(m.hero.x,m.hero.z,.38f)&&m.lag()>=0&&m.lag()<=1;
+     assert m.hero.jump>=0;
+    }
+    assert steps==240&&m.hero.jump==0&&m.hero.speed<.02f;
+    if(ref==null)ref=m;
+    assert m.hero.dist(ref.hero.x,ref.hero.z)<.001f&&Math.abs(m.travel-ref.travel)<.001f;
+    assert m.advance(2000000000L,false)==15;
+   }
+  }
+  Match g=new Match(b,71,0,2);Match.Unit a=g.units[1];g.hurt(a,2,g.hero);
+  assert g.ping>1&&g.pingX==a.x&&g.pingZ==a.z;
+  for(int k=0;k<90;k++)g.tick(1f/60);
+  assert g.ping==0;
+  System.out.println("54 cadence runs, stop, jump, bounded debt and minimap expiry passed");
+ }
+}

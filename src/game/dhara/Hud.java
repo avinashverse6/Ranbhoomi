@@ -230,6 +230,17 @@ final class Hud extends View {
   if(g.marked){float a=u+g.markX*unit,b=v-g.markZ*unit;line(hx,hz,a,b,2,GOLD);dot(a,b,5,GOLD);}
   dot(hx,hz,6,INK);dot(hx,hz,3,PAPER);
   line(hx,hz,hx+Match.sinf(g.yaw)*12,hz-Match.cosf(g.yaw)*12,3,PAPER);
+  if(!full&&g.ping>0){
+   float dx=(g.pingX-h.x)*unit,dz=(h.z-g.pingZ)*unit;
+   float radius=max(.01f,Match.length(dx,dz));
+   float scale=max(12,radius)/radius;
+   float px=hx+dx*scale,py=hz+dz*scale;
+   int tint=g.eliminated?GOLD:RED;
+   dot(px,py,6,INK);dot(px,py,4,tint);
+   p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2);
+   dot(px,py,7+5*(1-g.ping/1.3f),tint);p.setStyle(Paint.Style.FILL);
+   label(g.eliminated?"OUT":"HIT",x+side-22,y+side-12,13,tint);
+  }
   canvas.restore();
  }
  void layout(int finger){
@@ -341,7 +352,7 @@ final class Hud extends View {
   }
   if(button("Pack",W-177,14,78,46,false)){enter(BAG);return;}
   if(h.riding){
-   if(button("Riding  /  Exit",C-99,481,198,49,false)){g.dismount();return;}
+   if(button("Riding  /  Exit",C-99,481,198,49,false)){g.dismount();g.interpolate=false;return;}
   }else if(draw){
    slot(h.weapon,C-131,true,h.arrows);slot(h.other,C+3,false,h.arrows);
    if(g.time<swapUntil){
@@ -376,7 +387,7 @@ final class Hud extends View {
   if(near!=null){
    float bx=left?18:W-238;
    if(!draw&&hit(bx,136,220,54)){
-    g.take(h,near);if(!near.live&&near.kind<4)swapUntil=g.time+.8f;
+    g.take(h,near);g.interpolate=false;if(!near.live&&near.kind<4)swapUntil=g.time+.8f;
     android.util.Log.i("Dhara","EQUIPPED "+h.weapon);return;
    }
    if(draw){
@@ -420,19 +431,7 @@ final class Hud extends View {
   dot(x,y,57,0x66091c28);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.4f);dot(x,y,56,0x82ffffff);
   p.setStyle(Paint.Style.FILL);dot(x+g.moveX*46,y-g.moveZ*46,23,0xb2ffffff);dot(x+g.moveX*46,y-g.moveZ*46,18,0xbe293c42);
   line(C-9,270,C+9,270,4,INK);line(C,261,C,279,4,INK);line(C-8,270,C+8,270,2,PAPER);line(C,262,C,278,2,PAPER);
-  if(g.feedback>0){
-   float pulse=1-g.feedback/.22f;
-   label(g.eliminated?"OUT":Integer.toString(Math.round(h.amount)),C+35,230-pulse*19,20,g.eliminated?GOLD:PAPER);
-   for(int i=0;i<7;i++){
-    float a=i*2.39996f+.3f,r=14+pulse*(21+i*2);
-    float sx=(float)cos(a),sy=(float)sin(a);
-    line(C+sx*r,270+sy*r,C+sx*(r+8*(1-pulse)),270+sy*(r+8*(1-pulse)),2,(GOLD&0xffffff)|((int)(215*(1-pulse))<<24));
-   }
-   float distance=11+23*g.feedback;
-   for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2)
-    line(C+i*distance,270+j*distance,C+i*(distance+6),270+j*(distance+6),2.5f,g.eliminated?GOLD:PAPER);
-  }
-  if(danger||h.hit>0)canvas.drawColor(h.hit>0?0x32ee271c:0x1add3c23);
+  if(h.hit>0||danger)box(C-124,435,248,3,RED);
  }
  // UI-thread snapshot. Changes to the touch layout also invalidate immediately.
  Match lastGame;Match.Item lastPrompt;
@@ -442,7 +441,7 @@ final class Hud extends View {
  boolean needsPaint(Match g){
   Match.Unit h=g.hero;
   boolean active=g.time<swapUntil||g.flight!=0||move>=0||look>=0||attack>=0||g.fire||
-    h.delay>0||h.attack>0||g.feedback>0||h.hit>0||h.heal>0||h.riding||
+    h.delay>0||h.attack>0||g.ping>0||h.hit>0||h.heal>0||h.riding||
     h.dist(g.cx,g.cz)>g.radius||h.speed>.01f;
   int second=(int)g.time,radius=(int)g.radius,rate=stats?fps:0;
   Match.Item prompt=active?null:g.nearest(h,2.78f);

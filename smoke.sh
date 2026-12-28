@@ -237,14 +237,15 @@ adb exec-out screencap -p >out/reset.png
 out/venv/bin/python pixels.py out/reset.png
 
 # Exercise the same meshes in the lobby and in the live match.
-for mode in gada loft merchant;do
+for mode in gada loft slowloft merchant;do
  adb shell am force-stop game.dhara
  adb logcat -c
  merchant=false
  if [ "$mode" = merchant ];then merchant=true;fi
  loft=false
- if [ "$mode" = loft ];then loft=true;fi
- timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ei tier 1 --ei preview 2 --ez gallery "$loft" --ez merchant "$merchant"
+ slow=false
+ if [ "$mode" = slowloft ];then slow=true;loft=true;elif [ "$mode" = loft ];then loft=true;fi
+ timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ei tier 1 --ei preview 2 --ez slowView "$slow" --ez gallery "$loft" --ez merchant "$merchant"
  await_event FRAME_OK
  sleep 2
  adb exec-out screencap -p >out/$mode-camp.png
@@ -253,12 +254,17 @@ for mode in gada loft merchant;do
  if [ "$merchant" = true ];then await_event MERCHANT_ROOM;fi
  sleep 6
  adb exec-out screencap -p >out/$mode-game.png
- if [ "$mode" = loft ];then
+ if [ "$loft" = true ];then
+  adb shell screenrecord --size 960x540 --bit-rate 3000000 --time-limit 5 /sdcard/stairs.mp4 >/dev/null 2>&1 &
+  record=$!
+  sleep 1
   adb shell input swipe 105 401 105 260 1950
   sleep 1
   adb exec-out screencap -p >out/landing.png
   adb logcat -d -s Dhara | grep STAIR_HEIGHT | tail -6 || true
   await_event UPSTAIRS
+  wait "$record"
+  adb pull /sdcard/stairs.mp4 "out/$mode.mp4"
  fi
 done
 
@@ -316,6 +322,7 @@ for item in 1 2 3 0;do
  adb shell input tap 882 352
  await_event "PRIMARY $item"
  await_event "IMPACT $item"
+ adb exec-out screencap -p >out/ping-$item.png
  if [ "$item" = 1 ];then
   sleep 1
   adb logcat -c

@@ -13,8 +13,10 @@ public class Flight {
    Match m=new Match(b,71,site,79);m.board();
    for(int n=0;n<1300&&m.flight!=0;n++){
     if(n==exit)m.exitFerry();
+    float oldX=m.hero.x,oldZ=m.hero.z;
     if(m.flight==2)m.moveX=.55f;
     m.tick(1f/60);
+    assert m.hero.dist(oldX,oldZ)<.22f:"landing snap";
     assert Float.isFinite(m.hero.x)&&m.alt>=0;
    }
    assert m.landing(m.hero.x,m.hero.z):site+" "+exit;

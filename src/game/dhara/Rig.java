@@ -49,6 +49,7 @@ final class Rig {
   final boolean[] running=new boolean[80],far=new boolean[80],near=new boolean[80];
   final float[] stride=new float[80],lastX=new float[80],lastZ=new float[80];
   final boolean[] tracked=new boolean[80];
+  float lastTravel;
   float close,heading,clock,ground,arm=1,zoom,ridePhase,equip,eye=1.4f;int item=-1;
   long last;Match old;
   final Districts districts;
@@ -60,7 +61,7 @@ final class Rig {
    f.camp=hud.page==Hud.CAMP||hud.page==Hud.SETTINGS;
    f.tile=Districts.cell(h.x,h.z);
    f.dx=Match.sinf(g.yaw);f.dz=Match.cosf(g.yaw);
-   if(g!=old){java.util.Arrays.fill(tracked,false);java.util.Arrays.fill(stride,0);java.util.Arrays.fill(running,false);java.util.Arrays.fill(far,false);java.util.Arrays.fill(near,false);old=g;ground=g.b.floor(h.x,h.z);arm=1;heading=g.yaw;zoom=clock=ridePhase=equip=0;item=h.weapon;}
+   if(g!=old){java.util.Arrays.fill(tracked,false);java.util.Arrays.fill(stride,0);java.util.Arrays.fill(running,false);java.util.Arrays.fill(far,false);java.util.Arrays.fill(near,false);old=g;lastTravel=0;ground=g.b.floor(h.x,h.z);arm=1;heading=g.yaw;zoom=clock=ridePhase=equip=0;item=h.weapon;}
    if(hud.page==Hud.PLAY||f.camp)clock+=dt;
    if(item!=h.weapon){item=h.weapon;equip=.52f;}
    if(hud.page==Hud.PLAY){equip=max(0,equip-dt);if(h.riding)ridePhase+=dt*(h.speed>.2f?min(1.65f,h.speed*.16f):.45f);}
@@ -76,11 +77,14 @@ final class Rig {
       f.add(bots[i%3],rival.x,g.b.floor(rival.x,rival.z)+28*t,rival.z,0,1).animate("Idle",clock*.5f,-1,i);
      }
     }
-    float reach=ship?13:8;
+    float reach=ship?14.5f:8;
     f.fov=61;
-    Matrix.setLookAtM(f.view,0,h.x-f.dx*reach,y+(ship?7:7.8f),-h.z+f.dz*reach,h.x,y+(ship?-.7f:2.4f),-h.z,0,1,0);
+    Matrix.setLookAtM(f.view,0,h.x-f.dx*reach+(ship?4*f.dz:0),y+(ship?6:7.8f),-h.z+f.dz*reach+(ship?4*f.dx:0),h.x,y+(ship?.5f:2.4f),-h.z,0,1,0);
     ground=g.b.floor(h.x,h.z);arm=1;return;
    }
+   float lag=f.camp?0:g.lag(),shiftX=(g.prevX-h.x)*lag,shiftZ=(g.prevZ-h.z)*lag;
+   float shiftY=(g.prevFloor-g.b.floor(h.x,h.z)-h.level)*lag,shiftJump=(g.prevJump-h.jump)*lag;
+   float distanceNow=g.travel-lag*h.dist(g.prevX,g.prevZ);
    for(int i=0;i<(f.camp?1:g.units.length);i++){
     Match.Unit u=g.units[i];float d=u.dist(h.x,h.z);
     if(u.hp<=0&&i!=0||i!=0&&!f.visible(u.x,u.z,84))continue;
@@ -115,7 +119,7 @@ final class Rig {
     boolean moving=u.speed>.12f&&!u.riding;
     running[i]=moving&&!u.low&&u.speed>(running[i]?2.17f:2.62f);
     if(moving&&tracked[i]&&hud.page==Hud.PLAY){
-     float distance=u.dist(lastX[i],lastZ[i]);
+     float distance=i==0&&g.interpolate?max(0,distanceNow-lastTravel):u.dist(lastX[i],lastZ[i]);
      if(distance<1.8f)stride[i]=(stride[i]+distance/(running[i]?4.86f:1.23f))%1;
     }
     lastX[i]=u.x;lastZ[i]=u.z;tracked[i]=true;
@@ -164,7 +168,12 @@ final class Rig {
      Draw rival=f.add((far[i]?farBots:bots)[i%3],u.x,y,u.z,u.yaw,1);rival.flash=u.hit*4;rival.animate(moving?"Run":"Idle",moving?stride[i]:clock*.5f+i*.37f,-1,i);
      if(d<34)f.add(gear[u.weapon],u.x+.36f*Match.cosf(u.yaw),y+.93f,u.z-.36f*Match.sinf(u.yaw),u.yaw,1);
     }
+    if(i==0&&lag>0)for(int j=0;j<f.count;j++){
+     Draw node=f.list[j];if(node.missile)continue;
+     node.x+=shiftX;node.z+=shiftZ;node.y+=shiftY+(node.clip==null?0:shiftJump);
+    }
    }
+   lastTravel=distanceNow;
    // Renderer-only paired scene. Keep simulation, camera and player untouched.
    Trial run=hud.app.trial;
    if(!f.camp&&((run!=null&&run.phase>=2)||(hud.app.profile&&(hud.app.probe==12||hud.app.probe==13)))){
@@ -190,9 +199,9 @@ final class Rig {
      budget--;
     }
    }
-   float floor=g.b.floor(h.x,h.z)+h.level;ground+=(floor-ground)*(1-(float)exp(-dt*16));
+   float floor=g.b.floor(h.x,h.z)+h.level+shiftY;ground+=(floor-ground)*(1-(float)exp(-dt*16));
    eye+=((h.low?1.12f:h.riding?seats[h.mount]+.7f:1.4f)-eye)*(1-(float)exp(-dt*10));
-   float y=max(floor-.16f,ground)+h.jump+eye;
+   float y=max(floor-.16f,ground)+h.jump+shiftJump+eye;
    if(f.camp){
     close+=((hud.portrait?1:0)-close)*(1-(float)exp(-dt*9));
     float offset=-.61f+.44f*close;
@@ -207,13 +216,18 @@ final class Rig {
    float back=length*Match.cosf(g.pitch),ox=-dx*back+shoulder*dz,oz=-dz*back-shoulder*dx,oy=length*Match.sinf(g.pitch),k=0;
    Basin.Feature interior=g.b.gallery(h.x,h.z);
    for(int j=1;j<=24;j++){
-    float t=j/24f,x=h.x+t*ox,z=h.z+t*oz;
+    float t=j/24f,x=h.x+shiftX+t*ox,z=h.z+shiftZ+t*oz;
     if((h.level>0&&g.b.gallery(x,z)!=interior)||g.b.blocked(x,z,.18f)||g.b.floor(x,z)+.16f>y+t*oy)break;
     k=t;
    }
    // When a stairwell collapses the boom, bring the lens over the pack.
    float narrow=h.riding?0:max(0,1-min(k,arm)/.45f);
    y+=.89f*narrow;
+   // Lift above the shoulders when a wall leaves less than a body width.
+   if(!h.riding&&min(k,arm)*length<.95f){
+    float lift=min(1,(.95f-min(k,arm)*length)/.55f);
+    y=max(y,floor+1.36f+.78f*lift);
+   }
    // Keep the lens below the loft slab when the player looks down indoors.
    if(interior!=null&&!interior.steps(h.x,h.z)&&!h.riding){
     float ceiling=floor+(h.level<.1f?2.91f:2.68f);
@@ -222,7 +236,7 @@ final class Rig {
    }
    f.fov+=13*narrow*(1-zoom);
    arm=k<arm?k:arm+(k-arm)*(1-(float)exp(-7*dt));
-   float x=h.x+arm*ox,z=h.z+arm*oz;
+   float x=h.x+shiftX+arm*ox,z=h.z+shiftZ+arm*oz;
    Matrix.setLookAtM(f.view,0,x,y+arm*oy,-z,x+dx,y+arm*oy-(float)tan(g.pitch)-.28f*narrow*(1-zoom),-z-dz,0,1,0);
   }
  }

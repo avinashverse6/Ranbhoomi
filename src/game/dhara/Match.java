@@ -18,6 +18,9 @@ final class Match {
   Unit pending;
   float event,originX,originZ,originY,react,amount;
   void cancel(){pending=null;toss=false;attack=event=0;}
+  float travelWindow(){return toss?.39f:.27f;}
+  boolean inFlight(){return (toss||weapon==3)&&event>0&&event<=travelWindow();}
+  boolean heldArrow(){return weapon==3&&attack>0&&event>travelWindow();}
   float span(){return toss?.96f:duration[weapon];}
   float recovery(){return toss?1.46f:cooldown[weapon];}
   float shotX,shotZ;

@@ -11,7 +11,7 @@ final class Rig {
  static final String[] action={"CrescentArc","ReedReach","BellRise","BowDraw"};
  static final float[] seats={1.618f,2.728f,1.006f};
  static class Draw {
-  boolean missile;float recoil;String name,clip;float x,y,z,yaw,scale,phase,flash,legs,sx,sz;int item,index;
+  boolean heldArrow,missile;float recoil;String name,clip;float x,y,z,yaw,scale,phase,flash,legs,sx,sz;int item,index;
   void animate(String name,float p,int equipped,int slot){clip=name;phase=p;item=equipped;index=slot;}
  }
  final Draw[] list=new Draw[512];int count,quality,tile,style;
@@ -20,7 +20,7 @@ final class Rig {
  float hx,hz,dx,dz,fov;
  Rig(){for(int i=0;i<list.length;i++)list[i]=new Draw();}
  Draw add(String name,float x,float y,float z,float yaw,float scale){
-  Draw p=list[count++];p.legs=-1;p.sx=p.sz=0;p.flash=0;p.missile=false;p.recoil=0;p.name=name;p.x=x;p.y=y;p.z=z;p.yaw=yaw;p.scale=scale;p.clip=null;p.item=-1;p.index=-1;return p;
+  Draw p=list[count++];p.legs=-1;p.sx=p.sz=0;p.flash=0;p.heldArrow=false;p.missile=false;p.recoil=0;p.name=name;p.x=x;p.y=y;p.z=z;p.yaw=yaw;p.scale=scale;p.clip=null;p.item=-1;p.index=-1;return p;
  }
  boolean visible(float x,float z,float range){
   float a=x-hx,b=z-hz,r=a*a+b*b;
@@ -88,8 +88,8 @@ final class Rig {
      f.ride(u.mount,u.x,y-(u.mount==1&&u.speed>.2f?.03f:0),u.z,u.yaw,u.speed,clock);
      f.list[f.count-1].phase=ridePhase;
     }
-    if(u.event>0&&(u.toss||u.weapon==3)&&u.event<.39f){
-     float t=1-u.event/.39f,x=u.originX+t*(u.shotX-u.originX),z=u.originZ+t*(u.shotZ-u.originZ);
+    if(u.inFlight()){
+     float t=1-u.event/u.travelWindow(),x=u.originX+t*(u.shotX-u.originX),z=u.originZ+t*(u.shotZ-u.originZ);
      float base=u.originY+(g.b.floor(u.shotX,u.shotZ)+u.level-u.originY)*t;
      Draw dart=f.add(u.toss?"gear1":"Ash",x,base+1.18f+3.5f*t*(1-t),z,(float)atan2(u.shotX-u.originX,u.shotZ-u.originZ),1);
      dart.missile=true;dart.phase=t;
@@ -122,7 +122,7 @@ final class Rig {
      Draw p=f.add(i==0&&(f.camp||hud.quality==2)?"courier":"travel",u.x,height,u.z,face+3.141593f,1);
      if(moving&&(u.attack>0||u.low))p.legs=stride[i];
      if(u.low&&moving&&u.attack==0&&u.jump<=0){clip="Crouch";phase=.5f;}
-     p.flash=u.hit*4;p.recoil=u.react;
+     p.heldArrow=u.heldArrow();p.flash=u.hit*4;p.recoil=u.react;
      p.animate(clip,phase,u.riding||u.toss&&u.attack>0&&u.event<.39f?-1:u.weapon,i);
      p.sx=p.sz=0;
      if(!u.riding&&u.jump<=0&&d<13){
@@ -176,8 +176,10 @@ final class Rig {
     return;
    }
    zoom+=((g.aim?1:0)-zoom)*min(1,dt*12);float field=h.riding?58:55;f.fov=field-(field-36)*zoom;
+   if(!h.riding)y-=.20f*(1-zoom);
+   float shoulder=h.riding?.46f:.46f+.13f*(1-zoom);
    float dx=f.dx,dz=f.dz,length=h.riding?6.8f-zoom*1.9f:3.24f-zoom*1.29f;
-   float back=length*Match.cosf(g.pitch),ox=-dx*back+.46f*dz,oz=-dz*back-.46f*dx,oy=length*Match.sinf(g.pitch),k=.05f;
+   float back=length*Match.cosf(g.pitch),ox=-dx*back+shoulder*dz,oz=-dz*back-shoulder*dx,oy=length*Match.sinf(g.pitch),k=.05f;
    for(int j=1;j<=24;j++){
     float t=j/24f,x=h.x+t*ox,z=h.z+t*oz;
     if((h.level>0&&g.b.gallery(x,z)==null)||g.b.blocked(x,z,.13f)||g.b.floor(x,z)+.16f>y+t*oy)break;

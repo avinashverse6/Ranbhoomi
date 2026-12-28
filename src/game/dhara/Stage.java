@@ -344,7 +344,7 @@ final class Stage implements GLSurfaceView.Renderer {
   }
   for(Part p:m.parts){
    if(d==null&&(terrain!=(p.kind==2)||foliage!=(p.kind==1)||p.kind!=4&&outside(p.box)))continue;
-   if(d!=null&&p.flag!=0&&(p.flag==5?!d.clip.equals("BowDraw"):d.item!=p.flag-1))continue;
+   if(d!=null&&p.flag!=0&&(p.flag==5?!d.heldArrow:d.item!=p.flag-1))continue;
    Program use=m.bones>0?actor:p.kind==2?land:p.kind==0?opaque:basic;
    if(use!=active){
     glUseProgram(use.id);active=use;glUniformMatrix4fv(use.projection,1,false,vp,0);

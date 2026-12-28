@@ -74,7 +74,7 @@ for version in control Dhara;do
  adb exec-out screencap -p >out/$version-orchard.png
  python3 frames.py out/$version-orchard.txt
  adb shell am force-stop game.dhara
- adb shell 'p=$(pm path game.dhara | head -1 | cut -d: -f2); echo Installed-code-KiB; du -sk "$(dirname "$p")"' || true
+ adb shell 'p=$(pm path game.dhara | head -1 | cut -d: -f2); echo Installed-APK-bytes; stat -c %s "$p"; echo Installed-code-KiB; du -sk "$(dirname "$p")"' || true
  if [ "$version" = control ];then adb uninstall game.dhara;else adb shell pm clear game.dhara;fi
 done
 # Same seed and camera, 324-line reference then 450-line Low.

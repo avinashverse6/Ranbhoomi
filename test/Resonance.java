@@ -19,6 +19,16 @@ public class Resonance {
   assert h.energy==78&&t.hp==82&&up.hp==100&&far.hp==100;
   g.cart=new Match.Item(h.x,h.z,7,2);g.dismount();assert !h.riding;
   h.riding=true;assert !g.resonate();
+  Match.Unit bow=new Match.Unit(0,0,3);bow.attack=.78f;
+  boolean released=false;
+  for(int frame=70;frame>=0;frame--){
+   bow.event=frame*.01f;
+   assert !(bow.heldArrow()&&bow.inFlight());
+   assert (bow.heldArrow()||bow.inFlight())==(frame>0);
+   if(bow.inFlight())released=true;
+   if(released)assert !bow.heldArrow();
+  }
+  assert released;
   System.out.println("Pulse, steering state, equipment and cooldown OK");
  }
 }

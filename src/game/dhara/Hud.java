@@ -138,6 +138,9 @@ final class Hud extends View {
    canvas.rotate(43);canvas.drawArc(-16,-10,16,24,200,140,false,p);
    mark.rewind();mark.moveTo(-15,1);mark.lineTo(0,13);mark.lineTo(15,1);canvas.drawPath(mark,p);
    line(0,13,0,-16,2,color);line(0,-16,-4,-11,2,color);line(0,-16,4,-11,2,color);
+  }else if(s.equals("Pulse")){
+   canvas.drawCircle(0,0,8,p);canvas.drawCircle(0,0,16,p);
+   for(int i=0;i<8;i++){line(0,18,0,22,2,color);canvas.rotate(45);}
   }else if(s.equals("Exit")){
    line(-7,-10,-7,10,3,color);line(-7,0,14,0,3,color);line(14,0,8,-6,3,color);line(14,0,8,6,3,color);
   }else{
@@ -257,7 +260,7 @@ final class Hud extends View {
    }else{
     if(draw){
      label(ranks[h.rank]+"  "+Match.names[h.weapon],C,141,22,PAPER);
-     label("Arrows "+h.arrows+"    Remedies "+h.meds+"    Armour "+(h.vest?"ON":"OFF"),C,183,16,MINT);
+     label("Arrows "+h.arrows+"    Remedies "+h.meds+"    Armour "+(h.vest?"ON":"OFF")+"   Ward "+(int)ceil(h.shield),C,183,16,MINT);
     }
     if(row(h.other>=0?"Swap to "+Match.names[h.other]:"Empty slot",2,false))h.swap();
     if(row("Use remedy",3,false))h.remedy();
@@ -296,8 +299,11 @@ final class Hud extends View {
    }
    if(draw)label("Throw",left?179:W-179,289,13,PAPER);
   }
-  if(control(h.riding?"Exit":h.weapon==3?"Fire":h.weapon==1?"Thrust":h.weapon==2?"Gada":"Strike",78,352,46,attack>=0)){
-   if(h.riding)g.dismount();else if(attack<0){attack=finger;g.fire=true;g.attack(h);if(app.profile)android.util.Log.i("Dhara","PRIMARY "+h.weapon+" "+h.attack);}return;
+  if(control(h.riding?(h.mount==2?"Pulse":"Exit"):h.weapon==3?"Fire":h.weapon==1?"Thrust":h.weapon==2?"Gada":"Strike",78,352,46,attack>=0)){
+   if(h.riding&&h.mount==2){
+    boolean ok=g.resonate();if(ok)app.chime();
+    if(app.profile)android.util.Log.i("Dhara","RESONANCE "+ok+" hits="+g.pulseHits);
+   }else if(h.riding)g.dismount();else if(attack<0){attack=finger;g.fire=true;g.attack(h);if(app.profile)android.util.Log.i("Dhara","PRIMARY "+h.weapon+" "+h.attack);}return;
   }
   if(control("Aim",79,246,32,g.aim)){g.aim=!g.aim;return;}
   if(control("Jump",179,355,32,false)){h.leap();return;}
@@ -328,11 +334,11 @@ final class Hud extends View {
   if(stats){box(12,142,100,29,INK);label(fps+" draws/s",62,156,14,MINT);}
   if(g.time<45){box(C-96,79,192,25,INK);label("Circle closes in "+(int)ceil(45-g.time)+"s",C,91,14,GOLD);}
   box(C-110,441,220,35,0xa00b1820);
-  label("HP "+(int)ceil(h.hp)+"     STA "+(int)ceil(h.energy)+(h.vest?"    VEST":""),C,450,12,PAPER);
+  label("HP "+(int)ceil(h.hp)+"     STA "+(int)ceil(h.energy)+(h.vest?"    VEST":"")+(h.shield>0?"    ◇ "+(int)ceil(h.shield):""),C,450,12,PAPER);
   box(C-104,458,2.08f*h.hp,8,h.hp<30?RED:MINT);box(C-104,468,2.08f*h.energy,5,GOLD);
   if(h.heal>0||h.weapon==3&&h.arrows==0||h.riding){
    box(C-113,392,226,28,INK);
-   label(h.heal>0?"Healing":h.riding?"Drag stick to drive":"No arrows  /  Swap weapon",C,406,13,GOLD);
+   label(h.heal>0?"Healing":h.riding?(h.mount!=2?"Drag stick to drive":g.recharge>0?"Pulse   "+(int)ceil(g.recharge)+" s":h.energy<22?"Recovering":"Steer   /   Pulse"):"No arrows  /  Swap weapon",C,406,13,GOLD);
   }
   if(g.fire||h.delay>0){
    box(C-38,288,76,4,INK);box(C-38,288,76*(1-min(1,h.delay/h.recovery())),4,GOLD);

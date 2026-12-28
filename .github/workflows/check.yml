@@ -28,6 +28,7 @@ jobs:
           java -ea -cp out/tests game.dhara.Survey
           java -ea -cp out/tests game.dhara.Gallery
           java -ea -cp out/tests game.dhara.Flight
+          java -ea -cp out/tests game.dhara.Resonance
           java -ea -cp out/tests game.dhara.Round
           java -ea -cp out/tests game.dhara.Crowd
           bash build.sh

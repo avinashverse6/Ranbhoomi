@@ -35,7 +35,7 @@ final class Stage implements GLSurfaceView.Renderer {
  static final String BONE="mat3x4 b=mat3x4(0.);for(int i=0;i<4;i++){if(weights[i]==0.)continue;int j=int(ids[i])*3;b+=weights[i]*mat3x4(rows[j],rows[j+1],rows[j+2]);}vec3 p=vec4(pos,1.)*b;vec3 n=vec4(normal,0.)*b;";
  static final String FS="precision highp float;in vec2 st;in vec4 color;in float fog;in vec3 world;in float slope;uniform sampler2D tex;uniform int kind;uniform vec3 dye;uniform vec2 tile;out vec4 result;";
  static final String SURFACE="void main(){vec4 a=texture(tex,st);if(kind==4){result=a;return;}if(kind==6){float shade=texture(tex,(tile+st)/vec2(16.,32.)).r;result=vec4(.065,.074,.095,shade*(1.-fog));return;}if(kind==5&&a.a<.12)discard;if(kind==1&&a.a<.38)discard;vec3 c=a.rgb*color.rgb*dye;result=vec4(mix(c,vec3(.76,.82,.86),fog),a.a*color.a);}";
- static final String LAND="uniform sampler2D grass,soil,track,stone,shore;uniform int coast;void main(){vec3 m=texture(tex,st).rgb;vec2 p=world.xz,dx=dFdx(p),dy=dFdy(p);vec3 c=texture(grass,p*.16,-.38).rgb*vec3(.82,.89,.58);if((coast&4)!=0&&m.g>0.)c=mix(c,textureGrad(soil,p*.17,dx*.17,dy*.17).rgb*vec3(.99,.77,.52),m.g);if((coast&2)!=0&&slope<.98)c=mix(c,textureGrad(stone,p*.13,dx*.13,dy*.13).rgb*.86,smoothstep(.02,.18,1.-slope));if((coast&1)!=0&&world.y<2.1)c=mix(c,textureGrad(shore,p*.22,dx*.22,dy*.22).rgb,1.-smoothstep(.1,2.1,world.y));if((coast&8)!=0&&m.r>0.)c=mix(c,textureGrad(track,p*.20,dx*.20*exp2(-.32),dy*.20*exp2(-.32)).rgb*vec3(1.13,.96,.74),m.r);result=vec4(mix(c*color.rgb*m.b*1.13,vec3(.76,.82,.86),fog),1.);}";
+ static final String LAND="uniform sampler2D grass,soil,track,stone,shore;uniform int coast;void main(){vec3 m=texture(tex,st).rgb;vec2 p=world.xz;vec3 c=texture(grass,p*.16,-.38).rgb*vec3(.82,.89,.58);if((coast&4)!=0)c=mix(c,texture(soil,p*.17).rgb*vec3(.99,.77,.52),m.g);if((coast&2)!=0)c=mix(c,texture(stone,p*.13).rgb*.86,smoothstep(.02,.18,1.-slope));if((coast&1)!=0)c=mix(c,texture(shore,p*.22).rgb,1.-smoothstep(.1,2.1,world.y));if((coast&8)!=0)c=mix(c,texture(track,p*.20,-.32).rgb*vec3(1.13,.96,.74),m.r);result=vec4(mix(c*color.rgb*m.b*1.13,vec3(.76,.82,.86),fog),1.);}";
  final class Program{
   int id,matrix,projection,kind,dye,coast,tile;
   Program(boolean skin,boolean land){this(skin,land,false);}
@@ -52,7 +52,7 @@ final class Stage implements GLSurfaceView.Renderer {
   }
   int loc(String n){return glGetUniformLocation(id,n);}
  }
- Program opaque,basic,actor,solidActor,land,active;
+ Program opaque,basic,actor,land,active;
  static final String[] scans={"grass_ground","brown_mud_03","grass_path_2","rocky_terrain_02","ganges_river_pebbles"};
  static final class Clip {int frames;float[] keys;}
  static final class Image {int id,refs;}
@@ -61,7 +61,7 @@ final class Stage implements GLSurfaceView.Renderer {
  int uploadBytes;
  static final class Part {int kind,flag,count,vbo,ibo,vertexOffset,indexOffset;float[] box=new float[6];String texture;ByteBuffer vertices,indices;}
  static final class Mesh {
-  boolean blended;String name;int bones,part,vertexBuffer,indexBuffer;ByteBuffer vertexData,indexData;Part[] parts;final HashMap<String,Clip> clips=new HashMap<>();
+  String name;int bones,part,vertexBuffer,indexBuffer;ByteBuffer vertexData,indexData;Part[] parts;final HashMap<String,Clip> clips=new HashMap<>();
   final HashSet<String> masks=new HashSet<>();final LinkedHashMap<String,Transfer> images=new LinkedHashMap<>();
  }
  final Map<String,Image> images=new HashMap<>();
@@ -123,7 +123,6 @@ final class Stage implements GLSurfaceView.Renderer {
    }else{
     p.vertices=chunk(b,size*(m.bones>0?80:48));p.indices=chunk(b,p.count*4);
    }
-   if(p.kind==3||p.kind==5||p.kind==6)m.blended=true;
    if(p.kind==2)m.masks.add(p.texture);
    if(p.kind==2||!known.contains(p.texture)&&!m.images.containsKey(p.texture))m.images.put(p.texture,pixels(p.texture,p.kind==2));
   }
@@ -177,24 +176,24 @@ final class Stage implements GLSurfaceView.Renderer {
     int rows=t.h-t.row,size=rows*t.w*4;
     int offset=t.bytes.position();
     glTexSubImage2D(GL_TEXTURE_2D,t.level,0,t.row,t.w,rows,GL_RGBA,GL_UNSIGNED_BYTE,t.bytes);
-    t.bytes.position(offset+size);textureBytes+=size;uploadBytes+=size;t.row+=rows;
+    t.bytes.position(offset+size);uploadBytes+=size;t.row+=rows;
     if(t.row==t.h){t.w=Math.max(1,t.w/2);t.h=Math.max(1,t.h/2);t.level++;t.row=0;}
     if(budget(start))return false;
    }
    Image image=new Image();image.id=t.id;images.put(key,image);known.add(key);it.remove();
   }
   if(m.vertexData!=null){
-   bufferBytes+=m.vertexData.remaining();uploadBytes+=m.vertexData.remaining();m.vertexBuffer=buffer(GL_ARRAY_BUFFER,m.vertexData);m.vertexData=null;
+   uploadBytes+=m.vertexData.remaining();m.vertexBuffer=buffer(GL_ARRAY_BUFFER,m.vertexData);m.vertexData=null;
    if(budget(start))return false;
   }
   if(m.indexData!=null){
-   bufferBytes+=m.indexData.remaining();uploadBytes+=m.indexData.remaining();m.indexBuffer=buffer(GL_ELEMENT_ARRAY_BUFFER,m.indexData);m.indexData=null;
+   uploadBytes+=m.indexData.remaining();m.indexBuffer=buffer(GL_ELEMENT_ARRAY_BUFFER,m.indexData);m.indexData=null;
    if(budget(start))return false;
   }
   while(m.part<m.parts.length){
    Part p=m.parts[m.part++];
    if(p.vertices==null){p.vbo=m.vertexBuffer;p.ibo=m.indexBuffer;}else{
-   bufferBytes+=p.vertices.remaining()+p.indices.remaining();uploadBytes+=p.vertices.remaining()+p.indices.remaining();
+   uploadBytes+=p.vertices.remaining()+p.indices.remaining();
    p.vbo=buffer(GL_ARRAY_BUFFER,p.vertices);p.ibo=buffer(GL_ELEMENT_ARRAY_BUFFER,p.indices);p.vertices=p.indices=null;}
    Image t=images.get(p.texture);t.refs++;
    if(p.kind==4){glBindTexture(GL_TEXTURE_2D,t.id);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);}
@@ -217,12 +216,11 @@ final class Stage implements GLSurfaceView.Renderer {
  }
  public void onSurfaceCreated(GL10 gl,EGLConfig cfg){
   backdrop=0;copyProgram=0;cacheValid=false;generation++;pending=null;known.clear();queued.clear();loading.clear();images.clear();meshes.clear();ready=null;active=null;
-  opaque=new Program(false,false,true);basic=new Program(false,false);actor=new Program(true,false);solidActor=new Program(true,false,true);land=new Program(false,true);
+  opaque=new Program(false,false,true);basic=new Program(false,false);actor=new Program(true,false);land=new Program(false,true);
   int[] id=new int[1];glGenBuffers(1,id,0);palette=id[0];glBindBuffer(GL_UNIFORM_BUFFER,palette);glBufferData(GL_UNIFORM_BUFFER,3840,null,GL_DYNAMIC_DRAW);glBindBufferBase(GL_UNIFORM_BUFFER,0,palette);
   glEnable(GL_DEPTH_TEST);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
   glClearColor(.76f,.82f,.86f,1);
   for(int i=0;i<4;i++)glEnableVertexAttribArray(i);
-  if(app.profile)Log.i("Dhara","TimerQuery="+glGetString(GL_EXTENSIONS).contains("GL_EXT_disjoint_timer_query"));
   Log.i("Dhara","GLES "+glGetString(GL_VERSION));
  }
  // Cache the opaque district and alpha-tested canopy only during an exact
@@ -330,18 +328,6 @@ final class Stage implements GLSurfaceView.Renderer {
   dynamicBounds[3]=d.x+pad;dynamicBounds[4]=d.y+pad;dynamicBounds[5]=-d.z+pad;
   return outside(dynamicBounds);
  }
- // Exact support of a rigid part in each frustum halfspace.
- boolean rigidOutside(float[] b){
-  for(int j=0;j<24;j+=4){
-   float x=planes[j],y=planes[j+1],z=planes[j+2];
-   float u=x*model[0]+y*model[1]+z*model[2];
-   float v=x*model[4]+y*model[5]+z*model[6];
-   float w=x*model[8]+y*model[9]+z*model[10];
-   float h=x*model[12]+y*model[13]+z*model[14]+planes[j+3];
-   if(h+u*b[u<0?0:3]+v*b[v<0?1:4]+w*b[w<0?2:5]<-.08f)return true;
-  }
-  return false;
- }
  final float[] skyMatrix=new float[16];
  void draw(Mesh m,Rig.Draw d,boolean foliage){draw(m,d,foliage,false);}
  void draw(Mesh m,Rig.Draw d,boolean foliage,boolean terrain){
@@ -358,14 +344,11 @@ final class Stage implements GLSurfaceView.Renderer {
   }
   for(Part p:m.parts){
    if(d==null&&(terrain!=(p.kind==2)||foliage!=(p.kind==1)||p.kind!=4&&outside(p.box)))continue;
-   if(d!=null&&m.bones==0&&p.kind!=6&&rigidOutside(p.box)){
-    rejected++;saved+=p.count/3;continue;
-   }
    if(d!=null&&p.flag!=0&&(p.flag==5?!d.clip.equals("BowDraw"):d.item!=p.flag-1))continue;
-   Program use=m.bones>0?(p.kind==0?solidActor:actor):p.kind==2?land:p.kind==0?opaque:basic;
+   Program use=m.bones>0?actor:p.kind==2?land:p.kind==0?opaque:basic;
    if(use!=active){
     glUseProgram(use.id);active=use;glUniformMatrix4fv(use.projection,1,false,vp,0);
-    if(use==actor||use==solidActor){glEnableVertexAttribArray(4);glEnableVertexAttribArray(5);}
+    if(use==actor){glEnableVertexAttribArray(4);glEnableVertexAttribArray(5);}
     else{glDisableVertexAttribArray(4);glDisableVertexAttribArray(5);}
    }
    glUniformMatrix4fv(use.matrix,1,false,model,0);glUniform1i(use.kind,p.kind);if(use==land)glUniform1i(use.coast,p.flag);
@@ -384,18 +367,6 @@ final class Stage implements GLSurfaceView.Renderer {
    if(p.kind==3||p.kind==6||p.kind==5){glDepthMask(true);glDisable(GL_BLEND);}
   }
  }
- // Only transfer depth-writing objects into the moving pass. A backdrop
- // capture must never contain moving objects. All transparent work stays last.
- void objects(Rig f,int probe,int pass){
-  for(int i=0;i<f.count;i++){
-   Rig.Draw d=f.list[i];Mesh m=meshes.get(d.name);
-   if(m==null||pass==1&&m.blended||pass==2&&!m.blended)continue;
-   if(hidden(d)||probe==1&&d.clip!=null||probe==2&&d.clip==null)continue;
-   draw(m,d,false);
-  }
- }
- int rejected,saved,early;
- long cpuNs,textureBytes,bufferBytes;
  int previousTile=-1;
  long stamp,prev,peak;int frames,warm;
  final Mesh[] region=new Mesh[9];
@@ -408,8 +379,7 @@ final class Stage implements GLSurfaceView.Renderer {
   f=current;
   if(restarted){warm=frames=0;stamp=0;restarted=false;}
   long start=System.nanoTime();dt=Math.min(.15f,(start-prev)*1e-9f);prev=start;
-  long cpuStart=app.profile?android.os.Debug.threadCpuTimeNanos():0;
-  draws=triangles=rejected=saved=early=0;active=null;
+  draws=triangles=0;active=null;
   uploadBytes=0;
   for(int i=0;i<8;i++){
    if(pending==null)pending=queued.poll();
@@ -445,7 +415,7 @@ final class Stage implements GLSurfaceView.Renderer {
    ok&=want("travel")!=null;
    ok&=want("prop12")!=null;ok&=want("prop13")!=null;ok&=want("prop14")!=null;
    ok&=want("prop15")!=null;ok&=want("prop16")!=null;
-   ok&=want("gear1")!=null;ok&=want("Ash")!=null;
+   ok&=want("Glint")!=null;ok&=want("Aura")!=null;ok&=want("Suncrest")!=null;ok&=want("Ward")!=null;ok&=want("gear1")!=null;ok&=want("Ash")!=null;
    for(String bot:Rig.bots)ok&=want(bot)!=null;
   }
   int size=0;
@@ -478,7 +448,6 @@ final class Stage implements GLSurfaceView.Renderer {
   boolean record=still>=4&&backdrop!=0&&!cacheValid;
   int probe=app.profile&&!f.camp?app.probe:0;
   if(probe>=3){cacheValid=false;record=false;}
-  boolean movingPass=!cacheValid&&!record;
   if(record){glBindFramebuffer(GL_FRAMEBUFFER,backdrop);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);}
   if(!cacheValid){
   Matrix.multiplyMM(vp,0,projection,0,f.view,0);planes();
@@ -487,7 +456,6 @@ final class Stage implements GLSurfaceView.Renderer {
    Mesh tmp=region[0];region[0]=region[i];region[i]=tmp;break;
   }
   if(probe!=5)for(int i=0;i<size;i++)draw(region[i],null,false);
-  if(movingPass){int before=draws;objects(f,probe,1);early=draws-before;}
   if(probe!=4)for(int i=0;i<size;i++)draw(region[i],null,false,true);
   if(probe!=5)for(int i=0;i<size;i++)draw(region[i],null,true);
   // Opaque solids can reject expensive terrain fragments early. Fill only
@@ -504,8 +472,12 @@ final class Stage implements GLSurfaceView.Renderer {
   cacheValid=record;
   }
   if(cacheValid)restore();
-  objects(f,probe,movingPass?2:0);
-  if(app.profile)cpuNs+=android.os.Debug.threadCpuTimeNanos()-cpuStart;
+  for(int i=0;i<f.count;i++){
+   Rig.Draw d=f.list[i];Mesh m=meshes.get(d.name);
+   if(hidden(d))continue;
+   if(probe==1&&d.clip!=null||probe==2&&d.clip==null)continue;
+   if(m!=null)draw(m,d,false);
+  }
   submitNs+=System.nanoTime()-start;
   if(ok){
    ready=f.source;
@@ -517,8 +489,8 @@ final class Stage implements GLSurfaceView.Renderer {
   if(stamp==0)stamp=start;
   else if(++frames>0&&start-stamp>=1000000000L){
    fps=Math.round(frames*1e9f/(start-stamp));
-   if(app.profile)Log.i("Dhara","SAMPLE drawHz="+fps+" renderUsAvg="+submitNs/1000/Math.max(1,frames)+" batches="+draws+" tris="+triangles+" peakUploadUs="+peak/1000+" simulationUs="+simMicros+" textures="+images.size()+" reuse="+cacheValid+" glThreadUs="+cpuNs/1000/Math.max(1,frames)+" early="+early+" rejected="+rejected+" saved="+saved+" textureBytes="+textureBytes+" bufferBytes="+bufferBytes);
-   cpuNs=textureBytes=bufferBytes=submitNs=0;frames=0;stamp=start;peak=0;simMicros=0;
+   if(app.profile)Log.i("Dhara","SAMPLE drawHz="+fps+" renderUsAvg="+submitNs/1000/Math.max(1,frames)+" batches="+draws+" tris="+triangles+" peakUploadUs="+peak/1000+" simulationUs="+simMicros+" textures="+images.size()+" reuse="+cacheValid);
+   submitNs=0;frames=0;stamp=start;peak=0;simMicros=0;
   }
  }
 }

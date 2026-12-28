@@ -39,7 +39,14 @@ public final class Main extends Activity implements Choreographer.FrameCallback 
  }
  @Override public void onBackPressed(){hud.back();}
  protected void onResume(){super.onResume();panel.onResume();last=due=paint=0;stage.restarted=true;Choreographer.getInstance().postFrameCallback(this);}
- protected void onPause(){Choreographer.getInstance().removeFrameCallback(this);hud.pause();panel.onPause();super.onPause();}
+ android.media.ToneGenerator tone;
+ void chime(){
+  try{
+   if(tone==null)tone=new android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC,28);
+   tone.startTone(android.media.ToneGenerator.TONE_PROP_ACK,130);
+  }catch(RuntimeException unavailable){hud.playSoundEffect(android.view.SoundEffectConstants.CLICK);}
+ }
+ protected void onPause(){if(tone!=null){tone.release();tone=null;}Choreographer.getInstance().removeFrameCallback(this);hud.pause();panel.onPause();super.onPause();}
  protected void onDestroy(){stage.stop();super.onDestroy();}
  public void doFrame(long now){
   Choreographer.getInstance().postFrameCallback(this);

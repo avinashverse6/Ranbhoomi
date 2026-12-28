@@ -46,3 +46,7 @@ Start from 53a0700. [Android geometry guidance](https://developer.android.com/ga
 ### Stair pose
 
 Use the [grounding guidance](https://docs.godotengine.org/en/stable/classes/class_characterbody3d.html) and the existing survey gradient. The 3.2 m rise spans 4 m. Apply its tangent to the pose in render coordinates only while inside the stair lane. Test both orientations and ensure pooled draw records cannot reuse a preceding slope during flight.
+
+The visibility trial (run 52246724493) cost 15.196 → 13.904 fps on the moving lane, with p95 rising from 142 to 200 ms on software GLES. Retain the original renderer with stair compensation. Test the armored cart with independent [touch pointer IDs](https://developer.android.com/develop/ui/views/touch-and-input/gestures/multi) so activation preserves steering. Use a short [Android confirmation tone](https://developer.android.com/reference/android/media/ToneGenerator) with visual feedback even if audio fails. Verify cooldown, obstruction, exit and independent shield/vest state.
+
+After offline stability and art review, test private LAN rooms for 2–4 players on one Wi-Fi or hotspot, bot fill, local discovery or private address, host synchronization and graceful disconnects. Require simultaneous multi-client tests. No account, external service or paid hosting. This remains unimplemented.

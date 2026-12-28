@@ -28,6 +28,7 @@ final class Rig {
  }
  void ride(int k,float x,float y,float z,float yaw,float speed,float clock){
   float ahead=k==2?2.8f:0;
+  if(k==2)add("Suncrest",x+ahead*Match.sinf(yaw),y,z+ahead*Match.cosf(yaw),yaw+3.141593f,1);
   String clip=speed<.2f?"Rest":k!=1&&speed>7?"Trot":"Walk";
   if(visible(x,z,32)){
    float size=k==1?2.4f:1.65f;
@@ -92,6 +93,10 @@ final class Rig {
      float base=u.originY+(g.b.floor(u.shotX,u.shotZ)+u.level-u.originY)*t;
      Draw dart=f.add(u.toss?"gear1":"Ash",x,base+1.18f+3.5f*t*(1-t),z,(float)atan2(u.shotX-u.originX,u.shotZ-u.originZ),1);
      dart.missile=true;dart.phase=t;
+     if(!u.toss&&t>.08f){
+      Draw glint=f.add("Glint",x,base+1.18f+3.5f*t*(1-t),z,dart.yaw,1);
+      glint.missile=true;glint.phase=t;
+     }
     }
     boolean detailed=i==0||d<15||(u.attack>0&&d<34);
     boolean moving=u.speed>.12f&&!u.riding;
@@ -148,12 +153,14 @@ final class Rig {
    }
    districts.add(f,h.x,h.z,hud.quality);
    if(!f.camp){
+    if(g.wave>0)f.add("Aura",g.pulseX,g.pulseY,g.pulseZ,0,6-9*g.wave);
     int budget=26;
     for(Match.Item it:g.loot)if(it.live&&f.visible(it.x,it.z,it.kind==7?38:22)){
      float floor=g.b.floor(it.x,it.z)+it.level;
      if(it.kind==7){f.ride(it.rank,it.x,floor,it.z,1.1f,-1,clock);continue;}
      if(h.dist(it.x,it.z)<.62f||budget<=0)continue;
-     if(it.kind<4&&h.dist(it.x,it.z)<12)f.add(pickups[it.kind],it.x,floor+.025f,it.z,it.x+it.z,1);
+     if(it.kind==8)f.add("Ward",it.x,floor,it.z,it.x+it.z,1);
+     else if(it.kind<4&&h.dist(it.x,it.z)<12)f.add(pickups[it.kind],it.x,floor+.025f,it.z,it.x+it.z,1);
      else f.add(gear[it.kind],it.x,floor+(it.kind==3?.72f:it.kind<4?.29f:.21f),it.z,it.x+it.z,1.35f);
      budget--;
     }
@@ -168,8 +175,8 @@ final class Rig {
     Matrix.setLookAtM(f.view,0,h.x+offset,y+.13f+.14f*close,-h.z-2.89f+1.71f*close,h.x+offset,y-.48f+.63f*close,-h.z,0,1,0);
     return;
    }
-   zoom+=((g.aim?1:0)-zoom)*min(1,dt*12);f.fov=58-22*zoom;
-   float dx=f.dx,dz=f.dz,length=(h.riding?6.8f:3.85f)-zoom*1.9f;
+   zoom+=((g.aim?1:0)-zoom)*min(1,dt*12);float field=h.riding?58:55;f.fov=field-(field-36)*zoom;
+   float dx=f.dx,dz=f.dz,length=h.riding?6.8f-zoom*1.9f:3.24f-zoom*1.29f;
    float back=length*Match.cosf(g.pitch),ox=-dx*back+.46f*dz,oz=-dz*back-.46f*dx,oy=length*Match.sinf(g.pitch),k=.05f;
    for(int j=1;j<=24;j++){
     float t=j/24f,x=h.x+t*ox,z=h.z+t*oz;

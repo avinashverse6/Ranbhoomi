@@ -539,3 +539,49 @@ def travel_lod():
  j=json.dumps(g,separators=(',',':')).encode();j+=b' '*(-len(j)%4)
  (A/'travel.glb').write_bytes(struct.pack('<4sIII4s',b'glTF',2,28+len(j)+len(b),len(j),b'JSON')+j+struct.pack('<I4s',len(b),b'BIN\0')+b)
 travel_lod()
+
+def suncrest():
+ from math import sin,cos,tau
+ textures['crest.png']=district.finish('Field.Bronze')
+ v=[];c=[];uv=[]
+ gold=(255,242,210);blue=(60,106,166);dark=(110,90,86)
+ def quad(a,b,d,e,color):
+  for p in [a,b,d,a,d,e]:
+   v.append(p);c.append(color);uv.append((p[0]+p[2]*.63,p[1]+p[2]*.43))
+ def save(name,tex='crest.png'):
+  m=Model();m.mesh(v,c,None,uv,tex);m.save(name)
+  print(name,len(v)//3)
+  v.clear();c.clear();uv.clear()
+ def disc(y,z,r):
+  for i in range(32):
+   a=i*tau/32;b=(i+1)*tau/32
+   def pt(t,s,h):return (r*sin(t)*s,y+r*cos(t)*s,z-r*h)
+   for s,t,h,j,col in [(1,.92,0,.05,gold),(.92,.75,.05,.02,blue),(.75,.32,.02,.13,gold if i%2 else dark),(.32,.26,.13,.18,gold),(.26,.01,.18,.24,blue)]:
+    quad(pt(a,s,h),pt(b,s,h),pt(b,t,j),pt(a,t,j),col)
+ for side in (-1,1):
+  for i in range(10):
+   def rib(k,h):
+    t=k/10
+    return (side*(.77+.06*sin(t*3.14)+.04*h),.62+h*(.66+.29*cos(t*4)+.19*t),-3.41+1.32*t)
+   for l,u,col in [(0,.07,gold),(.07,.45,dark),(.45,.5,gold),(.5,.92,blue if i%2 else (70,117,168)),(.92,1,gold)]:
+    quad(rib(i,l),rib(i+1,l),rib(i+1,u),rib(i,u),col)
+  for i in range(7):
+   def wing(t,h):
+    return (side*(.74+t*.16),1.22+t*.88+h*(.46-.30*t),-3.13-.36*t+.23*h)
+   for l,u,col in [(0,.1,gold),(.1,.85,blue),(.85,1,gold)]:
+    quad(wing(i/7,l),wing((i+1)/7,l),wing((i+1)/7,u),wing(i/7,u),col)
+ for l,h,col in [(.56,.64,gold),(.64,1.33,blue),(1.33,1.39,gold)]:
+  quad((-.8,l,-3.41),(.8,l,-3.41),(.8,h,-3.41),(-.8,h,-3.41),col)
+ disc(1,-3.42,.41);save('Suncrest')
+ disc(.33,0,.32);save('Ward')
+ for i in range(48):
+  def node(k,r):return (sin(k*tau/48)*r,.16,cos(k*tau/48)*r)
+  for l,h in [(.92,1),(.79,.81)]:
+   quad(node(i,l),node(i+1,l),node(i+1,h),node(i,h),(255,177,48))
+ save('Aura',None)
+ # A short amber stroke travels with the virtual arrow.
+ for i in range(6):
+  def tip(k,y,r):return (r*sin(tau*k/6),y,r*cos(tau*k/6))
+  quad(tip(i,-.03,.032),tip(i+1,-.03,.032),tip(i+1,-.74,.003),tip(i,-.74,.003),(255,196,76))
+ save('Glint',None)
+suncrest()

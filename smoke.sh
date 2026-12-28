@@ -74,6 +74,7 @@ for version in control Dhara;do
  adb exec-out screencap -p >out/$version-orchard.png
  python3 frames.py out/$version-orchard.txt
  adb shell am force-stop game.dhara
+ adb shell 'p=$(pm path game.dhara | head -1 | cut -d: -f2); echo Installed-code-KiB; du -sk "$(dirname "$p")"' || true
  if [ "$version" = control ];then adb uninstall game.dhara;else adb shell pm clear game.dhara;fi
 done
 # Same seed and camera, 324-line reference then 450-line Low.
@@ -269,6 +270,15 @@ for ride in 0 1 2;do
  await_event FRAME_OK
  adb shell input tap 756 418
  await_event "RIDING true $ride"
+ if [ "$ride" = 2 ];then
+  await_event "PAGE 2"
+  sleep 2
+  adb shell input tap 882 352
+  await_event "RESONANCE true"
+  adb exec-out screencap -p >out/suncrest.png
+  adb shell input tap 882 352
+  await_event "RESONANCE false"
+ fi
  await_event 'PAGE 2'
  sleep 2
  adb shell input swipe 91 395 93 253 1300

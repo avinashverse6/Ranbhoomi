@@ -235,8 +235,23 @@ final class Hud extends View {
  void layout(int finger){
   Match g=app.game;Match.Unit h=g.hero;
   boolean draw=canvas!=null;
+  if(app.local!=null&&page==CAMP){
+   Room r=app.local.room;
+   if(draw){
+    canvas.drawColor(INK);label("LOCAL VALLEY    /    "+Integer.bitCount(r.mask)+" of 4",C,86,26,GOLD);
+    label(r.host&&r.joined?r.ip+":"+r.pin:r.status,C,159,25,PAPER);
+    label("Trusted Wi-Fi only   ·   90-second movement trial",C,211,17,MINT);
+    label("Host runs the world. Bots fill the other places.",C,245,16,PAPER);
+    if(!r.host&&r.joined)label("Waiting for host",C,316,18,GOLD);
+   }
+   if(r.host&&button("Start with 2–4 players",C-150,286,300,58,Integer.bitCount(r.mask)>1))r.begin();
+   if(button("Leave room",C-120,374,240,52,false))app.local.leave();
+   return;
+  }
   if(page==CAMP){
    float x=W-346;
+   if(button("Host LAN",24,223,176,50,false)){new LocalPlay(app,new Room(true,null,0));return;}
+   if(button("Join LAN",24,282,176,50,false)){LocalPlay.prompt(app);return;}
    if(button(relaxed?"Rivals   /   Gentle":"Rivals   /   Standard",24,350,176,48,false)){
     relaxed=!relaxed;save();android.util.Log.i("Dhara","GENTLE "+relaxed);return;
    }
@@ -316,6 +331,20 @@ final class Hud extends View {
     }
     if(button("Close",C-110,462,220,48,true))enter(PLAY);
    }
+   return;
+  }
+  if(app.local!=null){
+   Room r=app.local.room;
+   if(button("Leave",W-115,14,98,46,false)){app.local.leave();return;}
+   if(draw){
+    map(12,12,124,false);
+    box(C-167,12,334,48,INK);
+    label((r.host?"Host":r.joined?"Guest  "+r.rtt+" ms":r.status)+"    /    "+Integer.bitCount(r.mask)+" players   /   "+(int)Math.ceil(90-g.time)+"s",C,36,17,MINT);
+    float xx=move<0?(left?W-117:117):mx,yy=move<0?397:my;
+    dot(xx,yy,57,INK);dot(xx+g.moveX*45,yy-g.moveZ*45,20,PAPER);
+    label("Move and look   /   Local trial",C,502,16,GOLD);
+   }else if((left?W-tx:tx)<W*.38f&&ty>263&&move<0){move=finger;mx=tx;my=ty;}
+   else if(look<0){look=finger;lx=tx;ly=ty;}
    return;
   }
   if(!draw&&hit(10,10,129,129)){enter(MAP);return;}
@@ -441,7 +470,7 @@ final class Hud extends View {
  boolean wasActive;
  boolean needsPaint(Match g){
   Match.Unit h=g.hero;
-  boolean active=g.time<swapUntil||g.flight!=0||move>=0||look>=0||attack>=0||g.fire||
+  boolean active=app.local!=null||g.time<swapUntil||g.flight!=0||move>=0||look>=0||attack>=0||g.fire||
     h.delay>0||h.attack>0||g.feedback>0||h.hit>0||h.heal>0||h.riding||
     h.dist(g.cx,g.cz)>g.radius||h.speed>.01f;
   int second=(int)g.time,radius=(int)g.radius,rate=stats?fps:0;

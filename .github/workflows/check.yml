@@ -1,16 +1,16 @@
 name: Native Android check
 concurrency:
-  group: valley-mobile-check
+  group: valley-lan-check
   cancel-in-progress: false
 on:
   push:
-    branches: [development/valley-mobile]
+    branches: [feasibility/lan-rooms]
 permissions:
   contents: read
 jobs:
   render:
     runs-on: ubuntu-24.04
-    timeout-minutes: 26
+    timeout-minutes: 36
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -24,7 +24,7 @@ jobs:
           out/venv/bin/python mobile.py
           out/venv/bin/python cast/contact.py
           out/venv/bin/python check.py
-          javac -d out/tests src/game/dhara/{Match,Basin}.java test/*.java
+          javac -d out/tests src/game/dhara/{Match,Basin,Room}.java test/*.java
           java -ea -cp out/tests game.dhara.Survey
           java -ea -cp out/tests game.dhara.Gallery
           java -ea -cp out/tests game.dhara.Pace
@@ -33,10 +33,11 @@ jobs:
           java -ea -cp out/tests game.dhara.Resonance
           java -ea -cp out/tests game.dhara.Round
           java -ea -cp out/tests game.dhara.Crowd
+          java -ea -cp out/tests game.dhara.RoomTest
           bash build.sh
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 61875435626cd38741670e7a7cbfbc4b894e1bfe
+          ref: 324632360b2abf0c9e85a5525ac700110448eefa
           persist-credentials: false
           path: out/baseline
       - name: Rebuild the pinned control for the continuous movement comparison
@@ -46,6 +47,7 @@ jobs:
           "$GITHUB_WORKSPACE/out/venv/bin/python" mobile.py
           bash build.sh
           cp out/Dhara.apk ../control.apk
+      - run: bash lan.sh
       - run: bash smoke.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
@@ -58,7 +60,7 @@ jobs:
           retention-days: 7
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: Dhara-universal-QA
+          name: Dhara-LAN-lab
           path: |
             out/Dhara.apk
             out/Dhara.sha256

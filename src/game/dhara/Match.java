@@ -14,7 +14,7 @@ final class Match {
  static final class Unit {
   float x,z,yaw,hp=100,energy=100,speed,delay,attack,jump,vy,hit,heal,think,tx,tz,stuck;
   float level;int path;Basin.Feature stair;
-  boolean toss;
+  boolean toss,human; float intentX,intentZ;
   Unit pending;
   float event,originX,originZ,originY,react,amount;
   void cancel(){pending=null;toss=false;attack=event=0;}
@@ -216,7 +216,7 @@ final class Match {
   return true;
  }
  void hurt(Unit a,float damage,Unit source){
-  if(a.hp<=0)return;
+  if(a.hp<=0||a.human)return;
   if(source!=null){if(relaxed&&a==hero)damage*=.68f;a.hit=.25f;if(a.vest)damage*=.72f;
    float block=min(a.shield,damage*.5f);damage-=block;a.shield-=block;
   }
@@ -261,8 +261,8 @@ final class Match {
   hurt(v,(a.toss?31:power[a.weapon])*(1+.13f*a.rank)*(a==hero?1:.59f),a);
  }
  boolean fits(Unit a,float x,float z){
-  if(a==hero)for(int i=1;i<units.length;i++){
-   Unit other=units[i];if(other.hp<=0)continue;
+  if(a==hero||a.human)for(int i=1;i<units.length;i++){
+   Unit other=units[i];if(other==a||other.hp<=0)continue;
    float r=a.riding?1.45f:.71f;
    if(abs(other.x-x)<r&&abs(other.z-z)<r&&other.dist(x,z)<r&&other.dist(x,z)<other.dist(a.x,a.z))return false;
   }
@@ -389,7 +389,9 @@ final class Match {
    if(a.heal>0&&(a.heal-=dt)<=0){a.meds--;a.hp=min(100,a.hp+47);}
    if(a.dist(cx,cz)>radius||radius==0)hurt(a,dt*(radius==0?30:time<245?1.75f:7),null);
    if(a.hp<=0)continue;
-   if(i==0){
+   if(i>0&&a.human){
+    walk(a,a.intentX*cosf(a.yaw)+a.intentZ*sinf(a.yaw),a.intentZ*cosf(a.yaw)-a.intentX*sinf(a.yaw),false,dt);
+   }else if(i==0){
     a.jump=max(0,a.jump+a.vy*dt);a.vy=a.jump>0?a.vy-dt*14:0;
     if(!a.riding)a.yaw=yaw;
     walk(a,moveX*cosf(yaw)+moveZ*sinf(yaw),moveZ*cosf(yaw)-moveX*sinf(yaw),sprint,dt);

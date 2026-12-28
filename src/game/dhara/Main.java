@@ -7,7 +7,7 @@ import android.util.Log;
 import java.io.*;
 
 public final class Main extends Activity implements Choreographer.FrameCallback {
- volatile Trial trial;String report;
+ LocalPlay local; volatile Trial trial;String report;
  protected void onActivityResult(int request,int result,android.content.Intent data){
   super.onActivityResult(request,result,data);
   if(request==41&&result==RESULT_OK&&data!=null&&data.getData()!=null&&report!=null){
@@ -49,7 +49,7 @@ public final class Main extends Activity implements Choreographer.FrameCallback 
   if(profile&&getIntent().getBooleanExtra("reference",false))v=324;
   panel.getHolder().setFixedSize(v*Math.max(d.widthPixels,d.heightPixels)/h,v);
  }
- @Override public void onBackPressed(){if(trial!=null)trial.finish(false);else hud.back();}
+ @Override public void onBackPressed(){if(local!=null)local.leave();else if(trial!=null)trial.finish(false);else hud.back();}
  protected void onResume(){super.onResume();panel.onResume();last=due=paint=0;stage.restarted=true;Choreographer.getInstance().postFrameCallback(this);}
  android.media.ToneGenerator tone;
  void chime(){
@@ -58,13 +58,14 @@ public final class Main extends Activity implements Choreographer.FrameCallback 
    tone.startTone(android.media.ToneGenerator.TONE_PROP_ACK,130);
   }catch(RuntimeException unavailable){hud.playSoundEffect(android.view.SoundEffectConstants.CLICK);}
  }
- protected void onPause(){if(trial!=null)trial.finish(false);if(tone!=null){tone.release();tone=null;}Choreographer.getInstance().removeFrameCallback(this);hud.pause();panel.onPause();super.onPause();}
+ protected void onPause(){if(local!=null)local.leave();if(trial!=null)trial.finish(false);if(tone!=null){tone.release();tone=null;}Choreographer.getInstance().removeFrameCallback(this);hud.pause();panel.onPause();super.onPause();}
  protected void onDestroy(){stage.stop();super.onDestroy();}
  public void doFrame(long now){
   Choreographer.getInstance().postFrameCallback(this);
   float dt=last==0?0:Math.min(.15f,(now-last)*1e-9f);last=now;
   long start=System.nanoTime();int steps=0;
-  if(trial!=null&&hud.page==Hud.PLAY){
+  if(local!=null)local.frame(dt);
+  else if(trial!=null&&hud.page==Hud.PLAY){
    game.accum+=dt;
    while(game.accum>=1f/60){trial.tick(game);game.accum-=1f/60;}
    if(game.time>=19)trial.finish(true);

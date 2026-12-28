@@ -20,7 +20,7 @@ final class Rig {
  float hx,hz,dx,dz,fov;
  Rig(){for(int i=0;i<list.length;i++)list[i]=new Draw();}
  Draw add(String name,float x,float y,float z,float yaw,float scale){
-  Draw p=list[count++];p.legs=-1;p.flash=0;p.missile=false;p.recoil=0;p.name=name;p.x=x;p.y=y;p.z=z;p.yaw=yaw;p.scale=scale;p.clip=null;p.item=-1;p.index=-1;return p;
+  Draw p=list[count++];p.legs=-1;p.sx=p.sz=0;p.flash=0;p.missile=false;p.recoil=0;p.name=name;p.x=x;p.y=y;p.z=z;p.yaw=yaw;p.scale=scale;p.clip=null;p.item=-1;p.index=-1;return p;
  }
  boolean visible(float x,float z,float range){
   float a=x-hx,b=z-hz,r=a*a+b*b;
@@ -121,16 +121,25 @@ final class Rig {
      p.animate(clip,phase,u.riding||u.toss&&u.attack>0&&u.event<.39f?-1:u.weapon,i);
      p.sx=p.sz=0;
      if(!u.riding&&u.jump<=0&&d<13){
+      Basin.Feature room=g.b.gallery(u.x,u.z);
+      if(room!=null&&room.steps(u.x,u.z)){
+       // North in the survey maps to negative GL Z.
+       p.sx=-.8f*room.s;p.sz=-.8f*room.c;
+      }else{
       p.sx=max(-.32f,min(.32f,g.b.floor(u.x+.5f,u.z)-g.b.floor(u.x-.5f,u.z)));
       p.sz=max(-.32f,min(.32f,g.b.floor(u.x,u.z-.5f)-g.b.floor(u.x,u.z+.5f)));
+      }
      }
      if(d<13&&!u.riding){
       Draw shadow=f.add("shade",u.x,y+.035f,u.z,0,1);
       shadow.item=Math.round(p.yaw*8/(float)PI)&15;
       int bank=u.low?3:!moving?0:u.speed>2.4f?2:1;
       shadow.phase=bank*8+(Math.round((moving?stride[i]:clock*.5f)*8)&7);
+      if(u.level>0&&u.level<3.2f){shadow.sx=p.sx;shadow.sz=p.sz;}
+      else{
       shadow.sx=max(-.45f,min(.45f,g.b.floor(u.x+1,u.z)-y));
       shadow.sz=max(-.45f,min(.45f,g.b.floor(u.x,u.z-1)-y));
+      }
      }
     }else{
      Draw rival=f.add(bots[i%3],u.x,y,u.z,u.yaw,1);rival.flash=u.hit*4;rival.animate(moving?"Run":"Idle",stride[i],-1,i);

@@ -10,6 +10,10 @@ public class Gallery {
    boolean rose=false,returned=false;
    for(int i=0;i<1500;i++){
     if(!g.upstairs(a)){returned=rose;break;}
+    if(f.steps(a.x,a.z)&&Math.abs(f.north(a.x,a.z))<1.8f){
+     float rise=b.level(a.x-f.s*.1f,a.z+f.c*.1f,a.level)-b.level(a.x+f.s*.1f,a.z-f.c*.1f,a.level);
+     assert Math.abs(rise-.16f)<.001;
+    }
     float old=a.level;
     g.walk(a,a.tx-a.x,a.tz-a.z,false,1f/60);
     assert Math.abs(old-a.level)<.17;

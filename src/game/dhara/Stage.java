@@ -24,7 +24,7 @@ final class Stage implements GLSurfaceView.Renderer {
  }
  final ExecutorService io=Executors.newSingleThreadExecutor();
  volatile TransferContext transfer;
- boolean localOnly;
+ volatile boolean localOnly;
  volatile boolean stopped;
  void stop(){
   stopped=true;generation++;queued.clear();
@@ -124,7 +124,7 @@ final class Stage implements GLSurfaceView.Renderer {
  int uploadBytes;
  static final class Part {int vao,kind,flag,count,vbo,ibo,vertexOffset,indexOffset;float[] box=new float[6];String texture;ByteBuffer vertices,indices;}
  static final class Mesh {
-  long fence;int polls;boolean staged,compact;int token;String name;int bones,part,vertexBuffer,indexBuffer;ByteBuffer vertexData,indexData;Part[] parts;final HashMap<String,Clip> clips=new HashMap<>();
+  long fence,waitingSince;int polls;boolean staged,compact;int token;String name;int bones,part,vertexBuffer,indexBuffer;ByteBuffer vertexData,indexData;Part[] parts;final HashMap<String,Clip> clips=new HashMap<>();
   final HashSet<String> masks=new HashSet<>();final LinkedHashMap<String,Transfer> images=new LinkedHashMap<>();
  }
  final Map<String,Image> images=new HashMap<>();
@@ -216,7 +216,7 @@ final class Stage implements GLSurfaceView.Renderer {
    io.execute(()->{
     try{if(token!=generation)return;Mesh value=read(name);
      value.token=token;
-     if(token==generation&&async&&worker.bind())stageBuffers(value);
+     if(token==generation&&async&&!localOnly&&worker.bind())stageBuffers(value);
      if(token==generation)queued.put(value);
     }catch(InterruptedException ignored){Thread.currentThread().interrupt();}
     catch(RuntimeException e){failure=e;}
@@ -276,7 +276,8 @@ final class Stage implements GLSurfaceView.Renderer {
   if(app.profile)Log.i("Dhara","WORKER "+m.name+" us="+(System.nanoTime()-start)/1000+" bytes="+bytes);
  }
  void transferFailure(Mesh m,int err){
-  Log.w("Dhara","Transfer fallback "+err);
+  localOnly=true;
+  Log.w("Dhara","Transfer fallback "+m.name+" "+err);
   Mesh clean=read(m.name);
   m.parts=clean.parts;m.images.clear();m.images.putAll(clean.images);
   m.vertexBuffer=m.indexBuffer=0;m.vertexData=clean.vertexData;m.indexData=clean.indexData;
@@ -565,7 +566,14 @@ final class Stage implements GLSurfaceView.Renderer {
    if(pending.token!=generation){pending=null;continue;}
    if(pending.fence!=0){
     int status=glClientWaitSync(pending.fence,0,0L);
-    if(status==GL_TIMEOUT_EXPIRED){pending.polls++;break;}
+    if(status==GL_TIMEOUT_EXPIRED){
+     if(pending.polls++==0)pending.waitingSince=start;
+     if(start-pending.waitingSince<3000000000L)break;
+     // An unsignalled shared fence must not hold the entire region queue.
+     // Staged storage is private until upload(), so abandon it and reload.
+     Log.w("Dhara","Transfer timeout "+pending.name);
+     status=GL_WAIT_FAILED;
+    }
     glDeleteSync(pending.fence);pending.fence=0;
     if(status==GL_WAIT_FAILED){
      // A driver without usable shared sync falls back to local uploads.

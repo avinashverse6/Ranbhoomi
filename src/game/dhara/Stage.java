@@ -151,7 +151,9 @@ final class Stage implements GLSurfaceView.Renderer {
   if(loading.size()<10&&loading.add(name)){
    int token=generation;
    TransferContext worker=transfer;
-   boolean async=ready!=null&&(Character.isDigit(name.charAt(0))||name.startsWith("prop"));
+   // A pickup or ride entering the view can block the same queue as terrain.
+   // Keep startup on the existing path. No speculative global loading.
+   boolean async=ready!=null&&!name.equals("ground")&&!name.equals("dawn");
    io.execute(()->{
     try{if(token!=generation)return;Mesh value=read(name);
      value.token=token;
@@ -516,6 +518,13 @@ final class Stage implements GLSurfaceView.Renderer {
    Mesh m=want(Integer.toString(i+j*20));if(m!=null)region[size++]=m;else ok=false;
   }
   for(int i=0;i<f.count;i++)if(want(f.list[i].name)==null&&f.list[i].clip!=null)ok=false;
+  // Warm only a mounted variant already within interaction approach range.
+  if(ok&&loading.isEmpty())for(int i=0;i<f.count;i++){
+   Rig.Draw d=f.list[i];
+   if((d.x-f.hx)*(d.x-f.hx)+(d.z-f.hz)*(d.z-f.hz)>100)continue;
+   for(int k=0;k<Rig.rides.length;k++)
+    if(d.name.equals(Rig.parked[k]))want(Rig.rides[k]);
+  }
   if(ok&&loading.isEmpty()&&(ex!=0||ez!=0)){
    prefetch:for(int j=zmin;j<=zmax;j++)for(int i=xmin;i<=xmax;i++)
     if(want(Integer.toString(i+20*j))==null)break prefetch;

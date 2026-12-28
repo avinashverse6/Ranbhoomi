@@ -99,7 +99,7 @@ for version in control Dhara;do
   adb shell am force-stop game.dhara
  done
  # Paired static shop and exterior, identical camera hook on both builds.
- for street in 1 2 3 4;do
+ for street in 1 2 3 4 5 6 7 8 9 10 11;do
   # Hold both exterior views after two simulation seconds. The stair replay stays live.
   freeze=3
   if [ "$street" = 4 ];then freeze=0;fi

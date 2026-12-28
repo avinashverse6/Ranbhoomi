@@ -19,6 +19,6 @@ public class Threshold {
    }
   }
   System.out.println("Shop thresholds "+seen.size()*2+" blocked samples "+blocked+" peak rise per 5cm "+peak);
-  assert seen.size()==65&&blocked==0&&peak<.04f;
+  assert seen.size()==99&&blocked==0&&peak<.04f;
  }
 }

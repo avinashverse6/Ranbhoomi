@@ -1,4 +1,4 @@
-import ward
+import ward,yards
 """Bake portable Dhara mesh data into shared-texture glTF 2.0 cells and skinned cast."""
 import lane
 from pathlib import Path
@@ -156,7 +156,7 @@ def actor(name):
  m.g['skins']=[dict(joints=list(range(1,12)),inverseBindMatrices=m.acc(inv,'f','MAT4'))]
  m.save(name)
 for name in ('Guard','Court','Ranger','Scout','Runner','Elder'):actor(name)
-p=zlib.decompress((D/'Dhara.bytes').read_bytes(),-15)
+p=bytearray(zlib.decompress((D/'Dhara.bytes').read_bytes(),-15))
 grid=np.frombuffer(p,dtype=[('height','<i2'),('color','3u1'),('surface','u1'),('margin','u1')],count=501**2,offset=4).reshape(501,501)
 cursor=4+501*501*7
 def get(n):
@@ -167,6 +167,7 @@ objects=[[] for _ in range(400)]
 for o in struct.iter_unpack('<B7f',get(number()*29)):
  k,x,z,y,w,d,a,h=o
  objects[int((x+1000)//100)+20*int((z+1000)//100)].append(o)
+ward.terraces(grid,objects)
 (A/'basin').write_bytes(p[:cursor])
 furn=list(struct.iter_unpack('<B5f',get(21*number())))
 # Keep the trader's clustered display together, clear of the south approach.
@@ -282,6 +283,7 @@ def cell(i):
  idx=np.arange(676).reshape(26,26)[:-1,:-1].ravel()[:,None]+[0,1,26,1,27,26]
  if v[:,1].max()>=0:
   tint=np.minimum(255,grid['color'][Z,X].astype(float)*.49+[145,153,152])
+  tint=np.minimum(255,tint*yards.meadow(v[:,0],-v[:,2],v[:,1]))
   atlas=sunlight.paint(grid,ground,slope,i,objects,cast[i],homes,furn)
   m.mesh(v,tint,idx,np.stack((X-ix*25,Z-iz*25),1)/25,atlas,n)
  if v[:,1].min()<0:

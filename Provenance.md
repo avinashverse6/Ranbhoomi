@@ -218,3 +218,19 @@ plant limits. The same Android geometry and texture guidance above applies.
 Test both sides of 65 houses, with three walking lines per doorway. Keep
 Watch and other unsurveyed or steeper sites on their previous foundation.
 Use fixed Medium gallery views and a Mill stair swipe on both Android builds.
+
+### Nine-region consolidation
+
+Use the existing plaster, stone, shutter, clay and soil scans above. Fishers
+has sheltered facades, the two dry districts use roof terraces, and the
+high settlements have steep roofs and reinforced stone bases. Three Watch
+approaches required grading the shared collision and mesh grid. The same
+198 doorways must pass Threshold at three offsets, 49 samples each.
+Following [Android texture channel packing](https://developer.android.com/games/optimize/textures)
+and [geometry guidance](https://developer.android.com/games/optimize/geometry),
+paint field furrows and quarry fans into the existing soil and light channels.
+Use grid vertex tint for dampness and dry meadow patches. No new samplers,
+crop colliders, increased vegetation slots or screen-space passes.
+Street comparisons 1–3 are Orchards, Ox Road and Mill. View 4 is the live
+loft replay. Views 5–11 show Bastion, Fishers, Quarry, Pass, Watch, Dyers
+Lane and the orchard field. Both builds use the same QA camera script.

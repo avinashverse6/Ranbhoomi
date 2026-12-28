@@ -6,6 +6,7 @@ from PIL import Image,ImageFilter
 A=Path('assets');M=Path('out/mobile');M.mkdir(parents=True,exist_ok=True)
 for name in ('basin','placements','Notices.txt'):shutil.copyfile(A/name,M/name)
 with (M/'Notices.txt').open('ab') as n:
+ n.write(b'\nPoly Haven CC0 1.0 - clay_roof_tiles_02 and wood_shutter, https://polyhaven.com/license\n')
  n.write(b'\nMicrosoft Rocketbox Adult 07, fitted and repacked\n'+Path('cast/Rocketbox.txt').read_bytes())
 def pack(*v):return struct.pack('<'+'I'*len(v),*v)
 def string(s):return pack(len(s))+s.encode('ascii')

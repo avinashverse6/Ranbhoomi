@@ -82,6 +82,19 @@ for version in control Dhara;do
  adb shell dumpsys meminfo game.dhara | grep TOTAL || true
  adb shell am force-stop game.dhara
  adb shell 'p=$(pm path game.dhara | head -1 | cut -d: -f2); echo Installed-APK-bytes; stat -c %s "$p"; echo Installed-code-KiB; du -sk "$(dirname "$p")"' || true
+ # Paired static shop and exterior, identical camera hook on both builds.
+ for street in true false;do
+  adb logcat -c
+  timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ei tier 1 --ez merchant true --ez street "$street"
+  for j in {1..45};do if adb logcat -d -s Dhara|grep FRAME_OK;then break;fi;sleep 1;done
+  adb logcat -d -s Dhara|grep FRAME_OK
+  adb shell input tap 756 418
+  for j in {1..45};do if adb logcat -d -s Dhara|grep 'PAGE 2';then break;fi;sleep 1;done
+  adb logcat -d -s Dhara|grep MERCHANT_ROOM
+  sleep 6
+  adb exec-out screencap -p >out/$version-street-$street.png
+  adb shell am force-stop game.dhara
+ done
  if [ "$version" = control ];then adb uninstall game.dhara;else adb shell pm clear game.dhara;fi
 done
 # Same seed and camera, 324-line reference then 450-line Low.

@@ -1,3 +1,4 @@
+import ward
 """Bake portable Dhara mesh data into shared-texture glTF 2.0 cells and skinned cast."""
 import lane
 from pathlib import Path
@@ -83,7 +84,7 @@ class Model:
    if isinstance(tex,bytes):
     a=self.add('images',dict(bufferView=self.buffer(tex),mimeType='image/png'));tex='atlas.png'
    else:
-    resolution=512 if 'fabric' in tex else 1024 if any(t in tex for t in ('sandstone','wall','wood_table','Canopy')) else 512
+    resolution=512 if 'fabric' in tex else 1024 if any(t in tex for t in ('sandstone','wall','wood_table','wood_shutter','clay_roof','Canopy')) else 512
     a=self.add('images',dict(uri=shared(texture(tex,resolution)),mimeType='image/png' if tex.endswith('png') else 'image/jpeg'))
    slot=dict(source=a)
    pbr['baseColorTexture']=dict(index=self.add('textures',slot))
@@ -230,14 +231,16 @@ gy,gx=np.gradient(ground,4)
 slope=np.hypot(gy,gx)
 sunlight.sky()
 # Prepass in survey coordinates so shadows cross cell boundaries.
+blocks,homes=ward.build(objects,ground,A/'placements')
 faceData=[];cast=[[] for _ in range(400)]
 for ci in range(400):
  count=number()
  faces=np.frombuffer(zlib.decompress(get(number()),-15),dtype=[('xyz','<i2',(3,3)),('color','4u1')])
  assert len(faces)==count
- faces=district.raise_roofs(faces,ci,objects[ci])
+ faces=district.raise_roofs(ward.strip(faces,ci,homes),ci,[o for o in objects[ci] if not ward.chosen(o)])
  faceData.append(faces)
  xyz=faces['xyz']*.01+[ci%20*100+50,ci//20*100+50,0]
+ if blocks[ci]:xyz=np.concatenate([xyz]+[np.array(v).reshape(-1,3,3)[:,:,[0,2,1]]*[1,-1,1]+[1000,1000,0] for v,_,_ in blocks[ci].values()])
  floor=ground[np.rint(xyz[:,:,1]/4).astype(int).clip(0,500),np.rint(xyz[:,:,0]/4).astype(int).clip(0,500)]
  above=np.maximum(0,xyz[:,:,2]-floor)
  projected=xyz[:,:,:2]+above[:,:,None]*[.94,-.56]
@@ -280,7 +283,8 @@ def cell(i):
   water=v[[0,25,650,675]].copy();water[:,1]=0
   water[abs(water)==1000]*=1.4
   m.mesh(water,[51,125,133],[0,1,2,1,3,2])
- district.houses(m,objects[i])
+ district.houses(m,[o for o in objects[i] if not ward.chosen(o)])
+ for mat,(points,colors,coords) in blocks[i].items():m.mesh(points,colors,None,coords,mat)
  district.upstairs(m,objects[i])
  for pts,rgb,uv,tex in additions[i]:m.mesh(pts,rgb,None,uv,tex)
  faces=faceData[i]

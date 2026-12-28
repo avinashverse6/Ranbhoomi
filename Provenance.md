@@ -173,3 +173,22 @@ Poly Haven [Modular Fort 01](https://polyhaven.com/a/modular_fort_01), [CC0](htt
 * [Ambient occlusion, roughness, metallic](https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_fort_01/modular_fort_01_wall_arm_1k.jpg) 6d3327658794a90fc1b52c19dfbb57059b7ea9801f59abd13417e4be7bf40a34
 
 cast/stonepack.py packs normal XY, occlusion and roughness into cast/wall_nx_ny_ao_r.png. Stone is treated as a dielectric. These data channels are linear, independently filtered and unrelated to transparency. No download occurs during build or play.
+
+## Dyers Lane architectural study
+
+[Android geometry](https://developer.android.com/games/optimize/geometry) and
+[texture guidance](https://developer.android.com/games/optimize/textures)
+inform the use of geometry for silhouette, apertures and deep reveals, repeated UVs
+for fine relief and boards, shared materials per streaming cell and existing distance culling.
+The houses are original survey-fitted modules in ward.py. They reuse the scanned
+merchant furnishings and landscape assets documented above. The dated tile and
+shutter diffuse scans below use [Poly Haven CC0](https://polyhaven.com/license).
+Both 1K JPEG originals matched the provider's files API MD5 before import.
+
+* [clay_roof_tiles_02](https://polyhaven.com/a/clay_roof_tiles_02) SHA256 227a062b38b170e02c27eaa513dae45dc8bc893a62cbd8d0c08e2c32b381fc25
+* [wood_shutter](https://polyhaven.com/a/wood_shutter) SHA256 105782fbf53fe803c8ef781bb441f525b23c571a3bc688d208989d805bfaaeea
+
+The workflow adds the same opt-in merchant street spawn to both QA builds with
+street.py. The comparison uses the 0.9.0 renderer and the new district at
+identical Medium settings. A timed swipe may end at different points, so use
+the street-true and street-false pairs for exterior and interior comparisons.

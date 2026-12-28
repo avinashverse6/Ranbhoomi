@@ -34,10 +34,11 @@ jobs:
           java -ea -cp out/tests game.dhara.Resonance
           java -ea -cp out/tests game.dhara.Round
           java -ea -cp out/tests game.dhara.Crowd
+          python3 "$GITHUB_WORKSPACE/street.py"
           bash build.sh
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 324632360b2abf0c9e85a5525ac700110448eefa
+          ref: 095c81bf11ba6c19c2317cbb05fe5fc2c5d6401d
           persist-credentials: false
           path: out/baseline
       - name: Rebuild the pinned control for the continuous movement comparison
@@ -45,6 +46,7 @@ jobs:
           cd out/baseline
           "$GITHUB_WORKSPACE/out/venv/bin/python" pack.py
           "$GITHUB_WORKSPACE/out/venv/bin/python" mobile.py
+          python3 "$GITHUB_WORKSPACE/street.py"
           bash build.sh
           cp out/Dhara.apk ../control.apk
       - run: bash smoke.sh

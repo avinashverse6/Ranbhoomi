@@ -80,12 +80,12 @@ for version in control Dhara;do
  if [ "$version" = control ];then adb uninstall game.dhara;else adb shell pm clear game.dhara;fi
 done
 # Same seed and camera, 324-line reference then 450-line Low.
-for variant in reference light medium high redraw unbatched crowdFull crowdFar forceHud;do
+for variant in reference light medium high redraw unbatched crowdFull crowdFar forceHud dryLand wetLand oldWater skyWater;do
  probe=0
- case "$variant" in noActors) probe=1;; noProps) probe=2;; redraw) probe=3;; noLand) probe=4;; noBuildings) probe=5;; plainLand) probe=6;; bindPose) probe=7;; actorsOff) probe=8;; stillHud) probe=9;; forceHud) probe=10;; unbatched) probe=11;; crowdFull) probe=12;; crowdFar) probe=13;; esac
+ case "$variant" in noActors) probe=1;; noProps) probe=2;; redraw) probe=3;; noLand) probe=4;; noBuildings) probe=5;; plainLand) probe=6;; bindPose) probe=7;; actorsOff) probe=8;; stillHud) probe=9;; forceHud) probe=10;; unbatched) probe=11;; crowdFull) probe=12;; crowdFar) probe=13;; dryLand) probe=14;; wetLand) probe=15;; oldWater) probe=16;; skyWater) probe=17;; esac
  tier=0
  if [ "$variant" = medium ];then tier=1;fi
- if [ "$variant" = high ];then tier=2;adb shell wm size 800x1280;sleep 1;fi
+ if [ "$variant" = high ] || [ "$probe" -ge 14 ];then tier=2;adb shell wm size 800x1280;sleep 1;fi
  echo "BENCH $variant"
  adb shell am force-stop game.dhara
  adb logcat -c

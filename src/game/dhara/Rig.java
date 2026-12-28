@@ -16,7 +16,7 @@ final class Rig {
   void animate(String name,float p,int equipped,int slot){clip=name;phase=p;item=equipped;index=slot;}
  }
  final Draw[] list=new Draw[512];int count,quality,tile,style;
- Match source;boolean camp;
+ Match source;boolean camp,surfaces;
  final float[] view=new float[16];
  float hx,hz,dx,dz,fov;
  Rig(){for(int i=0;i<list.length;i++)list[i]=new Draw();}
@@ -56,7 +56,7 @@ final class Rig {
   void capture(Rig f,Match g,Hud hud,long now){
    float dt=min(.15f,(now-last)*1e-9f);last=now;
    Match.Unit h=g.hero;
-   f.style=hud.style;f.source=g;f.count=0;f.hx=h.x;f.hz=h.z;f.quality=hud.quality;
+   f.style=hud.style;f.source=g;f.count=0;f.hx=h.x;f.hz=h.z;f.quality=hud.quality;f.surfaces=f.quality==2&&(hud.app.profile?hud.app.probe>=15:hud.surfaces);
    f.camp=hud.page==Hud.CAMP||hud.page==Hud.SETTINGS;
    f.tile=Districts.cell(h.x,h.z);
    f.dx=Match.sinf(g.yaw);f.dz=Match.cosf(g.yaw);

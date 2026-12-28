@@ -133,6 +133,8 @@ def model(path):
     tex=texture(pixels,name.isdigit() and 'uri' not in src)
     if mat.get('name') in ('short04','eyebrow004'):kind=5
     if name.isdigit() and 'uri' not in src:kind=2
+   if name.isdigit() and tex==white and size==4 and np.all(pos[:,1]==0) and np.ptp(pos[:,0])>=99:
+    kind=7
    if name=='gear8':kind=3
    flag={'Crescent':1,'Reed':2,'Bell':3,'Arc':4,'Cord':4,'AshFlight':5}.get(node.get('name'),0)
    if node.get('name')=='Bell' and name in ('courier','travel'):
@@ -375,12 +377,25 @@ buf=io.BytesIO();atlas.save(buf,'PNG')
 quad=np.array([[x*4-1.22,0,z*4-2.46,x,z,1,1,1,1,0,1,0] for z in (0,1) for x in (0,1)],'<f')
 (M/'shade.mesh').write_bytes(pack(0,0,1,6,0,4,6)+string(texture(buf.getvalue()))+bytes(24)+quad.tobytes()+pack(0,1,2,1,3,2))
 # Offline mip filtering, RGBA8 transfer levels. Ground masks remain compact PNGs.
+# Original artistic roughness response over the licensed albedos. These are
+# estimates, not measured scan channels. Keep colour mip filtering independent.
+rough={'grass_ground':.82,'brown_mud_03':.68,'grass_path_2':.79,'rocky_terrain_02':.62,'ganges_river_pebbles':.44}
 for key in sorted(mipped|{'grass_ground','brown_mud_03','grass_path_2','rocky_terrain_02','ganges_river_pebbles'}):
  im=Image.open(M/key).convert('RGBA')
+ if key in rough:
+  lum=im.convert('L')
+  delta=np.asarray(lum,dtype=float)-np.asarray(lum.filter(ImageFilter.GaussianBlur(3)))
+  values=np.clip(rough[key]+.0028*np.abs(delta)-.0009*(np.asarray(lum,dtype=float)-130),.32,.98)
+  alpha=Image.fromarray(np.rint(255*values).astype('B'))
+  assert np.ptp(np.asarray(alpha))>10
+  im=im.convert('RGB')
  with (M/key).open('wb') as out:
   out.write(pack(*im.size))
   while True:
-   out.write(im.tobytes())
+   if key in rough:
+    packed=im.copy();packed.putalpha(alpha);out.write(packed.tobytes())
+   else:out.write(im.tobytes())
    if max(im.size)==1:break
    im=im.resize(tuple(max(1,n//2) for n in im.size),Image.Resampling.LANCZOS)
+   if key in rough:alpha=alpha.resize(im.size,Image.Resampling.LANCZOS)
 print('Mobile bytes',sum(f.stat().st_size for f in M.iterdir()))

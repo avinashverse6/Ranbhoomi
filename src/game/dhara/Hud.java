@@ -14,7 +14,7 @@ final class Hud extends View {
  final Main app;final SharedPreferences prefs;final Paint p=new Paint(3);
  final Bitmap chart=Bitmap.createBitmap(501,501,Bitmap.Config.ARGB_8888);
  int page,style,cap,site,count,sensitivity,played,wins,best,record,scale;
- boolean left,stats,portrait;
+ boolean left,stats,portrait,surfaces;
  int move=-1,look=-1,attack=-1;
  float W,C,mx,my,lx,ly,ratio,tx,ty;
  int fps,quality;
@@ -25,7 +25,7 @@ final class Hud extends View {
   count=prefs.getInt("count",3);style=prefs.getInt("style",0);site=prefs.getInt("site",0);scale=prefs.getInt("scale",1);
   cap=prefs.getInt("cap",30);sensitivity=prefs.getInt("sensitivity",3);left=prefs.getBoolean("left",false);
   played=prefs.getInt("played",0);wins=prefs.getInt("wins",0);best=prefs.getInt("best",0);
-  quality=prefs.getInt("quality",0);stats=prefs.getBoolean("stats",false);
+  quality=prefs.getInt("quality",0);surfaces=prefs.getBoolean("surfaces",false);stats=prefs.getBoolean("stats",false);
   if(!supports(cap))cap=30;
   int[] colors=new int[501*501];byte[] map=app.basin.map;
   for(int i=0;i<colors.length;i++){
@@ -39,7 +39,7 @@ final class Hud extends View {
   return rate==30||abs(hz-rate*round(hz/rate))<1&&hz>=rate-.5f;
  }
  void save(){invalidate();
-  prefs.edit().putInt("quality",quality).putInt("style",style).putInt("site",site).putInt("count",count).putInt("cap",cap)
+  prefs.edit().putBoolean("surfaces",surfaces).putInt("quality",quality).putInt("style",style).putInt("site",site).putInt("count",count).putInt("cap",cap)
     .putInt("scale",scale).putBoolean("stats",stats).putInt("sensitivity",sensitivity).putBoolean("left",left)
     .putInt("played",played).putInt("wins",wins).putInt("best",best).apply();
  }
@@ -61,6 +61,12 @@ final class Hud extends View {
   Match match=app.game;
   match.hero.weapon=app.previewItem();
   if(!app.profile||app.getIntent().getBooleanExtra("flight",false))match.board();
+  if(app.profile&&(app.probe==12||app.probe==13)){
+   match.hero.x=-136;match.hero.z=24;match.yaw=0;match.pitch=.13f;
+  }
+  if(app.profile&&(app.probe==16||app.probe==17)){
+   match.hero.x=-97;match.hero.z=-92;match.yaw=1.57f;match.pitch=.27f;
+  }
   if(app.profile&&app.getIntent().getBooleanExtra("target",false)){
    Match.Unit target=match.units[1];
    target.x=target.tx=match.hero.x;target.z=target.tz=match.hero.z+1.9f;
@@ -245,8 +251,8 @@ final class Hud extends View {
      for(int i=1;i<=4;i++){int v=rates[((cap/30)-1+i)%4];if(supports(v)){cap=v;break;}}
     }
     if(row("Render meter    "+(stats?"On":"Off"),4,false))stats=!stats;
-    if(button("Render   "+(quality==0?"Low":quality==1?"Medium":"High"),C-146,421,292,45,false)){
-     quality=(quality+1)%3;app.configure();
+    if(button("Render   "+(quality==0?"Low":quality==1?"Medium":surfaces?"High + surfaces":"High"),C-146,421,292,45,false)){
+     if(quality==2&&!surfaces)surfaces=true;else{quality=(quality+1)%3;surfaces=false;}app.configure();
     }
     if(button("Save",C-146,473,292,46,true)){save();enter(CAMP);}
    }else if(page==PAUSE){

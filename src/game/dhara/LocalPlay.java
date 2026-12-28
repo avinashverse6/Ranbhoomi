@@ -5,7 +5,7 @@ import android.util.Log;
 
 final class LocalPlay {
  final Main app;final Room room;
- boolean live,logged,wasJoined,moved;int mask;
+ String previous="";boolean live,logged,wasJoined,moved;int mask;
  LocalPlay(Main a,Room r){app=a;room=r;a.local=this;r.launch();a.hud.invalidate();}
  static void prompt(Main a){
   EditText field=new EditText(a);
@@ -32,6 +32,7 @@ final class LocalPlay {
   app.local=null;app.hud.setContentDescription(null);room.close();app.hud.camp();Log.i("Dhara","LOCAL_LEFT");
  }
  void frame(float dt){
+  if(!room.status.equals(previous)){previous=room.status;Log.i("Dhara","LOCAL_LINK "+previous);}
   if(room.joined!=wasJoined||mask!=room.mask){
    if(room.host&&room.joined)app.hud.setContentDescription("Local room "+room.ip+":"+room.pin);
    mask=room.mask;wasJoined=room.joined;

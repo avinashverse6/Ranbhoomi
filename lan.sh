@@ -30,6 +30,10 @@ for port in 5554 5556;do
  for j in {1..100};do if [ "$(a "$port" shell getprop sys.boot_completed|tr -d '\r')" = 1 ];then break;fi;sleep 2;done
  a "$port" shell input keyevent 82
  a "$port" shell wm size 540x960
+ # Android's per-AVD virtual router forwards to Ethernet, not wlan0.
+ a "$port" shell svc wifi disable
+ sleep 3
+ a "$port" shell ip -4 addr show eth0 | grep '10.0.2.15'
  a "$port" install out/Dhara.apk
  a "$port" shell am start -W -n game.dhara/.Main
  event "$port" FRAME_OK
@@ -42,7 +46,7 @@ room=$(a 5554 shell cat /sdcard/room.xml|grep -oE 'Local room [0-9.]+:[0-9]{6}'|
 test -n "$room"
 # Older virtual routers may assign identical private addresses.
 if a 5556 shell ip -4 addr show | grep -Fq "inet ${room%:*}/";then
- a 5554 emu redir add tcp:38271:38271
+ a 5554 emu redir add tcp:38271:38271 | grep OK
  room=10.0.2.2:${room##*:}
  echo "Virtual router redirection"
 fi

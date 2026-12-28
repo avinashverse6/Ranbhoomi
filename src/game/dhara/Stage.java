@@ -16,7 +16,7 @@ final class Stage implements GLSurfaceView.Renderer {
  volatile long simMicros;
  final ArrayBlockingQueue<Rig> spare=new ArrayBlockingQueue<>(3);
  final java.util.concurrent.atomic.AtomicReference<Rig> next=new java.util.concurrent.atomic.AtomicReference<>();
- Rig current;
+ Rig current;Match lastSource;
  Stage(Main main){app=main;motion=new Rig.Motion(main);for(int i=0;i<3;i++)spare.add(new Rig());}
  void submit(Match g,Hud h,long now){
   Rig f=spare.poll();if(f==null)return;
@@ -49,12 +49,12 @@ final class Stage implements GLSurfaceView.Renderer {
   Program(boolean skin,boolean land){this(skin,land,false);}
   Program(boolean skin,boolean land,boolean solid){
    id=glCreateProgram();
-   glAttachShader(id,shader(GL_VERTEX_SHADER,ATTR+(skin?SKIN:"")+"void main(){"+(skin?BONE:"vec3 p=pos,n=normal;")+(skin?VS.replace("float a=.78","float a=.84").replace("gl_Position=vp*w;","float rim=1.-abs(dot(N,normalize(vec3(vp[0][3],vp[1][3],vp[2][3]))));color.rgb+=rim*rim*vec3(.093,.098,.108);gl_Position=vp*w;"):VS)));
-   glAttachShader(id,shader(GL_FRAGMENT_SHADER,FS+(land?LAND:solid?"void main(){vec4 a=texture(tex,st);result=vec4(mix(a.rgb*color.rgb*dye,vec3(.76,.82,.86),fog),1.);}":SURFACE)));
+   glAttachShader(id,shader(GL_VERTEX_SHADER,ATTR+(skin?SKIN:"")+"void main(){"+(skin&&!(app.profile&&app.probe==7)?BONE:"vec3 p=pos,n=normal;")+(skin?VS.replace("float a=.78","float a=.84").replace("gl_Position=vp*w;","float rim=1.-abs(dot(N,normalize(vec3(vp[0][3],vp[1][3],vp[2][3]))));color.rgb+=rim*rim*vec3(.093,.098,.108);gl_Position=vp*w;"):VS)));
+   glAttachShader(id,shader(GL_FRAGMENT_SHADER,FS+(land?(app.profile&&app.probe==6?"void main(){result=vec4(mix(color.rgb,vec3(.76,.82,.86),fog),1.);}":LAND):solid?"void main(){vec4 a=texture(tex,st);result=vec4(mix(a.rgb*color.rgb*dye,vec3(.76,.82,.86),fog),1.);}":SURFACE)));
    glLinkProgram(id);int[] ok=new int[1];glGetProgramiv(id,GL_LINK_STATUS,ok,0);
    if(ok[0]==0)throw new IllegalStateException(glGetProgramInfoLog(id));
    glUseProgram(id);matrix=loc("model");projection=loc("vp");kind=loc("kind");dye=loc("dye");coast=loc("coast");tile=loc("tile");
-   if(skin)glUniformBlockBinding(id,glGetUniformBlockIndex(id,"Palette"),0);
+   if(skin&&!(app.profile&&app.probe==7))glUniformBlockBinding(id,glGetUniformBlockIndex(id,"Palette"),0);
    String[] samplers={"tex","grass","soil","track","stone","shore"};
    for(int i=0;i<samplers.length;i++)glUniform1i(loc(samplers[i]),i);
   }
@@ -348,6 +348,8 @@ final class Stage implements GLSurfaceView.Renderer {
  public void onSurfaceChanged(GL10 gl,int w,int h){disposeBackdrop();width=w;height=h;glViewport(0,0,w,h);aspect=w/(float)h;Log.i("Dhara","VIEW "+w+"x"+h);}
  final FloatBuffer pose=ByteBuffer.allocateDirect(3840).order(ByteOrder.nativeOrder()).asFloatBuffer();
  final float[] model=new float[16],projection=new float[16],vp=new float[16];
+ final int[] discardDepth={GL_DEPTH};
+ final float[][] outgoing=new float[80][960];
  final float[][] previous=new float[80][960];
  final int[] lastBones=new int[80];final String[] lastClip=new String[80];final float[] fade=new float[80];
  int draws,triangles;long submitNs;float dt;
@@ -361,8 +363,14 @@ final class Stage implements GLSurfaceView.Renderer {
   pose.clear();float mix=1;
   if(d.index>=0){
    if(lastBones[d.index]!=m.bones){lastBones[d.index]=m.bones;lastClip[d.index]=null;}
-   if(lastClip[d.index]!=d.clip){fade[d.index]=lastClip[d.index]==null?1:0;lastClip[d.index]=d.clip;}
-   mix=fade[d.index]=Math.min(1,fade[d.index]+dt*(d.clip.equals("Idle")?5:9));
+   int slot=d.index;
+   if(lastClip[slot]!=d.clip){
+    if(lastClip[slot]!=null)System.arraycopy(previous[slot],0,outgoing[slot],0,stride);
+    fade[slot]=lastClip[slot]==null?1:0;lastClip[slot]=d.clip;
+   }
+   float duration=d.clip.equals("Idle")?.21f:d.clip.equals("Walk")||d.clip.equals("Run")?.16f:.102f;
+   float q=fade[slot]=Math.min(1,fade[slot]+dt/duration);
+   mix=q*q*(3-2*q);
   }
   for(int i=0;i<stride;i++){
    float v=c.keys[start+i]*(1-u)+c.keys[start+i+stride]*u;
@@ -370,7 +378,7 @@ final class Stage implements GLSurfaceView.Renderer {
     int k=aLeg*stride+i;float step=legs.keys[k]*(1-fLeg)+legs.keys[k+stride]*fLeg;
     v=d.clip.equals("Crouch")?v*.56f+step*.44f:step;
    }
-   if(d.index>=0){float[] old=previous[d.index];v=old[i]=v*mix+old[i]*(1-mix);}
+   if(d.index>=0){v=previous[d.index][i]=v*mix+outgoing[d.index][i]*(1-mix);}
    pose.put(v);
   }
   // Move each ankle toward the sampled ground plane and taper the offset
@@ -422,7 +430,7 @@ final class Stage implements GLSurfaceView.Renderer {
     float pulse=(float)Math.sin(d.flash*Math.PI)*d.recoil;
     Matrix.rotateM(model,0,-10*pulse,1,0,.3f);
    }
-   if(m.bones!=0)animate(m,d);
+   if(m.bones!=0&&!(app.profile&&app.probe==7))animate(m,d);
   }
   for(Part p:m.parts){
    if(d==null&&(terrain!=(p.kind==2)||foliage!=(p.kind==1)||p.kind!=4&&outside(p.box)))continue;
@@ -464,6 +472,7 @@ final class Stage implements GLSurfaceView.Renderer {
   if(f!=null){if(current!=null)spare.offer(current);current=f;}
   if(current==null)return;
   f=current;
+  if(current.source!=lastSource){lastSource=current.source;Arrays.fill(lastClip,null);}
   if(restarted){warm=frames=0;stamp=0;restarted=false;}
   long start=System.nanoTime();dt=Math.min(.15f,(start-prev)*1e-9f);prev=start;
   draws=triangles=0;active=null;
@@ -589,10 +598,11 @@ final class Stage implements GLSurfaceView.Renderer {
   for(int i=0;i<f.count;i++){
    Rig.Draw d=f.list[i];Mesh m=meshes.get(d.name);
    if(hidden(d))continue;
-   if(probe==1&&d.clip!=null||probe==2&&d.clip==null)continue;
+   if((probe==1||probe==8)&&d.clip!=null||probe==2&&d.clip==null)continue;
    if(m!=null)draw(m,d,false);
   }
   glBindVertexArray(0);
+  if(probe!=10)glInvalidateFramebuffer(GL_FRAMEBUFFER,1,discardDepth,0);
   if(app.profile){
    staticNs+=objects-scenery;actorsNs+=System.nanoTime()-objects;
    cpuNs+=android.os.Debug.threadCpuTimeNanos()-cpu;batches+=draws;faces+=triangles;

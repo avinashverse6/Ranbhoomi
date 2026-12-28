@@ -45,6 +45,7 @@ final class Rig {
     .animate(clip,clock*(speed>7?1.5f:speed>.2f?.94f:.45f),-1,-1);
  }
  static final class Motion {
+  final boolean[] running=new boolean[80];
   final float[] stride=new float[80],lastX=new float[80],lastZ=new float[80];
   final boolean[] tracked=new boolean[80];
   float close,heading,clock,ground,arm=1,zoom,ridePhase,equip,eye=1.4f;int item=-1;
@@ -58,7 +59,7 @@ final class Rig {
    f.camp=hud.page==Hud.CAMP||hud.page==Hud.SETTINGS;
    f.tile=Districts.cell(h.x,h.z);
    f.dx=Match.sinf(g.yaw);f.dz=Match.cosf(g.yaw);
-   if(g!=old){java.util.Arrays.fill(tracked,false);old=g;ground=g.b.floor(h.x,h.z);arm=1;heading=g.yaw;zoom=clock=ridePhase=equip=0;item=h.weapon;}
+   if(g!=old){java.util.Arrays.fill(tracked,false);java.util.Arrays.fill(stride,0);java.util.Arrays.fill(running,false);old=g;ground=g.b.floor(h.x,h.z);arm=1;heading=g.yaw;zoom=clock=ridePhase=equip=0;item=h.weapon;}
    if(hud.page==Hud.PLAY||f.camp)clock+=dt;
    if(item!=h.weapon){item=h.weapon;equip=.42f;}
    if(hud.page==Hud.PLAY){equip=max(0,equip-dt);if(h.riding)ridePhase+=dt*(h.speed>.2f?min(1.65f,h.speed*.16f):.45f);}
@@ -109,9 +110,10 @@ final class Rig {
     }
     boolean detailed=i==0||d<15||(u.attack>0&&d<34);
     boolean moving=u.speed>.12f&&!u.riding;
+    running[i]=moving&&!u.low&&u.speed>(running[i]?2.17f:2.62f);
     if(moving&&tracked[i]&&hud.page==Hud.PLAY){
      float distance=u.dist(lastX[i],lastZ[i]);
-     if(distance<1.8f)stride[i]=(stride[i]+distance/(u.speed<=2.4f?1.23f:4.86f))%1;
+     if(distance<1.8f)stride[i]=(stride[i]+distance/(running[i]?4.86f:1.23f))%1;
     }
     lastX[i]=u.x;lastZ[i]=u.z;tracked[i]=true;
     float face=u.yaw;
@@ -121,7 +123,7 @@ final class Rig {
      face=f.camp?-.05f:u.riding?u.yaw:heading;
     }
     if(detailed){
-     String clip=f.camp?"Idle":u.riding?"Seated":u.attack>0?(u.toss?"Cast":action[u.weapon]):u.jump>.01?"JumpLand":u.low&&!moving?"Crouch":u.weapon==3&&!moving?"ArcHold":moving?(u.speed>2.4f?"Run":"Walk"):"Idle";
+     String clip=f.camp?"Idle":u.riding?"Seated":u.attack>0?(u.toss?"Cast":action[u.weapon]):u.jump>.01?"JumpLand":u.low&&!moving?"Crouch":u.weapon==3&&!moving?"ArcHold":moving?(running[i]?"Run":"Walk"):"Idle";
      float phase=u.attack>0?min(.998f,1-u.attack/u.span()):u.jump>0?min(.998f,(5-u.vy)/10):moving?stride[i]:clock*.5f;
      float height=y+u.jump+(u.riding?seats[u.mount]-.37f:0);
      if(u.riding)height+=min(1,u.speed*.25f)*(.017f*(float)sin(ridePhase*12.566f));
@@ -147,7 +149,7 @@ final class Rig {
      if(d<13&&!u.riding){
       Draw shadow=f.add("shade",u.x,y+.035f,u.z,0,1);
       shadow.item=Math.round(p.yaw*8/(float)PI)&15;
-      int bank=u.low?3:!moving?0:u.speed>2.4f?2:1;
+      int bank=u.low?3:!moving?0:running[i]?2:1;
       shadow.phase=bank*8+(Math.round((moving?stride[i]:clock*.5f)*8)&7);
       if(u.level>0&&u.level<3.2f){shadow.sx=p.sx;shadow.sz=p.sz;}
       else{

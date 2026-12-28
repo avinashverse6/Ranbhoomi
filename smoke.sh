@@ -80,9 +80,9 @@ for version in control Dhara;do
  if [ "$version" = control ];then adb uninstall game.dhara;else adb shell pm clear game.dhara;fi
 done
 # Same seed and camera, 324-line reference then 450-line Low.
-for variant in reference light medium high redraw noLand noBuildings;do
+for variant in reference light medium high redraw noLand noBuildings plainLand bindPose actorsOff stillHud retainDepth;do
  probe=0
- case "$variant" in noActors) probe=1;; noProps) probe=2;; redraw) probe=3;; noLand) probe=4;; noBuildings) probe=5;; esac
+ case "$variant" in noActors) probe=1;; noProps) probe=2;; redraw) probe=3;; noLand) probe=4;; noBuildings) probe=5;; plainLand) probe=6;; bindPose) probe=7;; actorsOff) probe=8;; stillHud) probe=9;; retainDepth) probe=10;; esac
  tier=0
  if [ "$variant" = medium ];then tier=1;fi
  if [ "$variant" = high ];then tier=2;adb shell wm size 800x1280;sleep 1;fi

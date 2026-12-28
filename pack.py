@@ -312,6 +312,15 @@ def cell(i):
    # Bounce falls away under the eaves and at the damp stone sill.
    local=pts[:,:,1].reshape(-1)-ground[np.rint((1000-pts[:,:,2].reshape(-1))/4).astype(int),np.rint((1000+pts[:,:,0].reshape(-1))/4).astype(int)]
    rgb*=np.clip(.99-.29*np.exp(-np.abs(local-3.75)*4)-.23*np.exp(-np.abs(local-.32)*4),.55,1)[:,None]
+  if tex.startswith(('clay','plaster','sandstone')):
+   # Sun-bleached ridges, cooler recesses and broad wash bands.
+   X,Y,Z=pts.reshape(-1,3).T
+   drift=np.sin(X*.47+Z*.23)+.52*np.cos(Z*1.28-X*.36+.35*Y)
+   if tex.startswith('clay'):
+    rgb=rgb*(.95+.073*drift[:,None])*[1.045,.97,.90]
+   else:
+    rgb=rgb*(.96+.054*drift[:,None])+[0,2,5]
+   rgb=np.minimum(255,rgb)
   m.mesh(pts.reshape(-1,3),rgb,None,uv.reshape(-1,2)*(.34 if tex.startswith('clay') else .53),tex)
  for kinds,tex in [([0],'Canopy.png'),([2],'Thicket.png'),([3,4],'Tuft.png')]:
   pts=[];uv=[];rgb=[]
@@ -326,7 +335,13 @@ def cell(i):
      uv.append([(side+1)/2,1-top]);rgb.append([255,201,109] if k==4 else [216+28*sin(x),235+18*cos(z),201+40*cos(x)])
   if pts:
    foliage=np.array(rgb)*(.64+.3*(1-np.array(uv)[:,1:]))
-   m.mesh(pts,foliage,None,uv,tex,np.tile([0,1,0],(len(pts),1)),True)
+   # Continuous crown-light gradient across the shared silhouette.
+   xyz=np.asarray(pts);U,V=np.asarray(uv).T
+   tint=np.sin(.31*xyz[:,0]-.18*xyz[:,2])
+   foliage*=np.stack((.99+.08*tint,1.01+.035*tint,1.10-.08*tint),1)
+   normals=np.stack((.54*(U-.5),.84-.31*V,.18*np.cos(xyz[:,0]*.8)),1)
+   normals/=np.linalg.norm(normals,axis=1)[:,None]
+   m.mesh(pts,np.minimum(255,foliage),None,uv,tex,normals,True)
  rocks=[(x,y,z,a,h) for k,x,z,y,w,d,a,h in objects[i] if k==5]
  for x,y,z,a,h in rocks:
   with (A/'placements').open('ab') as out:out.write(packed('B5f',9,x,y,z,a,h))

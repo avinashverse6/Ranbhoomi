@@ -54,7 +54,7 @@ public final class Main extends Activity implements Choreographer.FrameCallback 
   long start=System.nanoTime();int steps=0;
   if(hud.page==Hud.PLAY){
    float before=game.feedback,level=game.hero.level;int prior=game.flight;game.accum+=dt;
-   while(game.accum>=1f/60){game.tick(1f/60);game.accum-=1f/60;steps++;}
+   while(game.accum>=1f/60){if(profile&&probe>=3&&game.time>=2){game.accum=0;break;}game.tick(1f/60);game.accum-=1f/60;steps++;}
    if(profile&&game.feedback>before)android.util.Log.i("Dhara","IMPACT "+game.hero.weapon);
    if(profile&&game.hero.level>=3.19f&&level<3.19f)android.util.Log.i("Dhara","UPSTAIRS");
    if(prior!=0&&game.flight==0){hud.clear();android.util.Log.i("Dhara","LANDED alive="+game.alive);}
@@ -62,7 +62,7 @@ public final class Main extends Activity implements Choreographer.FrameCallback 
   }
   if(hud.page==Hud.LOAD&&stage.ready==game)hud.enter(Hud.PLAY);
   boolean playing=hud.page==Hud.PLAY||hud.page==Hud.LOAD;
-  if(now-paint>=32500000L){paint=now;hud.fps=stage.fps;if(hud.page==Hud.PLAY)hud.invalidate();}
+  if(now-paint>=32500000L){paint=now;hud.fps=stage.fps;if(hud.page==Hud.PLAY&&probe!=9)hud.invalidate();}
   if(profile)stage.simMicros+=(System.nanoTime()-start)/1000;
   int cap=playing?hud.cap:stage.ready!=game?30:hud.page==Hud.CAMP?15:6;
   long interval=1000000000L/cap;

@@ -35,7 +35,7 @@ def transfer(pose,inv,labels,clip,frame):
   for k in (0,1):
    j=base+2*k
    target=src[side,5+k]-src[side,4+k]
-   target[0]+=.04 if side==0 else -.04
+   target[0]=target[0]*.62+(.014 if side==0 else -.014)
    pivot=point(j)
    turn(list(range(j,end))+extra,pivot,align(point(j+2)-pivot,target))
  for side,points in zip(('L','R'),src):
@@ -43,6 +43,7 @@ def transfer(pose,inv,labels,clip,frame):
   pivot=pose[hip]@np.r_[bind[hip],1.]
   for j,(head,end) in enumerate(((hip,knee),(knee,ankle))):
    v=points[j+1]-points[j]
+   if clip=="Idle":v[0]*=.53
    r=align(bind[end]-bind[head],v)
    pose[[head,mid if j==0 else shin],:,:3]=r
    pose[[head,mid if j==0 else shin],:,3]=pivot-r@bind[head]

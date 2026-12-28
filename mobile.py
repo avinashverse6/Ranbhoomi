@@ -1,5 +1,5 @@
 """Bake skinned poses and interleaved draw buffers from project glTF, never game logic."""
-import apparel,gait
+import apparel,gait,district
 import numpy as np,struct,json,io,hashlib,shutil
 from pathlib import Path
 from PIL import Image,ImageFilter
@@ -105,6 +105,13 @@ def model(path):
       ImageDraw.Draw(mask).ellipse((6,6,138,138),fill=255)
       eye.paste(crop,(x-72,y-72),mask.filter(ImageFilter.GaussianBlur(3)))
      stream=io.BytesIO();eye.save(stream,'PNG');pixels=stream.getvalue()
+    surface=mat.get('name')
+    if surface in ('Field.Hide','Field.Bronze','Field.Steel','Field.Oak','Field.Canvas','Field.Bay','Field.Ash'):
+     pixels=district.finish(surface)
+     if surface in ('Field.Bay','Field.Ash'):
+      rise=np.clip((pos[:,1]-pos[:,1].min())/max(.01,np.ptp(pos[:,1])),0,1)
+      tint[:,:3]*=(.58+.55*np.sqrt(rise[:,None]))
+      tint[:,:3]*=(1+.06*np.sin(pos[:,2:3]*19+pos[:,1:2]*7))
     tex=texture(pixels,name.isdigit() and 'uri' not in src)
     if mat.get('name') in ('short04','eyebrow004'):kind=5
     if name.isdigit() and 'uri' not in src:kind=2
@@ -125,14 +132,32 @@ def model(path):
      img=Image.open(io.BytesIO(pixels)).convert('RGB')
      xy=(studio['uv']*img.size).astype(int).clip(0,img.width-1)
      col[:,:3]=np.asarray(img)[xy[:,1],xy[:,0]]/255
+     # Soften isolated albedo samples over neighbouring topology.
+     links=faces.reshape(-1,3)
+     for repeat in range(2):
+      rgb=np.zeros((len(col),3));num=np.zeros(len(col))
+      for pair in ((0,1),(1,2),(2,0)):
+       a0,a1=links[:,pair].T
+       np.add.at(rgb,a0,col[a1,:3]);np.add.at(num,a0,1)
+      valid=num>0
+      col[valid,:3]=col[valid,:3]*.43+.57*rgb[valid]/num[valid,None]
+     beard=np.exp(-((pts[:,1]-1.535)/.032)**2)*np.clip((pts[:,2]-.066)/.045,0,1)
+     col[:,:3]*=1-beard[:,None]*[.28,.23,.17]
      weight=np.clip((pts[:,1]-1.466)/.11,0,1)
      facial=np.column_stack((pts,studio['uv'],col,studio['n'],np.tile([73,70,0,0],(len(pts),1)),weight,1-weight,np.zeros((len(pts),2)))).astype('<f')
      batches.append((0,0,white,facial,faces));total+=len(faces)//3
     elif label=='eyebrow004':
      pos=pos.copy();pos[:,1]+=.008;pos[:,2]+=.005
     elif label=='low-poly':
-     pos=pos.copy();pos[:,2]+=.001
+     pos=pos.copy();pos[:,2]-=.0018
     else:pos=apparel.tailor(label,pos,tint,normal)
+   if node.get('name')=='Bell' and name in ('courier','travel'):
+    # Preserve the exact skinned hand contact band and socket origin.
+    pos=pos.copy()
+    crown=np.clip((pos[:,1]-.29)/.115,0,1)
+    pos[:,[0,2]]*=1+.69*crown[:,None]
+    pos[:,1]+=.47*np.maximum(0,pos[:,1]-.116)
+    tint[:,:3]*=1+.24*crown[:,None]
    parts=[pos,uv,tint,normal]
    if count:
     if 'skin' in node:

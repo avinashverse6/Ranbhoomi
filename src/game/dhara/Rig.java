@@ -59,7 +59,7 @@ final class Rig {
    for(int i=0;i<(f.camp?1:g.units.length);i++){
     Match.Unit u=g.units[i];float d=u.dist(h.x,h.z);
     if(u.hp<=0&&i!=0||i!=0&&!f.visible(u.x,u.z,84))continue;
-    float y=g.b.floor(u.x,u.z);
+    float y=g.b.floor(u.x,u.z)+u.level;
     if(d<22&&!u.riding)f.add("gear8",u.x,y+.045f,u.z,u.yaw,u.riding?2.2f:1);
     if(u.riding){
      f.ride(u.mount,u.x,y-(u.mount==1&&u.speed>.2f?.03f:0),u.z,u.yaw,u.speed,clock);
@@ -117,7 +117,7 @@ final class Rig {
    if(!f.camp){
     int budget=26;
     for(Match.Item it:g.loot)if(it.live&&f.visible(it.x,it.z,it.kind==7?38:22)){
-     float floor=g.b.floor(it.x,it.z);
+     float floor=g.b.floor(it.x,it.z)+it.level;
      if(it.kind==7){f.ride(it.rank,it.x,floor,it.z,1.1f,0,clock);continue;}
      if(h.dist(it.x,it.z)<.62f||budget<=0)continue;
      if(it.kind<4&&h.dist(it.x,it.z)<12)f.add(pickups[it.kind],it.x,floor+.025f,it.z,it.x+it.z,1);
@@ -125,7 +125,7 @@ final class Rig {
      budget--;
     }
    }
-   float floor=g.b.floor(h.x,h.z);ground+=(floor-ground)*(1-(float)exp(-dt*16));
+   float floor=g.b.floor(h.x,h.z)+h.level;ground+=(floor-ground)*(1-(float)exp(-dt*16));
    eye+=((h.low?1.12f:h.riding?seats[h.mount]+.7f:1.4f)-eye)*(1-(float)exp(-dt*10));
    float y=max(floor-.16f,ground)+h.jump+eye;
    if(f.camp){
@@ -140,7 +140,7 @@ final class Rig {
    float back=length*Match.cosf(g.pitch),ox=-dx*back+.46f*dz,oz=-dz*back-.46f*dx,oy=length*Match.sinf(g.pitch),k=.05f;
    for(int j=1;j<=24;j++){
     float t=j/24f,x=h.x+t*ox,z=h.z+t*oz;
-    if(g.b.blocked(x,z,.13f)||g.b.floor(x,z)+.16f>y+t*oy)break;
+    if((h.level>0&&g.b.gallery(x,z)==null)||g.b.blocked(x,z,.13f)||g.b.floor(x,z)+.16f>y+t*oy)break;
     k=t;
    }
    arm=k<arm?k:arm+(k-arm)*(1-(float)exp(-7*dt));

@@ -26,6 +26,7 @@ jobs:
           out/venv/bin/python check.py
           javac -d out/tests src/game/dhara/{Match,Basin}.java test/*.java
           java -ea -cp out/tests game.dhara.Survey
+          java -ea -cp out/tests game.dhara.Gallery
           java -ea -cp out/tests game.dhara.Round
           java -ea -cp out/tests game.dhara.Crowd
           bash build.sh

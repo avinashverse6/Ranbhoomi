@@ -154,3 +154,24 @@ await_event 'MATCH_LOAD round=2 alive=80 time=0.0 hp=100.0 item=0 kills=0'
 await_event 'PAGE 2'
 adb exec-out screencap -p >out/reset.png
 out/venv/bin/python pixels.py out/reset.png
+
+# Exercise the same meshes in the lobby and in the live match.
+for mode in gada loft;do
+ adb shell am force-stop game.dhara
+ adb logcat -c
+ loft=false
+ if [ "$mode" = loft ];then loft=true;fi
+ adb shell am start -W -n game.dhara/.Main --ez profile true --ei tier 1 --ei preview 2 --ez gallery "$loft"
+ await_event FRAME_OK
+ sleep 2
+ adb exec-out screencap -p >out/$mode-camp.png
+ adb shell input tap 756 418
+ await_event 'PAGE 2'
+ sleep 1
+ adb exec-out screencap -p >out/$mode-game.png
+ if [ "$mode" = loft ];then
+  adb shell input swipe 105 401 105 260 1380
+  sleep 1
+  adb exec-out screencap -p >out/landing.png
+ fi
+done

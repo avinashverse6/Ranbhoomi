@@ -9,6 +9,7 @@ import java.io.*;
 public final class Main extends Activity implements Choreographer.FrameCallback {
  Match game; Basin basin; Stage stage; Hud hud; GLSurfaceView panel;
  long last,due,paint;boolean profile;
+ int previewItem(){return profile?Math.max(0,Math.min(3,getIntent().getIntExtra("preview",0))):0;}
  byte[] bytes(String path){
   try(InputStream stream=getAssets().open(path);ByteArrayOutputStream out=new ByteArrayOutputStream()){
    byte[] buffer=new byte[32768];
@@ -20,6 +21,7 @@ public final class Main extends Activity implements Choreographer.FrameCallback 
   super.onCreate(state);
   profile=android.os.Build.SUPPORTED_ABIS[0].equals("x86_64")&&getIntent().getBooleanExtra("profile",false);
   basin=new Basin(bytes("basin"));game=new Match(basin,3,0,5);hud=new Hud(this);
+  if(profile)game.hero.weapon=previewItem();
   if(profile)hud.quality=Math.max(0,Math.min(2,getIntent().getIntExtra("tier",0)));
   panel=new GLSurfaceView(this);panel.setEGLContextClientVersion(3);panel.setEGLConfigChooser(8,8,8,8,24,0);
   panel.setPreserveEGLContextOnPause(true);stage=new Stage(this);

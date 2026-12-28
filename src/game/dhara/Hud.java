@@ -59,6 +59,12 @@ final class Hud extends View {
  void start(){
   save();app.game=new Match(app.basin,app.profile?71:new Random().nextInt(),site,sizes[count]);enter(LOAD);
   Match match=app.game;
+  match.hero.weapon=app.previewItem();
+  if(app.profile&&app.getIntent().getBooleanExtra("gallery",false)){
+   Basin.Feature f=match.b.galleries.get(0);
+   match.hero.x=f.X(-2.2f,-2.65f);match.hero.z=f.Z(-2.2f,-2.65f);
+   match.yaw=(float)Math.atan2(-f.s,f.c);
+  }
   android.util.Log.i("Dhara","MATCH_LOAD round="+(++roundNumber)+" alive="+match.alive+" time="+match.time+" hp="+match.hero.hp+" item="+match.hero.weapon+" kills="+match.hero.kills);
  }
  void result(){record=app.game.hero.kills;played++;if(app.game.won())wins++;best=max(best,record);save();enter(END);}

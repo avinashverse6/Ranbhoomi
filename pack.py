@@ -2,7 +2,7 @@
 from pathlib import Path
 from math import *
 import numpy as np
-import sunlight,wardrobe
+import sunlight,wardrobe,district
 from PIL import Image,ImageEnhance,ImageOps
 import subprocess,io,json,struct,zlib
 D=Path("data");A=Path("assets");A.mkdir(exist_ok=True)
@@ -173,7 +173,7 @@ for i in range(10):
  shapes.append(np.frombuffer(market.read(n*20),'<f').reshape(-1,5))
 props=['wooden_crate_01','wooden_stool_02','small_wooden_table_01','brass_pot_01','wicker_basket_01','large_castle_door','barrel_03','ceramic_pot','wooden_ladder_02','rock_07']
 for i,shape in enumerate(shapes):
- m=Model();m.mesh(shape[:,:3]*[1,1,-1],[235,221,207],None,shape[:,3:],props[i]+'.jpg');m.save('prop'+str(i))
+ m=Model();m.mesh(shape[:,:3]*[1,1,-1],[251,245,230],None,shape[:,3:],props[i]+'.jpg');m.save('prop'+str(i))
 def foliage_models():
  with open(D/'Grove.bytes','rb') as f:
   def read():
@@ -233,6 +233,7 @@ for ci in range(400):
  count=number()
  faces=np.frombuffer(zlib.decompress(get(number()),-15),dtype=[('xyz','<i2',(3,3)),('color','4u1')])
  assert len(faces)==count
+ faces=district.raise_roofs(faces,ci,objects[ci])
  faceData.append(faces)
  xyz=faces['xyz']*.01+[ci%20*100+50,ci//20*100+50,0]
  floor=ground[np.rint(xyz[:,:,1]/4).astype(int).clip(0,500),np.rint(xyz[:,:,0]/4).astype(int).clip(0,500)]
@@ -256,6 +257,8 @@ def cell(i):
   water=v[[0,25,650,675]].copy();water[:,1]=0
   water[abs(water)==1000]*=1.4
   m.mesh(water,[51,125,133],[0,1,2,1,3,2])
+ district.houses(m,objects[i])
+ district.upstairs(m,objects[i])
  faces=faceData[i]
  for mask,tex in [(faces['color'][:,3]<94,'sandstone_blocks_05.jpg'),(faces['color'][:,3]==96,'red_sandstone_wall.jpg'),(faces['color'][:,3]==115,'plastered_wall_03_Diffuse.jpg'),(faces['color'][:,3]>=120,'wood_table_001.jpg')]:
   if not mask.any():continue
@@ -272,9 +275,9 @@ def cell(i):
    major=(np.abs(np.cross(b-a,c-a)[:,0])>np.abs(np.cross(b-a,c-a)[:,2]))[:,None]
    uv=np.stack((np.where(major,pts[:,:,2],pts[:,:,0]),-pts[:,:,1]*2.35),2)
   if tex.startswith('plaster'):
-   color=np.clip(color*.55+[133,133,132],0,255)
+   color=np.clip(color*.44+([149,146,136],[152,131,119],[134,147,144],[164,148,115])[i%4],0,255)
 
-  if tex.startswith('wood'):color=color*.84+[65,54,39]
+  if tex.startswith('wood'):color=color*.62+[118,107,91]
   # Exterior walls face ambient bounce even on the side away from the sun.
   if not tex.startswith('wood'):color=color*.92+[27,25,21]
   rgb=color.repeat(3,0)
@@ -317,8 +320,8 @@ def cell(i):
    h=(1-a-b)*ground[r,c]+a*ground[r,c+sign]+b*ground[r+sign,c]
    if h<.2:continue
    ang=rng.uniform(0,pi);w=rng.uniform(.55,1.25)
-   if _==0:
-    plants.extend(packed('B5f',12+int(abs(X+Z))%3,X,h-.012,Z,ang,2.3*w))
+   if _!=2:
+    plants.extend(packed('B5f',12+int(abs(X+Z))%3,X,h-.012,Z,ang,2.75*w))
     continue
    for side,top in [(-1,0),(1,0),(-1,1),(1,0),(1,1),(-1,1)]:
     cards.append([X+side*w*cos(ang),h+w*(.96*top-.19),-Z+side*w*sin(ang)])
@@ -361,7 +364,8 @@ def equipment(id):
   if id==1:
    rod(.1,.91,.018,oak);loft([(.91,.023,.023,0),(.99,.056,.021,0),(1.19,.001,.001,0)],iron,6)
   if id==2:
-   rod(.1,.46,.024,oak);loft([(.43,.035,.035,0),(.49,.097,.097,0),(.57,.111,.111,0),(.66,.034,.034,0)],brass,9)
+   rod(.1,.61,.024,oak);loft([(.55,.034,.034,0),(.62,.115,.115,0),(.72,.14,.14,0),(.80,.11,.11,0),(.85,.039,.039,0)],brass,16)
+   rod(.68,.74,.143,iron,1);rod(.54,.58,.055,brass,1)
  elif id==3:
   loft([(x,.018,.015,.28*x*x) for x in np.linspace(-.68,.68,24)],oak)
   rod(-.68,.68,.0025,iron,1,(.129,0,0))
@@ -419,7 +423,15 @@ def equipment(id):
   coord=np.array(points)
   m.mesh(points,np.minimum(255,np.array(colors)*1.27),indices,coord[:,[0,1]]*.5+coord[:,2:3]*.65,'wood_table_001.jpg')
  elif id==5:
-  m.mesh(points,colors,indices,np.array(points)[:,[0,1]]*2,'leather_red_02_coll1.jpg')
+  # Curved fabric-and-hide front, contrasting piping and crossed straps.
+  for j in range(3):
+   loft([(-.174+j*.062,.181+j*.01,.133+j*.007,0),(-.159+j*.062,.184+j*.01,.135+j*.007,0)],brass,16)
+  for side in [-1,1]:
+   for face in [-1,1]:
+    loft([(-.14,.023,.009,side*.042),(.102,.025,.012,side*.117),(.167,.031,.008,side*.123)],[151,106,65],8,1,(0,0,face*.142))
+  uv=np.array(points)[:,[0,1]]*2
+  textures['hide.png']=district.finish('Field.Hide')
+  m.mesh(points,np.minimum(255,np.array(colors)*1.32+[32,29,28]),indices,uv,'hide.png')
  else:m.mesh(points,colors,indices)
  m.save('gear'+str(id))
 for i in range(8):equipment(i)

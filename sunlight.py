@@ -43,7 +43,12 @@ def paint(grid,ground,slope,i,objects,cast):
  fade=np.minimum(1,np.sin(np.linspace(0,np.pi,res))*6)
  noise*=fade[:,None]*fade[None,:]
  road=np.asarray(road,dtype='f')
- road=Image.fromarray(np.clip(road+noise*3*np.sin(road*.01232),0,255).astype('B'))
+ # Vary the surface within each lane. Retain exact edge weights at cell boundaries.
+ shoulder=np.sin(road*.01232)
+ rut=mask(k==1).filter(ImageFilter.GaussianBlur(res*.018))
+ road=Image.fromarray(np.clip(road+noise*3*shoulder-(road/255)*np.clip(21+noise*1.8,0,80),0,255).astype('B'))
+ silt=np.asarray(mask(k>1),dtype=float)
+ silt=Image.fromarray(np.clip(silt+np.minimum(65,abs(noise)*2.4)*(np.asarray(rut)/255)+np.maximum(0,noise-8)*2,0,255).astype('B'))
  # Static occlusion, projected from the same per-object footprint on both sides of a tile seam.
  light=Image.new('L',(400,400),255);draw=ImageDraw.Draw(light)
  for zz in range(max(z-1,0),min(z+2,20)):
@@ -65,7 +70,7 @@ def paint(grid,ground,slope,i,objects,cast):
  for face in cast:draw.polygon(face,fill=132)
  light=light.filter(ImageFilter.GaussianBlur(.84))
  light=Image.fromarray(np.clip(np.asarray(light.resize((res,res)),dtype='f')*.96+noise,0,255).astype('B'))
- buf=io.BytesIO();Image.merge('RGB',(road,mask(k>1),light)).save(buf,format='PNG')
+ buf=io.BytesIO();Image.merge('RGB',(road,silt,light)).save(buf,format='PNG')
  return buf.getvalue()
 def foliage(im):
  rgba=np.array(im.convert('RGBA'),float)

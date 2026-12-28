@@ -9,7 +9,15 @@ final class Basin {
  static final String[] names={"Dyers Lane","Bastion","Orchards","Ox Road","Mill","Fishers","Quarry","Pass","Watch"};
  static final int[][] bridges={{33,-645},{-63,-82},{-52,404}};
  final byte[] map;
+ final ArrayList<Feature> galleries=new ArrayList<>();
  static class Feature {
+  boolean upper;
+  float X(float u,float v){return x+c*u-s*v;}
+  float Z(float u,float v){return z+s*u+c*v;}
+  float east(float X,float Z){return (X-x)*c+(Z-z)*s;}
+  float north(float X,float Z){return (Z-z)*c-(X-x)*s;}
+  boolean steps(float X,float Z){return abs(east(X,Z)+2.2f)<.8f&&v(X,Z)<2;}
+
   int kind;float x,z,h,w,d,c,s;
   Feature(int k,float X,float Z,float y,float a,float b,float t){
    kind=k;x=X;z=Z;h=y;w=a;d=b;c=(float)cos(t);s=(float)sin(t);
@@ -32,6 +40,9 @@ final class Basin {
   int count=b.getInt();
   while(count-->0){
    int k=b.get();float x=b.getFloat(),z=b.getFloat(),h=b.getFloat(),w=b.getFloat(),d=b.getFloat(),t=b.getFloat(),height=b.getFloat();
+   if(k==6&&d>3.55f&&w>5.8f&&height<8){
+    Feature home=new Feature(k,x,z,h,w,d,t);home.upper=true;galleries.add(home);insert(home);continue;
+   }
    if(k==0||k==5||k==6||k==7||k==8||k==12)insert(new Feature(k,x,z,h,k==0?max(.35f,.054f*height):w,k==0?max(.35f,.054f*height):d,t));
   }
   while(b.hasRemaining())insert(new Feature(b.get(),b.getFloat(),b.getFloat(),b.getFloat(),b.getFloat(),b.getFloat(),b.getFloat()));
@@ -69,6 +80,30 @@ final class Basin {
    if(o.kind==6&&o.u(x,z)<o.w+.14&&o.v(x,z)<o.d+.15)return o.h+.31f;
   }
   return h;
+ }
+ Feature gallery(float x,float z){
+  ArrayList<Feature> group=near(x,z);
+  for(int i=0;i<group.size();i++){
+   Feature f=group.get(i);if(f.upper&&f.u(x,z)<f.w&&f.v(x,z)<f.d)return f;
+  }
+  return null;
+ }
+ float level(float x,float z,float previous){
+  Feature f=gallery(x,z);
+  if(f==null)return 0;
+  if(f.steps(x,z))return .8f*(2+f.north(x,z));
+  return previous>1.6f?3.2f:0;
+ }
+ boolean floorStep(float ox,float oz,float prev,float x,float z,float pad){
+  Feature f=gallery(x,z);
+  if(f==null)return prev==0;
+  float next=level(x,z,prev);
+  if(abs(next-prev)>.19f)return false;
+  if(next>0&&(f.u(x,z)>f.w-.2f-pad||f.v(x,z)>f.d-.2f-pad))return false;
+  float u=abs(f.east(x,z)+2.2f),v=f.north(x,z);
+  if(abs(v)<2&&abs(u-.8f)<pad)return false;
+  if(u<.8f+pad&&((v>=2&&v<2+pad&&prev==0)||(v<=-2&&v>-2-pad&&prev>1.6f)))return false;
+  return true;
  }
  boolean blocked(float x,float z,float pad){
   if(abs(x)>999||abs(z)>999||sample(x,z,true)<=5+pad)return true;

@@ -111,13 +111,36 @@ def model(path):
    if name=='gear8':kind=3
    flag={'Crescent':1,'Reed':2,'Bell':3,'Arc':4,'Cord':4,'AshFlight':5}.get(node.get('name'),0)
    if name in ('courier','travel'):
-    pos=apparel.tailor(node.get('name'),pos,tint,normal)
+    label=node.get('name')
+    if label=='Skin':
+     # Keep hands and lower neck on the original suit rig.
+     tri=idx.reshape(-1,3)
+     idx=tri[pos[tri,1].min(1)<1.475].flatten()
+     unique,idx=np.unique(idx,return_inverse=True);idx=idx.ravel()
+     pos=pos[unique];uv=uv[unique];normal=normal[unique];tint=tint[unique]
+     studio=np.load('cast/studio.npz')
+     pts=studio['p'];faces=studio['t'].flatten()
+     col=np.ones((len(pts),4))
+     # Sample projected albedo per vertex to avoid interpolating across UV islands.
+     img=Image.open(io.BytesIO(pixels)).convert('RGB')
+     xy=(studio['uv']*img.size).astype(int).clip(0,img.width-1)
+     col[:,:3]=np.asarray(img)[xy[:,1],xy[:,0]]/255
+     weight=np.clip((pts[:,1]-1.466)/.11,0,1)
+     facial=np.column_stack((pts,studio['uv'],col,studio['n'],np.tile([73,70,0,0],(len(pts),1)),weight,1-weight,np.zeros((len(pts),2)))).astype('<f')
+     batches.append((0,0,white,facial,faces));total+=len(faces)//3
+    elif label=='eyebrow004':
+     pos=pos.copy();pos[:,1]+=.008;pos[:,2]+=.005
+    elif label=='low-poly':
+     pos=pos.copy();pos[:,2]+=.001
+    else:pos=apparel.tailor(label,pos,tint,normal)
    parts=[pos,uv,tint,normal]
    if count:
-    if 'skin' in node:parts+=[read(a['JOINTS_0']),read(a['WEIGHTS_0'])]
+    if 'skin' in node:
+     rows=unique if name in ('courier','travel') and label=='Skin' else slice(None)
+     parts+=[read(a['JOINTS_0'])[rows],read(a['WEIGHTS_0'])[rows]]
     else:parts+=[np.tile([len(joints)+extra.index(ni),0,0,0,1,0,0,0],(size,1))]
    v=np.column_stack(parts).astype('<f')
-   assert np.isfinite(v).all() and idx.max()<size and len(idx)%3==0
+   assert np.isfinite(v).all() and idx.max()<size and len(idx)%3==0,(name,node.get("name"),size,idx.shape)
    batches.append((kind,flag,tex,v,idx));total+=len(idx)//3
  if name in ('courier','travel'):
   assert nodes[joints[16]]['name']=='spine02'

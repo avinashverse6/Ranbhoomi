@@ -201,6 +201,14 @@ def foliage_models():
   m.mesh(pts,shade[:,None]*[203,222,185],None,shape[:,3:],name,normals,True)
   m.save('prop'+str(number))
 foliage_models()
+for variant in range(3):
+ clump=np.load(f'cast/meadow{variant}.npz')
+ name=f'Colony{variant}.png'
+ buf=io.BytesIO();Image.open(f'cast/meadow{variant}.webp').save(buf,'PNG');textures[name]=buf.getvalue()
+ m=Model()
+ v=clump['v'];height=np.clip(v[:,1:2]/v[:,1].max(),0,1)
+ m.mesh(v,(.61+.39*height)*[235,247,208],clump['t'],clump['uv'],name,clump['n']+[0,.65,0],True)
+ m.save('prop'+str(12+variant))
 # Bounds come from the same transformed furniture vertices as the visible instance.
 with (A/'basin').open('ab') as blockers:
  for k,x,y,z,a,s in furn:
@@ -295,7 +303,7 @@ def cell(i):
  # Seed meadow colonies on the rendered triangle planes, clear of hard structures.
  rng=np.random.default_rng(443+i)
  centers=rng.uniform(2,98,(144 if any(o[0]==6 for o in objects[i]) else 96,2))
- cards=[];colors=[];uv=[]
+ cards=[];colors=[];uv=[];plants=bytearray()
  structures=[o for o in objects[i] if o[0] in (6,7,8,12)]
  for u,vv in centers:
   x=ix*100+u-1000;z=iz*100+vv-1000
@@ -309,9 +317,13 @@ def cell(i):
    h=(1-a-b)*ground[r,c]+a*ground[r,c+sign]+b*ground[r+sign,c]
    if h<.2:continue
    ang=rng.uniform(0,pi);w=rng.uniform(.55,1.25)
+   if _==0:
+    plants.extend(packed('B5f',12+int(abs(X+Z))%3,X,h-.012,Z,ang,2.3*w))
+    continue
    for side,top in [(-1,0),(1,0),(-1,1),(1,0),(1,1),(-1,1)]:
     cards.append([X+side*w*cos(ang),h+w*(.96*top-.19),-Z+side*w*sin(ang)])
     colors.append([184+top*70,178+top*74,136+top*62]);uv.append([(side+1)/2,1-top])
+ with (A/'placements').open('ab') as out:out.write(plants)
  if cards:m.mesh(cards,colors,None,uv,'Tuft.png',np.tile([0,1,0],(len(cards),1)),True)
  m.save(str(i))
 for i in range(400):cell(i)

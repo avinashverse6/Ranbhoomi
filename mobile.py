@@ -5,6 +5,8 @@ from pathlib import Path
 from PIL import Image,ImageFilter
 A=Path('assets');M=Path('out/mobile');M.mkdir(parents=True,exist_ok=True)
 for name in ('basin','placements','Notices.txt'):shutil.copyfile(A/name,M/name)
+with (M/'Notices.txt').open('ab') as n:
+ n.write(b'\nMicrosoft Rocketbox Adult 07, fitted and repacked\n'+Path('cast/Rocketbox.txt').read_bytes())
 def pack(*v):return struct.pack('<'+'I'*len(v),*v)
 def string(s):return pack(len(s))+s.encode('ascii')
 mipped=set()
@@ -77,6 +79,7 @@ def model(path):
  batches=[];total=0
  for ni,node in enumerate(nodes):
   if 'mesh' not in node:continue
+  if name in ('courier','travel') and 'skin' in node and node.get('name')!='Cord':continue
   for prim in g['meshes'][node['mesh']]['primitives']:
    a=prim['attributes'];pos=read(a['POSITION']);normal=read(a['NORMAL']);idx=read(prim['indices']).flatten()
    size=len(pos);uv=read(a['TEXCOORD_0']) if 'TEXCOORD_0' in a else np.zeros((size,2))
@@ -117,59 +120,6 @@ def model(path):
     if name.isdigit() and 'uri' not in src:kind=2
    if name=='gear8':kind=3
    flag={'Crescent':1,'Reed':2,'Bell':3,'Arc':4,'Cord':4,'AshFlight':5}.get(node.get('name'),0)
-   if name in ('courier','travel'):
-    label=node.get('name')
-    if label=='Skin':
-     # Keep hands and lower neck on the original suit rig.
-     tri=idx.reshape(-1,3)
-     idx=tri[pos[tri,1].min(1)<1.475].flatten()
-     unique,idx=np.unique(idx,return_inverse=True);idx=idx.ravel()
-     pos=pos[unique];uv=uv[unique];normal=normal[unique];tint=tint[unique]
-     studio=np.load('cast/studio.npz')
-     pts=studio['p'];faces=studio['t'].flatten()
-     col=np.ones((len(pts),4))
-     # Sample projected albedo per vertex to avoid interpolating across UV islands.
-     img=Image.open(io.BytesIO(pixels)).convert('RGB')
-     xy=(studio['uv']*img.size).astype(int).clip(0,img.width-1)
-     col[:,:3]=np.asarray(img)[xy[:,1],xy[:,0]]/255
-     # Soften isolated albedo samples over neighbouring topology.
-     links=faces.reshape(-1,3)
-     for repeat in range(2):
-      rgb=np.zeros((len(col),3));num=np.zeros(len(col))
-      for pair in ((0,1),(1,2),(2,0)):
-       a0,a1=links[:,pair].T
-       np.add.at(rgb,a0,col[a1,:3]);np.add.at(num,a0,1)
-      valid=num>0
-      col[valid,:3]=col[valid,:3]*.43+.57*rgb[valid]/num[valid,None]
-     beard=np.exp(-((pts[:,1]-1.535)/.032)**2)*np.clip((pts[:,2]-.066)/.045,0,1)
-     col[:,:3]*=1-beard[:,None]*[.28,.23,.17]
-     # Underpaint beneath the existing hair where the two head shapes differ.
-     scalp=np.clip((pts[:,1]-1.594-.82*np.maximum(0,pts[:,2]+.014))/.014,0,1)
-     col[:,:3]+=scalp[:,None]*([.116,.084,.068]-col[:,:3])
-     weight=np.clip((pts[:,1]-1.466)/.11,0,1)
-     facial=np.column_stack((pts,studio['uv'],col,studio['n'],np.tile([73,70,0,0],(len(pts),1)),weight,1-weight,np.zeros((len(pts),2)))).astype('<f')
-     if name=='travel':
-      # Average nearby samples, retaining the neck blend and normal direction.
-      _,group=np.unique(np.rint(pts/.007),axis=0,return_inverse=True)
-      group=group.ravel()
-      v=np.zeros((group.max()+1,20),dtype='<f')
-      np.add.at(v,group,facial)
-      v/=np.bincount(group)[:,None]
-      v[:,9:12]/=np.maximum(1e-7,np.linalg.norm(v[:,9:12],axis=1,keepdims=True))
-      assert np.allclose(v[:,16:].sum(axis=1),1)
-      tri=group[links]
-      va,vb,vc=v[tri,:3].transpose(1,0,2)
-      tri=tri[np.linalg.norm(np.cross(vb-va,vc-va),axis=1)>1e-9]
-      _,keep=np.unique(np.sort(tri,axis=1),axis=0,return_index=True)
-      facial=v
-      faces=tri[np.sort(keep)].ravel()
-      print('Travel face',len(v),len(faces)//3)
-     batches.append((0,0,white,facial,faces));total+=len(faces)//3
-    elif label=='eyebrow004':
-     pos=pos.copy();pos[:,1]+=.008;pos[:,2]+=.005
-    elif label=='low-poly':
-     pos=pos.copy();pos[:,2]-=.0018
-    else:pos=apparel.tailor(label,pos,tint,normal)
    if node.get('name')=='Bell' and name in ('courier','travel'):
     # Preserve the exact skinned hand contact band and socket origin.
     pos=pos.copy()
@@ -180,7 +130,7 @@ def model(path):
    parts=[pos,uv,tint,normal]
    if count:
     if 'skin' in node:
-     rows=unique if name in ('courier','travel') and label=='Skin' else slice(None)
+     rows=slice(None)
      parts+=[read(a['JOINTS_0'])[rows],read(a['WEIGHTS_0'])[rows]]
     else:parts+=[np.tile([len(joints)+extra.index(ni),0,0,0,1,0,0,0],(size,1))]
    v=np.column_stack(parts).astype('<f')
@@ -188,6 +138,14 @@ def model(path):
    batches.append((kind,flag,tex,v,idx));total+=len(idx)//3
  if name in ('courier','travel'):
   assert nodes[joints[16]]['name']=='spine02'
+  with np.load('cast/adult.npz') as fitted:
+   for surface in ('body','head','opacity'):
+    v=fitted[surface];indices=fitted[surface+'i']
+    assert np.isfinite(v).all() and indices.max()<len(v) and np.allclose(v[:,16:].sum(1),1)
+    img=Image.open('cast/m013_'+surface+'.webp')
+    buf=io.BytesIO();img.save(buf,'PNG')
+    batches.append((int(surface=='opacity'),0,texture(buf.getvalue()),v,indices))
+    total+=len(indices)//3
   cargo,faces,fabric=apparel.bag()
   batches.append((0,0,texture(fabric),cargo,faces));total+=len(faces)//3
   occlusion(batches)

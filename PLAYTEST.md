@@ -22,3 +22,7 @@ These are design references for an independent GLES game. Neither another game e
 ## Travel mesh and cold uploads
 
 Apply the screen-coverage LOD principle above to the travel head only. Preserve full facial geometry at camp and on the High player. Check triangle area, normalized weights and scalp coverage in the rear camera. Stage the three meadow meshes and both projectile visuals before play to move their first upload out of traversal. Compare startup and travel separately, including the slowest upload. A staged upload can still stall the driver.
+
+## Clothed rig experiment
+
+[Microsoft's library](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_07) provides a clothed adult with three matched surfaces. The official [license](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/LICENSE.md) requires the copyright and permission notice. Include it in Notices.txt. Following [Khronos skinning](https://github.com/KhronosGroup/glTF/blob/main/specification/2.0/Specification.adoc#skins), use destination joint order and inverse binds. Fit the neutral mesh offline and fold facial weights into the head for this static expression. Check normalized weights, shoe contact, rear and portrait captures, and hand registration during motion. Compare the pinned previous checkpoint against the same traversal. Isolate actor and scenery costs on the emulator at constant resolution. Submission timings include driver waits and are distinct from presentation intervals.

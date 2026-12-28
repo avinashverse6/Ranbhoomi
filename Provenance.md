@@ -135,3 +135,17 @@ Poly Haven [CC0](https://polyhaven.com/license) [Grass Medium 01](https://polyha
 district.py contains original joinery, rugs and stair geometry. Cloth, wood, hide, patina and mineral relief use the credited local Poly Haven assets. Bay coat grain is seeded original noise. Ride skeletons and sockets derive from the original project art. The larger Bell silhouette is an edit of the fictional visual prop, with the hand contact area unchanged.
 
 The Pushpak ferry, silk canopy, streak and timing curves are original visual game art authored in arrival.py, pack.py and mobile.py. They use no external media. The Cast variation derives from the project's original ReedReach animation.
+
+### Rocketbox clothed avatar trial
+
+[Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_07), Microsoft 2020, MIT. See cast/Rocketbox.txt and the packaged Notices.txt. Only Adult 07 facial FBX (no animations imported) and the three matching colour surfaces. Blender 4.3.2 triangulation and neutral pose adapted to the existing game bind matrices. 80 source bones and 176 shape keys. The runtime omits the shape keys, maps face joints to the head and retains the game's existing 19 motion clips, backpack, item geometry and socket palette. The 7,588 triangle character is shared between lobby and close travel. Distant opponents retain previous meshes. No separate authored Rocketbox LOD assumed.
+
+Original SHA-256 checks against the official repository tree (Git blob identities verified before conversion)
+
+```
+LICENSE.md 17474e386e0b9e1a700cc3d06b2b0882a2c376d9c6b49c7f8274409b8f8d2352
+Male_Adult_07_facial.fbx 6fbd1cd44b6145fce3caf18fdd22ccbd00fad2a019b3bf489be7e9c031269b0f
+m013_opacity_color.tga d5b075decc3904150c0af6afabae65bd66ceb8a5c6b192e93557e094f9af605d
+m013_head_color.tga a3db4a4013f39b2e38f307588b5353398e08b6fa017f5e2554287be19f454789
+m013_body_color.tga 60aa05b5c4bca75696619faba64e9601eb8ad13911b0ae5c541ef420a830f268
+```

@@ -45,7 +45,9 @@ for version in control Dhara;do
  if [ "$version" = control ];then adb uninstall game.dhara;else adb shell pm clear game.dhara;fi
 done
 # Same seed and camera, 324-line reference then 450-line Low.
-for variant in reference light medium high;do
+for variant in reference light medium high noActors noProps redraw;do
+ probe=0
+ case "$variant" in noActors) probe=1;; noProps) probe=2;; redraw) probe=3;; esac
  tier=0
  if [ "$variant" = medium ];then tier=1;fi
  if [ "$variant" = high ];then tier=2;adb shell wm size 800x1280;sleep 1;fi
@@ -54,7 +56,7 @@ for variant in reference light medium high;do
  adb logcat -c
  ref=false
  if [ "$variant" = reference ];then ref=true;fi
- adb shell am start -W -n game.dhara/.Main --ez profile true --ei tier "$tier" --ez reference "$ref"
+ adb shell am start -W -n game.dhara/.Main --ez profile true --ei tier "$tier" --ez reference "$ref" --ei probe "$probe"
  for step in {1..60};do
   if adb logcat -d -s Dhara | grep FRAME_OK;then break;fi
   sleep 1
@@ -77,7 +79,7 @@ for variant in reference light medium high;do
  if grep -q "PAGE 6" out/$variant*.txt; then exit 1; fi
  adb shell dumpsys meminfo game.dhara | grep TOTAL || true
  adb exec-out screencap -p >out/$variant.png
- out/venv/bin/python pixels.py out/$variant.png
+ if [ "$probe" = 0 ];then out/venv/bin/python pixels.py out/$variant.png;fi
  python3 frames.py out/$variant-layer.txt
  grep VIEW out/$variant-warm.txt
  if [ "$tier" = 2 ];then adb shell am force-stop game.dhara;adb shell wm size 540x960;adb shell pm clear game.dhara;sleep 1;fi

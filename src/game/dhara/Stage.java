@@ -268,7 +268,7 @@ final class Stage implements GLSurfaceView.Renderer {
  final float[] model=new float[16],projection=new float[16],vp=new float[16];
  final float[][] previous=new float[80][960];
  final int[] lastBones=new int[80];final String[] lastClip=new String[80];final float[] fade=new float[80];
- int draws,triangles;float dt;
+ int draws,triangles;long submitNs;float dt;
  void animate(Mesh m,Rig.Draw d){
   Clip c=m.clips.get(d.clip);if(c==null)throw new IllegalStateException(m.name+" "+d.clip);
   float t=(d.phase-(float)Math.floor(d.phase))*(c.frames-1);int stride=m.bones*12;
@@ -426,6 +426,8 @@ final class Stage implements GLSurfaceView.Renderer {
    System.arraycopy(f.view,0,lastView,0,16);
   }else if(++still==4)initBackdrop();
   boolean record=still>=4&&backdrop!=0&&!cacheValid;
+  int probe=app.profile&&!f.camp?app.probe:0;
+  if(probe==3){cacheValid=false;record=false;}
   if(record){glBindFramebuffer(GL_FRAMEBUFFER,backdrop);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);}
   if(!cacheValid){
   Matrix.multiplyMM(vp,0,projection,0,f.view,0);planes();
@@ -448,8 +450,10 @@ final class Stage implements GLSurfaceView.Renderer {
   if(cacheValid)restore();
   for(int i=0;i<f.count;i++){
    Rig.Draw d=f.list[i];Mesh m=meshes.get(d.name);
+   if(probe==1&&d.clip!=null||probe==2&&d.clip==null)continue;
    if(m!=null)draw(m,d,false);
   }
+  submitNs+=System.nanoTime()-start;
   if(ok){
    ready=f.source;
    if(++warm==4){
@@ -460,8 +464,8 @@ final class Stage implements GLSurfaceView.Renderer {
   if(stamp==0)stamp=start;
   else if(++frames>0&&start-stamp>=1000000000L){
    fps=Math.round(frames*1e9f/(start-stamp));
-   if(app.profile)Log.i("Dhara","SAMPLE drawHz="+fps+" batches="+draws+" tris="+triangles+" peakUploadUs="+peak/1000+" simulationUs="+simMicros+" textures="+images.size()+" reuse="+cacheValid);
-   frames=0;stamp=start;peak=0;simMicros=0;
+   if(app.profile)Log.i("Dhara","SAMPLE drawHz="+fps+" renderUsAvg="+submitNs/1000/Math.max(1,frames)+" batches="+draws+" tris="+triangles+" peakUploadUs="+peak/1000+" simulationUs="+simMicros+" textures="+images.size()+" reuse="+cacheValid);
+   submitNs=0;frames=0;stamp=start;peak=0;simMicros=0;
   }
  }
 }

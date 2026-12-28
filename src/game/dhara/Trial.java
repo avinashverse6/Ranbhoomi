@@ -25,8 +25,8 @@ final class Trial {
     phase=2;g.hero.x=-136;g.hero.z=24;g.yaw=0;g.pitch=.13f;g.moveX=g.moveZ=0;
     pssA=android.os.Debug.getPss();
    }
-   if(t>=11)phase=3;
-   if(t>=18)phase=4;
+   if(t>=11&&phase==2)phase=3;
+   if(t>=18&&phase==3){phase=4;pssB=android.os.Debug.getPss();}
   }
   g.hero.hp=100;g.tick(1f/60);
  }
@@ -59,12 +59,21 @@ final class Trial {
     stamp(-3);
    }
    if(!show)return;
-   pssB=android.os.Debug.getPss();
+
    String summary=caps+"\nPSS snapshots KiB "+pssA+" / "+pssB+"\nGaps p50/p95/p99";
    for(int p:new int[]{1,3})summary+=(p==1?"\nMove":"\nCrowd")+" displayed "+stats(p,present)+"\nGL callbacks "+stats(p,callback);
    StringBuilder b=new StringBuilder(summary).append("\nphase,callback_ns,frame_id,present_ns (0 missing)\n");
    for(int i=0;i<n;i++)b.append(route[i]).append(',').append(callback[i]).append(',').append(ids[i]).append(',').append(present[i]).append('\n');
    String title=summary;
+   // Keep one private offline record. Never back it up or upload it.
+   try{
+    byte[] raw=b.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    java.io.File file=new java.io.File(app.getFilesDir(),"last-trial.txt");
+    java.nio.file.Files.write(file.toPath(),raw);
+    if(java.util.Arrays.equals(raw,java.nio.file.Files.readAllBytes(file.toPath())))
+     android.util.Log.i("Dhara","TRIAL_FILE_OK "+n);
+   }catch(java.io.IOException ignored){/* system picker remains available */}
+
    app.runOnUiThread(()->{
     if(app.isFinishing()||app.isDestroyed())return;
     app.report=b.toString();

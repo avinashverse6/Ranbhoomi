@@ -149,6 +149,7 @@ await_event(){
 await_event FRAME_OK
 adb shell input tap 104 485
 await_event TRIAL_DONE
+await_event TRIAL_FILE_OK
 sleep 2
 adb exec-out screencap -p >out/benchmark.png
 adb logcat -d -s Dhara | grep -E 'displayed|GL callbacks|PSS snapshots'

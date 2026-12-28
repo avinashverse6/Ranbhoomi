@@ -85,19 +85,30 @@ def build(Model,A,textures,objects,cast,ground):
    panel(face,[(-r,y,.94),(r,y,.94),(r,y,d),(-r,y,d)],[125,105,83])
  cells[166].append((np.array(relief),colour,coords,'wall.jpg'))
  # Indigo and madder trade colours folded over the outer piers.
+ # Bake the weave and stepped motif into one shared two-panel atlas.
  cloth=[];tints=[];uv=[]
+ weave=Image.open('data/fabric_pattern_07_col_1.jpg').convert('L').resize((256,512))
+ row,j=np.indices((512,256))
+ row=row*24//512;j=j*20//256
+ band=(j==0)|(j==19)|(row==0)|(row==21)|(row==23)|np.isin(abs(j-9.5)+abs(row-11.5),(4,8))
+ panels=[]
+ for dye in ([57,134,149],[191,73,47]):
+  color=np.where(band[:,:,None],[251,193,97],dye)
+  panels.append(color*((182+.27*np.asarray(weave))/255)[:,:,None])
+ buf=io.BytesIO()
+ Image.fromarray(np.concatenate(panels,axis=1).astype('B')).save(buf,'JPEG',quality=96,subsampling=0)
+ textures['woven.jpg']=buf.getvalue()
  for side in (-1,1):
   for face in (-1,1):
-   for j in range(20):
-    for row in range(24):
+   for j in range(10):
+    for row in range(4):
      for du,dv in ((0,0),(1,0),(1,1),(0,0),(1,1),(0,1)):
-      u=(j+du)/20;v=(row+dv)/24
+      u=(j+du)/10;v=(row+dv)/4
       cloth.append((X+side*(2.48+.86*u),20.34-v*(3.62-.38*abs(2*u-1)),
                     -Z-face*(1.47+.042*sin(18*u+v)+.14*v*v)))
-      tint=[251,193,97] if j in (0,19) or row in (0,21,23) or int(abs(j-9.5)+abs(row-11.5)) in (4,8) else [57,134,149] if side<0 else [191,73,47]
-      tints.append(np.array(tint)*(.86+.14*cos(u*18+v)))
-      uv.append((u,.5*v))
- cells[166].append((np.array(cloth),tints,uv,'fabric_pattern_07_col_1.jpg'))
+      tints.append(np.full(3,255*(.86+.14*cos(u*18+v))))
+      uv.append(((0 if side<0 else .5)+.004+.492*u,.004+.992*v))
+ cells[166].append((np.array(cloth),tints,uv,'woven.jpg'))
  for x,z in [(-343,-191),(-338,-199),(-371,-180),(-332,-189),(-361,-165),(-378,-188)]:
   y=ground[round((z+1000)/4),round((x+1000)/4)]
   place('stump',x,z,y,abs(x)%6)

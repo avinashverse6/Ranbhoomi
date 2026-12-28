@@ -166,7 +166,8 @@ final class Rig {
     }
    }
    // Renderer-only paired scene. Keep simulation, camera and player untouched.
-   if(!f.camp&&hud.app.profile&&(hud.app.probe==12||hud.app.probe==13)){
+   Trial run=hud.app.trial;
+   if(!f.camp&&((run!=null&&run.phase>=2)||(hud.app.profile&&(hud.app.probe==12||hud.app.probe==13)))){
     for(int k=0;k<12;k++){
      float r=43+(k%3)*3,l=(k-5.5f)*2.3f;
      float a=h.x+f.dx*r+f.dz*l,b=h.z+f.dz*r-f.dx*l;

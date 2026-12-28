@@ -59,17 +59,42 @@ def build(Model,A,textures,objects,cast,ground):
   block(X+side*2.69,Z,15,1.02,1.33)
   place('wall',X+side*6.05,Z,14.94)
   block(X+side*6.05,Z,15,2.38,1.28)
+ # Recessed stonework. The inner rim stays above the existing clear opening.
+ relief=[];colour=[];coords=[]
+ def panel(face,corners,tone):
+  for j in (0,1,2,0,2,3):
+   x,y,z=corners[j]
+   relief.append((X+x,14.94+y,-Z+face*z))
+   coords.append(((x+z*.35)/2,(y+z*.27)/2))
+   colour.append(tone)
+ for face in (-1,1):
+  for step in range(19):
+   def point(i,r,d):
+    angle=(step+i)*np.pi/19
+    return (r*cos(angle),3.04+.74*r*sin(angle),d)
+   d=1.46+(.12 if step==9 else .024*(step%2))
+   panel(face,[point(0,2, d),point(.97,2,d),point(.97,2.38,d),point(0,2.38,d)],[255,215-step%3*10,161])
+   for r in (2,2.38):
+    panel(face,[point(0,r,1.1),point(.97,r,1.1),point(.97,r,d),point(0,r,d)],[133,115,102])
+  for side in (-1,1):
+   for i in range(7):
+    lo=i*.43;hi=lo+.41
+    panel(face,[(side*x,y,1.46) for x,y in [(2,lo),(2.38,lo),(2.38,hi),(2,hi)]],[231,189,148])
+  for j,(y,r,d) in enumerate([(5.44,3.36,1.57),(5.61,3.46,1.69),(5.78,3.54,1.78)]):
+   panel(face,[(-r,y,d),(r,y,d),(r,y+.16,d),(-r,y+.16,d)],[239,199,148])
+   panel(face,[(-r,y,.94),(r,y,.94),(r,y,d),(-r,y,d)],[125,105,83])
+ cells[166].append((np.array(relief),colour,coords,'wall.jpg'))
  # Indigo and madder trade colours folded over the outer piers.
  cloth=[];tints=[];uv=[]
  for side in (-1,1):
   for face in (-1,1):
-   for j in range(10):
-    for row in range(6):
+   for j in range(20):
+    for row in range(24):
      for du,dv in ((0,0),(1,0),(1,1),(0,0),(1,1),(0,1)):
-      u=(j+du)/10;v=(row+dv)/6
-      cloth.append((X+side*(2.07+1.15*u),20.46-v*(3.62-.38*abs(2*u-1)),
-                    -Z-face*(1.365+.042*sin(18*u+v)+.14*v*v)))
-      tint=[251,193,97] if j in (0,9) or row in (0,4) else [57,134,149] if side<0 else [191,73,47]
+      u=(j+du)/20;v=(row+dv)/24
+      cloth.append((X+side*(2.48+.86*u),20.34-v*(3.62-.38*abs(2*u-1)),
+                    -Z-face*(1.47+.042*sin(18*u+v)+.14*v*v)))
+      tint=[251,193,97] if j in (0,19) or row in (0,21,23) or int(abs(j-9.5)+abs(row-11.5)) in (4,8) else [57,134,149] if side<0 else [191,73,47]
       tints.append(np.array(tint)*(.86+.14*cos(u*18+v)))
       uv.append((u,.5*v))
  cells[166].append((np.array(cloth),tints,uv,'fabric_pattern_07_col_1.jpg'))

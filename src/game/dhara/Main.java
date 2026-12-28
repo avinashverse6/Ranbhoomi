@@ -7,6 +7,18 @@ import android.util.Log;
 import java.io.*;
 
 public final class Main extends Activity implements Choreographer.FrameCallback {
+ volatile Trial trial;String report;
+ protected void onActivityResult(int request,int result,android.content.Intent data){
+  super.onActivityResult(request,result,data);
+  if(request==41&&result==RESULT_OK&&data!=null&&data.getData()!=null&&report!=null){
+   String snapshot=report;
+   new Thread(()->{
+    try(OutputStream out=getContentResolver().openOutputStream(data.getData(),"wt")){
+     if(out==null)throw new IOException();out.write(snapshot.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }catch(Exception ex){runOnUiThread(()->android.widget.Toast.makeText(this,"Report could not be saved",1).show());}
+   }).start();
+  }
+ }
  Match game; Basin basin; Stage stage; Hud hud; GLSurfaceView panel;
  long last,due,paint;boolean profile; int probe;
  int previewItem(){return profile?Math.max(0,Math.min(3,getIntent().getIntExtra("preview",0))):0;}
@@ -37,7 +49,7 @@ public final class Main extends Activity implements Choreographer.FrameCallback 
   if(profile&&getIntent().getBooleanExtra("reference",false))v=324;
   panel.getHolder().setFixedSize(v*Math.max(d.widthPixels,d.heightPixels)/h,v);
  }
- @Override public void onBackPressed(){hud.back();}
+ @Override public void onBackPressed(){if(trial!=null)trial.finish(false);else hud.back();}
  protected void onResume(){super.onResume();panel.onResume();last=due=paint=0;stage.restarted=true;Choreographer.getInstance().postFrameCallback(this);}
  android.media.ToneGenerator tone;
  void chime(){
@@ -46,15 +58,19 @@ public final class Main extends Activity implements Choreographer.FrameCallback 
    tone.startTone(android.media.ToneGenerator.TONE_PROP_ACK,130);
   }catch(RuntimeException unavailable){hud.playSoundEffect(android.view.SoundEffectConstants.CLICK);}
  }
- protected void onPause(){if(tone!=null){tone.release();tone=null;}Choreographer.getInstance().removeFrameCallback(this);hud.pause();panel.onPause();super.onPause();}
+ protected void onPause(){if(trial!=null)trial.finish(false);if(tone!=null){tone.release();tone=null;}Choreographer.getInstance().removeFrameCallback(this);hud.pause();panel.onPause();super.onPause();}
  protected void onDestroy(){stage.stop();super.onDestroy();}
  public void doFrame(long now){
   Choreographer.getInstance().postFrameCallback(this);
   float dt=last==0?0:Math.min(.15f,(now-last)*1e-9f);last=now;
   long start=System.nanoTime();int steps=0;
-  if(hud.page==Hud.PLAY){
+  if(trial!=null&&hud.page==Hud.PLAY){
+   game.accum+=dt;
+   while(game.accum>=1f/60){trial.tick(game);game.accum-=1f/60;}
+   if(game.time>=19)trial.finish(true);
+  }else if(hud.page==Hud.PLAY){
    float before=game.feedback,level=game.hero.level;int prior=game.flight;game.accum+=dt;
-   while(game.accum>=1f/60){if(profile&&((probe>=3&&probe<19)||probe==23)&&game.time>=2){game.accum=0;break;}game.tick(1f/60);game.accum-=1f/60;steps++;}
+   while(game.accum>=1f/60){if(profile&&probe>=3&&probe<19&&game.time>=2){game.accum=0;break;}game.tick(1f/60);game.accum-=1f/60;steps++;}
    if(profile&&game.feedback>before)android.util.Log.i("Dhara","IMPACT "+game.hero.weapon);
    if(profile&&level!=game.hero.level&&getIntent().getBooleanExtra("gallery",false))android.util.Log.i("Dhara","STAIR_HEIGHT "+game.hero.level);
    if(profile&&game.hero.level>=3.19f&&level<3.19f)android.util.Log.i("Dhara","UPSTAIRS");

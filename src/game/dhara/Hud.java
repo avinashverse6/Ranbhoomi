@@ -215,6 +215,7 @@ final class Hud extends View {
   boolean draw=canvas!=null;
   if(page==CAMP){
    float x=W-346;
+   if(button("Benchmark",24,464,176,50,false)){new Trial(app).start();return;}
    if(!draw&&tx<x-30){portrait=!portrait;invalidate();return;}
    if(draw){
     box(x-22,25,342,490,0xe8112429);
@@ -401,7 +402,7 @@ final class Hud extends View {
   if(app.profile)app.stage.hudUs+=(System.nanoTime()-start)/1000;
  }
  public boolean onTouchEvent(MotionEvent e){
-  if(ratio<=0)return true;
+  if(app.trial!=null||ratio<=0)return true;
   int a=e.getActionMasked(),j=e.getActionIndex(),id=e.getPointerId(j);
   Match g=app.game;
   if(a==MotionEvent.ACTION_CANCEL){clear();return true;}

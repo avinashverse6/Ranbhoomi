@@ -103,7 +103,7 @@ final class Stage implements GLSurfaceView.Renderer {
   Program(boolean skin,boolean land,boolean solid,boolean group){this(skin,land,solid,group,null);}
   Program(boolean skin,boolean land,boolean solid,boolean group,String surface){
    id=glCreateProgram();
-   glAttachShader(id,shader(GL_VERTEX_SHADER,ATTR+(surface==EARTH?"uniform vec3 eye;out vec2 lightTerms;":"")+(skin?SKIN:"")+(group?"uniform mat4 placements[24];":"")+"void main(){"+(group?"mat4 localModel=placements[gl_InstanceID];":"")+(skin&&!(app.profile&&app.probe==7)?BONE:"vec3 p=pos,n=normal;")+(skin?VS.replace("float a=.78","float a=.84").replace("gl_Position=vp*w;","float rim=1.-abs(dot(N,normalize(vec3(vp[0][3],vp[1][3],vp[2][3]))));color.rgb+=rim*rim*vec3(.093,.098,.108);gl_Position=vp*w;"):group?VS.replace("model","localModel"):surface==EARTH?VS.replace("st=uv;","st=uv;"+GROUND_VERTEX).replace("fog=smoothstep(29.,92.,gl_Position.w);","fog=smoothstep(29.,92.,gl_Position.w);"+(app.profile&&app.probe==23?"fog+=(1.-fog)*.14*smoothstep(9.,50.,gl_Position.w)*(1.-smoothstep(1.,9.,world.y));":"")):VS)));
+   glAttachShader(id,shader(GL_VERTEX_SHADER,ATTR+(surface==EARTH?"uniform vec3 eye;out vec2 lightTerms;":"")+(skin?SKIN:"")+(group?"uniform mat4 placements[24];":"")+"void main(){"+(group?"mat4 localModel=placements[gl_InstanceID];":"")+(skin&&!(app.profile&&app.probe==7)?BONE:"vec3 p=pos,n=normal;")+(skin?VS.replace("float a=.78","float a=.91").replace("gl_Position=vp*w;","float rim=1.-abs(dot(N,normalize(vec3(vp[0][3],vp[1][3],vp[2][3]))));color.rgb+=rim*rim*vec3(.145,.158,.185);gl_Position=vp*w;"):group?VS.replace("model","localModel"):surface==EARTH?VS.replace("st=uv;","st=uv;"+GROUND_VERTEX):VS)));
    glAttachShader(id,shader(GL_FRAGMENT_SHADER,FS+(surface!=null?surface:land?(app.profile&&(app.probe==6||app.probe==19)?"void main(){result=vec4(mix(color.rgb,vec3(.76,.82,.86),fog),1.);}":LAND):solid?"void main(){vec4 a=texture(tex,st);result=vec4(mix(a.rgb*color.rgb*dye,vec3(.76,.82,.86),fog),1.);}":SURFACE)));
    glLinkProgram(id);int[] ok=new int[1];glGetProgramiv(id,GL_LINK_STATUS,ok,0);
    if(ok[0]==0)throw new IllegalStateException(glGetProgramInfoLog(id));
@@ -114,15 +114,6 @@ final class Stage implements GLSurfaceView.Renderer {
    for(int i=0;i<samplers.length;i++)glUniform1i(loc(samplers[i]),i);
   }
   int loc(String n){return glGetUniformLocation(id,n);}
- }
- final Program[] terrainVariants=new Program[16];
- Program terrainProgram(int flags){
-  if(!app.profile||app.probe!=20||flags<0||flags>=terrainVariants.length)return land;
-  if(terrainVariants[flags]==null){
-   String code=LAND.replace("uniform int coast;","const int coast="+flags+";");
-   terrainVariants[flags]=new Program(false,false,false,false,code);
-  }
-  return terrainVariants[flags];
  }
  Program opaque,basic,actor,land,active,grouped,earth,water,halo,stone;
  static final String[] scans={"grass_ground","brown_mud_03","grass_path_2","rocky_terrain_02","ganges_river_pebbles"};
@@ -368,7 +359,7 @@ final class Stage implements GLSurfaceView.Renderer {
   earth=water=stone=null;
   halo=new Program(false,false,false,false,HALO);
   grouped=new Program(false,false,false,true);
-  opaque=new Program(false,false,true);basic=new Program(false,false);actor=new Program(true,false);land=new Program(false,true);java.util.Arrays.fill(terrainVariants,null);
+  opaque=new Program(false,false,true);basic=new Program(false,false);actor=new Program(true,false);land=new Program(false,true);
   int[] id=new int[1];glGenBuffers(1,id,0);palette=id[0];glBindBuffer(GL_UNIFORM_BUFFER,palette);glBufferData(GL_UNIFORM_BUFFER,3840,null,GL_DYNAMIC_DRAW);glBindBufferBase(GL_UNIFORM_BUFFER,0,palette);
   glEnable(GL_DEPTH_TEST);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
   glClearColor(.76f,.82f,.86f,1);
@@ -505,7 +496,7 @@ final class Stage implements GLSurfaceView.Renderer {
    if(d==null&&(terrain!=(p.kind==2)||foliage!=(p.kind==1)||p.kind!=4&&outside(p.box)))continue;
    if(d!=null&&p.flag!=0&&(p.flag==5?!d.heldArrow:d.item!=p.flag-1))continue;
    boolean premium=current.surfaces;
-   Program use=p.kind==9?(premium&&images.containsKey("fortSurface")?stone:opaque):p.kind==8?halo:p.kind==7&&premium&&app.probe!=16?water:p.kind==2&&premium?earth:copies>1?grouped:m.bones>0?actor:p.kind==2?terrainProgram(p.flag):p.kind==0?opaque:basic;
+   Program use=p.kind==9?(premium&&images.containsKey("fortSurface")?stone:opaque):p.kind==8?halo:p.kind==7&&premium&&app.probe!=16?water:p.kind==2&&premium?earth:copies>1?grouped:m.bones>0?actor:p.kind==2?land:p.kind==0?opaque:basic;
    if(use!=active){
     glUseProgram(use.id);active=use;glUniformMatrix4fv(use.projection,1,false,vp,0);
     if(use.eye>=0)glUniform3fv(use.eye,1,inverseCamera,12);
@@ -561,6 +552,7 @@ final class Stage implements GLSurfaceView.Renderer {
   if(f!=null){if(current!=null)spare.offer(current);current=f;}
   if(current==null)return;
   f=current;
+  Trial run=app.trial;if(run!=null&&run.phase>0)run.frame(this);
   if(current.source!=lastSource){lastSource=current.source;Arrays.fill(lastClip,null);}
   if(restarted){warm=frames=0;stamp=0;restarted=false;}
   long start=System.nanoTime();dt=Math.min(.15f,(start-prev)*1e-9f);prev=start;
@@ -646,7 +638,7 @@ final class Stage implements GLSurfaceView.Renderer {
     if(want(Integer.toString(i+20*j))==null)break prefetch;
   }
   if(!meshes.containsKey("ground")||ready==null&&!ok)return;
-  for(int i=0;i<scans.length;i++){glActiveTexture(GL_TEXTURE1+i);glBindTexture(GL_TEXTURE_2D,images.get(scans[i]).id);if(app.profile&&app.probe==21)glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_NEAREST);}
+  for(int i=0;i<scans.length;i++){glActiveTexture(GL_TEXTURE1+i);glBindTexture(GL_TEXTURE_2D,images.get(scans[i]).id);}
   if(f.surfaces&&images.containsKey("fortSurface")){glActiveTexture(GL_TEXTURE6);glBindTexture(GL_TEXTURE_2D,images.get("fortSurface").id);}
   glActiveTexture(GL_TEXTURE0);
   Matrix.perspectiveM(projection,0,f.fov,aspect,.09f,96);
@@ -665,7 +657,7 @@ final class Stage implements GLSurfaceView.Renderer {
   }else if(++still==4)initBackdrop();
   boolean record=still>=4&&backdrop!=0&&!cacheValid;
   int probe=app.profile&&!f.camp?app.probe:0;
-  if((probe>=3&&probe<19)||probe==23){cacheValid=false;record=false;}
+  if(probe>=3&&probe<19){cacheValid=false;record=false;}
   if(record){glBindFramebuffer(GL_FRAMEBUFFER,backdrop);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);}
   long scenery=app.profile?System.nanoTime():0;
   if(!cacheValid){
@@ -675,11 +667,10 @@ final class Stage implements GLSurfaceView.Renderer {
    Mesh tmp=region[0];region[0]=region[i];region[i]=tmp;break;
   }
   if(probe!=5)for(int i=0;i<size;i++)draw(region[i],null,false);
-  if(probe==22)for(int i=0;i<size;i++)draw(region[i],null,true);
   long terrainStart=app.profile?System.nanoTime():0;
   if(probe!=4)for(int i=0;i<size;i++)draw(region[i],null,false,true);
   if(app.profile)landNs+=System.nanoTime()-terrainStart;
-  if(probe!=5&&probe!=22)for(int i=0;i<size;i++)draw(region[i],null,true);
+  if(probe!=5)for(int i=0;i<size;i++)draw(region[i],null,true);
   // Opaque solids can reject expensive terrain fragments early. Fill only
   // uncovered depth with sky, then restore world transforms for actors.
   Mesh sky=meshes.get("dawn");

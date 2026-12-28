@@ -7,7 +7,7 @@ final class Trial {
  static native long stamp(long op);
  final Main app;
  volatile int phase;
- int n,pssA,pssB;boolean supported,opened;
+ int n;long pssA,pssB;boolean supported,opened;
  final long[] callback=new long[4096],ids=new long[4096],present=new long[4096];
  final int[] route=new int[4096];
  String caps;

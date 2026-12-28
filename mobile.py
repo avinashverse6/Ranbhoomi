@@ -173,6 +173,7 @@ def model(path):
   bones=sole[:,12:16].astype(int)
   def floor_y(pose):
    return np.min(((pose[bones,1]*toes[:,None,:]).sum(2)*sole[:,16:20]).sum(1))
+ far=[]
  groups={}
  for kind,flag,tex,v,idx in batches:groups.setdefault((kind,flag,tex),[]).append((v,idx))
  batches=[]
@@ -199,6 +200,20 @@ def model(path):
     batches.append((kind,pack(kind,0,len(verts),order.size)+string(tex)+bounds.tobytes()+verts.tobytes()+order.astype('<I').tobytes()))
    continue
   box=np.array([v[:,:3].min(0),v[:,:3].max(0)],'<f')
+  if name in ('Scout','Runner','Elder'):
+   # Preserve a representative sample including all of its skin weights per voxel.
+   dominant=np.take_along_axis(v[:,12:16],v[:,16:].argmax(1)[:,None],1)
+   key=np.column_stack((np.rint(v[:,:3]/.044),dominant))
+   _,first,remap=np.unique(key,axis=0,return_index=True,return_inverse=True)
+   small=v[first].copy()
+   tri=remap.reshape(-1)[idx].reshape(-1,3)
+   tri=tri[(tri[:,0]!=tri[:,1])&(tri[:,1]!=tri[:,2])&(tri[:,0]!=tri[:,2])]
+   _,unique=np.unique(np.sort(tri,axis=1),axis=0,return_index=True)
+   tri=tri[np.sort(unique)].astype('<I')
+   if tri.size:
+    assert tri.max()<len(small) and np.isfinite(small).all()
+    assert np.allclose(small[:,16:].sum(1),1) and np.max(small[:,12:16])<11
+    far.append((len(tri),pack(kind,flag,len(small),tri.size)+string(tex)+box.tobytes()+small.tobytes()+tri.tobytes()))
   # Keep the pickup and held object visually identical by sharing the same UV and mesh.
   if name=='travel' and 1<=flag<=4 and np.all(v[:,12]>=75):
    pickup=v[:,:12].copy()
@@ -319,6 +334,11 @@ def model(path):
      q[group,:,3]=(q[group,:,3]-center)@r.T+center
      q[group,:,:3]=r@q[group,:,:3]
     clips.append(string('Cast')+pack(frames)+take.tobytes())
+ if far:
+  reduced=sum(n for n,_ in far)
+  assert count==11 and 120<reduced<total*.8
+  (M/('Far'+name+'.mesh')).write_bytes(pack(count,len(clips),len(far))+b''.join(clips)+b''.join(b for _,b in far))
+  print('LOD',name,total,reduced)
  if count:print(name,count,len(clips),total)
  (M/(name+'.mesh')).write_bytes(pack(count,len(clips),len(batches))+b''.join(clips)+b''.join(p[1] for p in sorted(batches,key=lambda p:p[0] in (1,5))))
 shadows=[[] for _ in range(4)]

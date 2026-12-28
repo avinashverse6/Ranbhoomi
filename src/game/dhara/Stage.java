@@ -47,20 +47,21 @@ final class Stage implements GLSurfaceView.Renderer {
  final class Program{
   int id,matrix,projection,kind,dye,coast,tile;
   Program(boolean skin,boolean land){this(skin,land,false);}
-  Program(boolean skin,boolean land,boolean solid){
+  Program(boolean skin,boolean land,boolean solid){this(skin,land,solid,false);}
+  Program(boolean skin,boolean land,boolean solid,boolean group){
    id=glCreateProgram();
-   glAttachShader(id,shader(GL_VERTEX_SHADER,ATTR+(skin?SKIN:"")+"void main(){"+(skin&&!(app.profile&&app.probe==7)?BONE:"vec3 p=pos,n=normal;")+(skin?VS.replace("float a=.78","float a=.84").replace("gl_Position=vp*w;","float rim=1.-abs(dot(N,normalize(vec3(vp[0][3],vp[1][3],vp[2][3]))));color.rgb+=rim*rim*vec3(.093,.098,.108);gl_Position=vp*w;"):VS)));
+   glAttachShader(id,shader(GL_VERTEX_SHADER,ATTR+(skin?SKIN:"")+(group?"uniform mat4 placements[24];":"")+"void main(){"+(group?"mat4 localModel=placements[gl_InstanceID];":"")+(skin&&!(app.profile&&app.probe==7)?BONE:"vec3 p=pos,n=normal;")+(skin?VS.replace("float a=.78","float a=.84").replace("gl_Position=vp*w;","float rim=1.-abs(dot(N,normalize(vec3(vp[0][3],vp[1][3],vp[2][3]))));color.rgb+=rim*rim*vec3(.093,.098,.108);gl_Position=vp*w;"):group?VS.replace("model","localModel"):VS)));
    glAttachShader(id,shader(GL_FRAGMENT_SHADER,FS+(land?(app.profile&&app.probe==6?"void main(){result=vec4(mix(color.rgb,vec3(.76,.82,.86),fog),1.);}":LAND):solid?"void main(){vec4 a=texture(tex,st);result=vec4(mix(a.rgb*color.rgb*dye,vec3(.76,.82,.86),fog),1.);}":SURFACE)));
    glLinkProgram(id);int[] ok=new int[1];glGetProgramiv(id,GL_LINK_STATUS,ok,0);
    if(ok[0]==0)throw new IllegalStateException(glGetProgramInfoLog(id));
-   glUseProgram(id);matrix=loc("model");projection=loc("vp");kind=loc("kind");dye=loc("dye");coast=loc("coast");tile=loc("tile");
+   glUseProgram(id);matrix=loc(group?"placements[0]":"model");projection=loc("vp");kind=loc("kind");dye=loc("dye");coast=loc("coast");tile=loc("tile");
    if(skin&&!(app.profile&&app.probe==7))glUniformBlockBinding(id,glGetUniformBlockIndex(id,"Palette"),0);
    String[] samplers={"tex","grass","soil","track","stone","shore"};
    for(int i=0;i<samplers.length;i++)glUniform1i(loc(samplers[i]),i);
   }
   int loc(String n){return glGetUniformLocation(id,n);}
  }
- Program opaque,basic,actor,land,active;
+ Program opaque,basic,actor,land,active,grouped;
  static final String[] scans={"grass_ground","brown_mud_03","grass_path_2","rocky_terrain_02","ganges_river_pebbles"};
  static final class Clip {int frames;float[] keys;}
  static final class Image {int id,refs;}
@@ -298,6 +299,7 @@ final class Stage implements GLSurfaceView.Renderer {
   if(old!=null)io.execute(old::close);
   transfer=new TransferContext();
   backdrop=0;copyProgram=0;cacheValid=false;generation++;pending=null;known.clear();queued.clear();loading.clear();images.clear();meshes.clear();ready=null;active=null;
+  grouped=new Program(false,false,false,true);
   opaque=new Program(false,false,true);basic=new Program(false,false);actor=new Program(true,false);land=new Program(false,true);
   int[] id=new int[1];glGenBuffers(1,id,0);palette=id[0];glBindBuffer(GL_UNIFORM_BUFFER,palette);glBufferData(GL_UNIFORM_BUFFER,3840,null,GL_DYNAMIC_DRAW);glBindBufferBase(GL_UNIFORM_BUFFER,0,palette);
   glEnable(GL_DEPTH_TEST);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
@@ -434,11 +436,11 @@ final class Stage implements GLSurfaceView.Renderer {
   for(Part p:m.parts){
    if(d==null&&(terrain!=(p.kind==2)||foliage!=(p.kind==1)||p.kind!=4&&outside(p.box)))continue;
    if(d!=null&&p.flag!=0&&(p.flag==5?!d.heldArrow:d.item!=p.flag-1))continue;
-   Program use=m.bones>0?actor:p.kind==2?land:p.kind==0?opaque:basic;
+   Program use=copies>1?grouped:m.bones>0?actor:p.kind==2?land:p.kind==0?opaque:basic;
    if(use!=active){
     glUseProgram(use.id);active=use;glUniformMatrix4fv(use.projection,1,false,vp,0);
    }
-   glUniformMatrix4fv(use.matrix,1,false,model,0);glUniform1i(use.kind,p.kind);if(use==land)glUniform1i(use.coast,p.flag);
+   glUniformMatrix4fv(use.matrix,copies,false,copies>1?placements:model,0);glUniform1i(use.kind,p.kind);if(use==land)glUniform1i(use.coast,p.flag);
    int style=d!=null&&d.index==0?current.style:0;
    float flash=d==null?0:d.flash;
    glUniform3f(use.dye,(style==2?1.12f:1)+flash*.65f,(style==2?.91f:1)+flash*.24f,style==1?1.16f:1);
@@ -455,12 +457,25 @@ final class Stage implements GLSurfaceView.Renderer {
    }else glBindVertexArray(p.vao);
    if(p.kind==6)glUniform2f(use.tile,d.item,d.phase);
    if(p.kind==3||p.kind==6||p.kind==5){glEnable(GL_BLEND);glDepthMask(false);}
-   glDrawElements(GL_TRIANGLES,p.count,GL_UNSIGNED_INT,p.indexOffset);draws++;triangles+=p.count/3;
+   if(copies>1){
+    glDrawElementsInstanced(GL_TRIANGLES,p.count,GL_UNSIGNED_INT,p.indexOffset,copies);
+    saved+=copies-1;
+   }else glDrawElements(GL_TRIANGLES,p.count,GL_UNSIGNED_INT,p.indexOffset);
+   draws++;triangles+=copies*p.count/3;
    if(p.kind==3||p.kind==6||p.kind==5){glDepthMask(true);glDisable(GL_BLEND);}
   }
  }
  long streamNs,landNs,staticNs,actorsNs,cpuNs,bytes,batches,faces,textureBytes;
  volatile long hudUs,rigUs;
+ int copies=1,saved,farCount;
+ final boolean[] groupedAt=new boolean[512];
+ final float[] placements=new float[24*16];
+ void transform(Rig.Draw d,int k){
+  Matrix.setIdentityM(placements,k);
+  Matrix.translateM(placements,k,d.x,d.y,-d.z);
+  Matrix.rotateM(placements,k,-d.yaw*57.29578f,0,1,0);
+  Matrix.scaleM(placements,k,d.scale,d.scale,d.scale);
+ }
  int previousTile=-1;
  long stamp,prev,peak;int frames,warm;
  final Mesh[] region=new Mesh[9];
@@ -537,6 +552,7 @@ final class Stage implements GLSurfaceView.Renderer {
    ok&=want("prop15")!=null;ok&=want("prop16")!=null;
    ok&=want("Glint")!=null;ok&=want("Aura")!=null;ok&=want("Suncrest")!=null;ok&=want("Ward")!=null;ok&=want("gear1")!=null;ok&=want("Ash")!=null;
    for(String bot:Rig.bots)ok&=want(bot)!=null;
+   for(String bot:Rig.farBots)ok&=want(bot)!=null;
   }
   int size=0;
   for(int i=Math.max(0,x-1);i<=Math.min(19,x+1);i++)for(int j=Math.max(0,z-1);j<=Math.min(19,z+1);j++){
@@ -594,13 +610,26 @@ final class Stage implements GLSurfaceView.Renderer {
   }
   if(cacheValid){glBindVertexArray(0);restore();}
   long objects=app.profile?System.nanoTime():0;
+  Arrays.fill(groupedAt,0,f.count,false);
   for(int i=0;i<f.count;i++){
    Rig.Draw d=f.list[i];Mesh m=meshes.get(d.name);
-   if(hidden(d))continue;
+   if(groupedAt[i]||hidden(d))continue;
+   if(d.name.startsWith("Far"))farCount++;
+   copies=1;
+   if(probe!=11&&m!=null&&d.name.startsWith("prop")){
+    for(int j=i+1;j<f.count&&copies<24;j++){
+     Rig.Draw other=f.list[j];
+     if(!groupedAt[j]&&other.name.equals(d.name)&&!hidden(other)){
+      if(copies==1)transform(d,0);
+      transform(other,16*copies++);groupedAt[j]=true;
+     }
+    }
+   }
    if((probe==1||probe==8)&&d.clip!=null||probe==2&&d.clip==null)continue;
    if(m!=null)draw(m,d,false);
+   copies=1;
   }
-  glBindVertexArray(0);
+  copies=1;glBindVertexArray(0);
   if(app.profile){
    staticNs+=objects-scenery;actorsNs+=System.nanoTime()-objects;
    cpuNs+=android.os.Debug.threadCpuTimeNanos()-cpu;batches+=draws;faces+=triangles;
@@ -621,7 +650,8 @@ final class Stage implements GLSurfaceView.Renderer {
    if(app.profile)Log.i("Dhara","SAMPLE drawHz="+fps+" renderUsAvg="+submitNs/1000/Math.max(1,frames)+" batches="+draws+" tris="+triangles+" peakUploadUs="+peak/1000+" simulationUs="+simMicros+" textures="+images.size()+" reuse="+cacheValid);
    if(app.profile){
     long us=frames*1000L;
-    Log.i("Dhara","COST frames="+frames+" glCpuUs="+cpuNs/us+" sceneryUs="+staticNs/us+" terrainSubsetUs="+landNs/us+" objectsUs="+actorsNs/us+" uploadUs="+streamNs/us+" texBytes="+textureBytes+" totalBytes="+bytes+" draws="+batches/frames+" tris="+faces/frames+" rigUsTotal="+rigUs+" hudUsTotal="+hudUs);
+    Log.i("Dhara","COST frames="+frames+" glCpuUs="+cpuNs/us+" sceneryUs="+staticNs/us+" terrainSubsetUs="+landNs/us+" objectsUs="+actorsNs/us+" uploadUs="+streamNs/us+" texBytes="+textureBytes+" totalBytes="+bytes+" draws="+batches/frames+" tris="+faces/frames+" rigUsTotal="+rigUs+" hudUsTotal="+hudUs+" savedCalls="+saved+" farDraws="+farCount);
+    saved=farCount=0;
     staticNs=landNs=actorsNs=cpuNs=streamNs=bytes=textureBytes=batches=faces=rigUs=hudUs=0;
    }
    submitNs=0;frames=0;stamp=start;peak=0;simMicros=0;

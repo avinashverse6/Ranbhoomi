@@ -5,6 +5,7 @@ import android.opengl.Matrix;
 /** UI-owned state copied into a frame before ownership passes to GL. */
 final class Rig {
  static final String[] rides={"Mare","Tusker","Rath"},bots={"Scout","Runner","Elder"};
+ static final String[] farBots={"FarScout","FarRunner","FarElder"};
  static final String[] parked={"ParkMare","ParkTusker","ParkRath"};
  static final String[] gear={"gear0","gear1","gear2","gear3","gear4","gear5","gear6","gear7","gear8"};
  static final String[] pickups={"pickup0","pickup1","pickup2","pickup3"};
@@ -45,7 +46,7 @@ final class Rig {
     .animate(clip,clock*(speed>7?1.5f:speed>.2f?.94f:.45f),-1,-1);
  }
  static final class Motion {
-  final boolean[] running=new boolean[80];
+  final boolean[] running=new boolean[80],far=new boolean[80],near=new boolean[80];
   final float[] stride=new float[80],lastX=new float[80],lastZ=new float[80];
   final boolean[] tracked=new boolean[80];
   float close,heading,clock,ground,arm=1,zoom,ridePhase,equip,eye=1.4f;int item=-1;
@@ -59,7 +60,7 @@ final class Rig {
    f.camp=hud.page==Hud.CAMP||hud.page==Hud.SETTINGS;
    f.tile=Districts.cell(h.x,h.z);
    f.dx=Match.sinf(g.yaw);f.dz=Match.cosf(g.yaw);
-   if(g!=old){java.util.Arrays.fill(tracked,false);java.util.Arrays.fill(stride,0);java.util.Arrays.fill(running,false);old=g;ground=g.b.floor(h.x,h.z);arm=1;heading=g.yaw;zoom=clock=ridePhase=equip=0;item=h.weapon;}
+   if(g!=old){java.util.Arrays.fill(tracked,false);java.util.Arrays.fill(stride,0);java.util.Arrays.fill(running,false);java.util.Arrays.fill(far,false);java.util.Arrays.fill(near,false);old=g;ground=g.b.floor(h.x,h.z);arm=1;heading=g.yaw;zoom=clock=ridePhase=equip=0;item=h.weapon;}
    if(hud.page==Hud.PLAY||f.camp)clock+=dt;
    if(item!=h.weapon){item=h.weapon;equip=.42f;}
    if(hud.page==Hud.PLAY){equip=max(0,equip-dt);if(h.riding)ridePhase+=dt*(h.speed>.2f?min(1.65f,h.speed*.16f):.45f);}
@@ -108,7 +109,9 @@ final class Rig {
       glint.missile=true;glint.phase=t;
      }
     }
-    boolean detailed=i==0||d<15||(u.attack>0&&d<34);
+    boolean detailed=near[i]=i==0||d<(near[i]?17:15)||(u.attack>0&&d<34);
+    float edge=(hud.quality==2?58:hud.quality==1?48:40)+(g.aim?16:0);
+    far[i]=!detailed&&d>(far[i]?edge-5:edge);
     boolean moving=u.speed>.12f&&!u.riding;
     running[i]=moving&&!u.low&&u.speed>(running[i]?2.17f:2.62f);
     if(moving&&tracked[i]&&hud.page==Hud.PLAY){
@@ -158,8 +161,17 @@ final class Rig {
       }
      }
     }else{
-     Draw rival=f.add(bots[i%3],u.x,y,u.z,u.yaw,1);rival.flash=u.hit*4;rival.animate(moving?"Run":"Idle",stride[i],-1,i);
+     Draw rival=f.add((far[i]?farBots:bots)[i%3],u.x,y,u.z,u.yaw,1);rival.flash=u.hit*4;rival.animate(moving?"Run":"Idle",moving?stride[i]:clock*.5f+i*.37f,-1,i);
      if(d<34)f.add(gear[u.weapon],u.x+.36f*Match.cosf(u.yaw),y+.93f,u.z-.36f*Match.sinf(u.yaw),u.yaw,1);
+    }
+   }
+   // Renderer-only paired scene. Keep simulation, camera and player untouched.
+   if(!f.camp&&hud.app.profile&&(hud.app.probe==12||hud.app.probe==13)){
+    for(int k=0;k<12;k++){
+     float r=43+(k%3)*3,l=(k-5.5f)*2.3f;
+     float a=h.x+f.dx*r+f.dz*l,b=h.z+f.dz*r-f.dx*l;
+     Draw extra=f.add((hud.app.probe==12?bots:farBots)[k%3],a,g.b.floor(a,b),b,g.yaw,1);
+     extra.animate(k%2==0?"Run":"Idle",clock*.5f+k*.21f,-1,-1);
     }
    }
    districts.add(f,h.x,h.z,hud.quality);

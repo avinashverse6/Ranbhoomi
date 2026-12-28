@@ -3,7 +3,7 @@ from math import sin,cos
 from pathlib import Path
 import numpy as np
 from PIL import Image,ImageFilter,ImageOps,ImageEnhance,ImageDraw,ImageChops
-import io
+import io,yards
 D=Path("data")
 def sky():
  with (D/'kloofendal_48d_partly_cloudy_puresky.hdr').open('rb') as f:
@@ -29,7 +29,7 @@ def sky():
   haze=np.exp(-lat*5.2)[:,None,None]
   rgb=np.clip(cloud*(1-haze)+haze*np.array([.76,.82,.86]),0,1)
   Image.fromarray((rgb*255).astype('B')).resize((2048,512)).save('assets/horizon.jpg',quality=93)
-def paint(grid,ground,slope,i,objects,cast):
+def paint(grid,ground,slope,i,objects,cast,homes,furn):
  z,x=divmod(i,20);sub=np.s_[z*25:z*25+26,x*25:x*25+26]
  tile=grid[sub];h=ground[sub];k=tile['surface']
  res=512 if len(cast)>60 else 256
@@ -70,6 +70,7 @@ def paint(grid,ground,slope,i,objects,cast):
  for face in cast:draw.polygon(face,fill=132)
  light=light.filter(ImageFilter.GaussianBlur(.84))
  light=Image.fromarray(np.clip(np.asarray(light.resize((res,res)),dtype='f')*.96+noise,0,255).astype('B'))
+ road,silt,light=yards.bake(x,z,road,silt,light,homes,furn)
  buf=io.BytesIO();Image.merge('RGB',(road,silt,light)).save(buf,format='PNG')
  return buf.getvalue()
 def foliage(im):

@@ -192,3 +192,17 @@ The workflow adds the same opt-in merchant street spawn to both QA builds with
 street.py. The comparison uses the 0.9.0 renderer and the new district at
 identical Medium settings. A timed swipe may end at different points, so use
 the street-true and street-false pairs for exterior and interior comparisons.
+
+## Thresholds and yards
+
+[Android mobile geometry](https://developer.android.com/games/optimize/geometry)
+and [texture guidance](https://developer.android.com/games/optimize/textures)
+favor preserving silhouettes and sharing image data. Bake the path, soil
+and occlusion weights into the existing RGB control maps at authoring time.
+No new full-screen pass or extra shader sampler. This is static painted
+contact lighting and timber vertex shading, not real-time indirect light.
+Keep the stair collision plane unchanged. Split the lip of each tread
+to make the edge readable in motion. Reuse the wood_shutter scan and
+the documented Poly Haven meadow meshes under the previous visibility
+budgets. Keep doorway shoulders clear. Compare identical Medium shop
+cameras against 791d0c9 and inspect both stair recordings before rollout.

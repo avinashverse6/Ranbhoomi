@@ -282,7 +282,7 @@ def cell(i):
  idx=np.arange(676).reshape(26,26)[:-1,:-1].ravel()[:,None]+[0,1,26,1,27,26]
  if v[:,1].max()>=0:
   tint=np.minimum(255,grid['color'][Z,X].astype(float)*.49+[145,153,152])
-  atlas=sunlight.paint(grid,ground,slope,i,objects,cast[i])
+  atlas=sunlight.paint(grid,ground,slope,i,objects,cast[i],homes,furn)
   m.mesh(v,tint,idx,np.stack((X-ix*25,Z-iz*25),1)/25,atlas,n)
  if v[:,1].min()<0:
   water=v[[0,25,650,675]].copy();water[:,1]=0

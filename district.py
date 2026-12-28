@@ -155,12 +155,16 @@ def upstairs(mesh,items):
     v.append(pts[j]);uv.append([(0,W,W,0)[j]*.54,(0,0,D,D)[j]*.54]);rgb.append(c)
   def deck(l,r,b,t,Y,c):
    quad([(l,Y,b),(r,Y,b),(r,Y,t),(l,Y,t)],c)
-  oak=[223,184,141];deep=[133,93,60]
+  # Window bounce on the exposed flight. Floor and landing are the same timber.
+  oak=[247,226,196];deep=[167,137,110]
   for l,r,b,t in [(-w,-3,-d,d),(-1.4,w,-d,d),(-3,-1.4,-d,-2),(-3,-1.4,2,d)]:
    deck(l,r,b,t,3.51,oak);deck(l,r,b,t,3.43,deep)
   for j in range(20):
    z0=-2+.2*j;Y=.31+.16*j
-   deck(-3,-1.4,z0,z0+.2,Y+.16,oak)
+   daylight=.87+.13*abs(j-9.5)/9.5
+   # Split the tread at its worn lip without adding a raised collision edge.
+   deck(-3,-1.4,z0,z0+.043,Y+.16,[255,249,226])
+   deck(-3,-1.4,z0+.043,z0+.2,Y+.16,np.multiply(oak,daylight))
    quad([(-3,Y,z0),(-1.4,Y,z0),(-1.4,Y+.16,z0),(-3,Y+.16,z0)],deep)
   for u in (-3,-1.4):
    quad([(u,.31,-2),(u,.31,2),(u,3.51,2),(u,.47,-2)],deep)
@@ -174,4 +178,4 @@ def upstairs(mesh,items):
    for U in (-.61,-.31,0,.31,.61):
     quad([(U,4.58,Z),(U+.04,4.58,Z),(U+.04,5.91,Z),(U,5.91,Z)],deep)
   u,b,t=np.array(v).T
-  mesh.mesh(np.column_stack((x+u*cos(a)-t*sin(a),y+b,-z-u*sin(a)-t*cos(a))),rgb,None,uv,'wood_table_001.jpg')
+  mesh.mesh(np.column_stack((x+u*cos(a)-t*sin(a),y+b,-z-u*sin(a)-t*cos(a))),rgb,None,uv,'wood_shutter.jpg')

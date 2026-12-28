@@ -1,5 +1,5 @@
 """Dyers Lane. Offline mesh authoring, metres in the survey frame."""
-import math,struct,district
+import math,district,yards
 import numpy as np
 from collections import defaultdict
 stone='sandstone_blocks_05.jpg'
@@ -120,10 +120,7 @@ def house(o,block,index,ground,out):
     front(wood,-w,w,base-.13,base+.05,.12,.24)
   for u in (-w,w):
    front(stone,u-.15,u+.15,.31,top,-.2,.19)
-   for j in range(3):
-    X,_,Z=point(u*.86+j*.32,0,side*(d+.51+j*.09))
-    Y=ground[round((1000-Z)/4),round((X+1000)/4)]
-    out.write(struct.pack('<B5f',12+j%2,X,Y-.04,-Z,a+j,.78+j*.15))
+  yards.plants(out,point,a,w,d,side,ground,index)
   front(wood,-w-.49,w+.49,top-.17,top+.06,.08,.64,.85)
   for u in np.arange(-w,w,.81):front(wood,u,u+.11,top-.26,top-.14,-.36,.56,.9)
  # Sloping tiled hips, timber soffits and fired clay ridge courses

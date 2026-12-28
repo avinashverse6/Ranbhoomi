@@ -60,12 +60,33 @@ def house(o,block,index,ground,out):
    face(mat,[p[j] for j in ids],shade*k,color)
  box(stone,-w-.07,w+.07,-1.25,.29,-d-.07,d+.07)
  box(sill,-w,w,.29,.31,-d,d,.97)
+ # Woven border and runner, clear of the stair cutout.
+ for j,(width,length,dye) in enumerate([(1.12,1.68,stain),(1.03,1.59,(222,193,143)),(.98,1.54,stain)]):
+  level=.32+j*.003
+  face('fabric_pattern_07_col_1.jpg',[(u,level,v) for u,v in [(-width,-length),(width,-length),(width,length),(-width,length)]],1,dye)
  for side in (-1,1):
+  # Taper both shoulders of the threshold into the sampled landscape.
+  def ramp(u,t):
+   v=side*(d+.15+t*1.4)
+   X,_,Z=point(u,0,v)
+   i,j=(1000+X)/4,(1000-Z)/4
+   I,J=int(i),int(j)
+   dx,dz=i-I,j-J
+   a,b=ground[J,I:I+2];e,f=ground[J+1,I:I+2]
+   floor=(a+(b-a)*dx+(e-a)*dz if dx+dz<=1 else f+(e-f)*(1-dx)+(b-f)*(1-dz))-y
+   strength=(1-t)*min(1,(1.57-abs(u))/.65)
+   return (u,floor+strength*(.31-floor)+.006,v)
+  for L,R in [(-1.57,-.92),(-.92,.92),(.92,1.57)]:
+   for j in range(4):
+    q=[ramp(L,j/4),ramp(R,j/4),ramp(R,(j+1)/4),ramp(L,(j+1)/4)]
+    face(stone,q if side>0 else q[::-1])
+  frontEdge=side*(d+.15)
+  face(sill,[(-.92,.31,side*d),(.92,.31,side*d),(.92,.316,frontEdge),(-.92,.316,frontEdge)])
   def front(mat,l,r,b,t,p,q,*args):box(mat,l,r,b,t,side*(d+p),side*(d+q),*args)
   for floor in range(1+loft):
    base=.31+3.2*floor
    B=base+1.07;T=base+2.39
-   windows=[(-w*.57-.74,-w*.57+.74),(-.79,.79),(w*.57-.74,w*.57+.74)]
+   windows=[(-w*.57-.74,-w*.57+.74),(-.815,.815),(w*.57-.74,w*.57+.74)]
    for L,R in zip([-w]+[r for l,r in windows], [l for l,r in windows]+[w]):
     front(lime,L,R,base,T,-.16,.12,1,tint)
     front(stone,L,R,base,base+.41,-.17,.15,.94)
@@ -107,16 +128,35 @@ def house(o,block,index,ground,out):
   for u in np.arange(-w,w,.81):front(wood,u,u+.11,top-.26,top-.14,-.36,.56,.9)
  # Sloping tiled hips, timber soffits and fired clay ridge courses
  W,D=w+.66,d+.68
- R=W-D*(.41,.93,.68)[index%3]
+ gable=index%3==0
+ R=W if gable else W-D*(.41,.93,.68)[index%3]
  H=top+D*(.36,.49,.43)[index%3]
  for sign in (-1,1):
   p=[(-W,top,sign*D),(W,top,sign*D),(R,H,0),(-R,H,0)]
   q=[(sign*W,top,-D),(sign*W,top,D),(sign*R,H,0)]
-  for poly,axis in [(p,0),(q,2)]:
+  if gable:
+   # Closed plaster verge inside the tile overhang and slatted attic vent.
+   end=sign*(w+.12)
+   face(lime,[(end,top,-D),(end,top,D),(end,H,0)],.93,tint)
+   for v in (-.4,-.2,0,.2,.4):
+    box(wood,end,end+.08*sign,top+.2,top+.79-abs(v)*.35,v-.065,v+.065,.48)
+   for slope in (-1,1):
+    face(wood,[(sign*W,top-.13,slope*D),(sign*W,top,slope*D),(sign*W,H,0),(sign*W,H-.13,0)],.88)
+  for poly,axis in ([(p,0)] if gable else [(p,0),(q,2)]):
    if (axis==0 and sign==1) or (axis==2 and sign==-1):poly.reverse()
    face(tile,poly,1,(255,247,233),[(v[axis]/2.1,(H-v[1])/(H-top)*D/2.1) for v in poly])
    face(wood,[(u,b-.075,v) for u,b,v in reversed(poly)],.72)
   for other in (-1,1):
    face(sill,[(u+delta,b+.04,v) for u,b,v,delta in [(other*W,top,sign*D,-.12),(other*W,top,sign*D,.12),(other*R,H,0,.12),(other*R,H,0,-.12)]])
  box(sill,-R-.11,R+.11,H-.05,H+.14,-.14,.14)
+ if loft:
+  # A covered ridge vent breaks up the longer rooflines over workshops.
+  L=min(1.8,R-.12)
+  box(wood,-L,L,H-.38,H+.44,-.41,.41,.49)
+  for side in (-1,1):
+   for u in np.linspace(-L,L,8):
+    box(wood,u-.045,u+.045,H-.13,H+.48,side*.41,side*.49)
+   face(tile,[(-L-.2,H+.37,side*.75),(L+.2,H+.37,side*.75),(L+.2,H+.78,0),(-L-.2,H+.78,0)])
+   face(lime,[(side*L,H+.39,-.75),(side*L,H+.39,.75),(side*L,H+.78,0)],.84,tint)
+  box(sill,-L-.25,L+.25,H+.72,H+.88,-.1,.1)
  box(wood,-w,w,top-.09,top,-d,d,.78)

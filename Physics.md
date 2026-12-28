@@ -7,3 +7,13 @@
 [Android pacing](https://developer.android.com/games/sdk/frame-pacing) distinguishes queueing, presentation and simulation. Keep Choreographer and latest-only submission. Test equal simulated durations at 5, 10, 15, 30, 60 and 120 callbacks per second. Cap catch-up debt at 250 ms and discard pause time, with no variable-size physics steps. This does not implement Swappy or certify device frame rates.
 
 [Android geometry guidance](https://developer.android.com/games/optimize/geometry) informs shared textures and bounded details on the transport and nearby architecture. Preserve passage widths and avoid new ground-level barriers.
+
+## Dyers Lane
+
+The original door contact switched directly from terrain to a fixed slab.
+Threshold.java samples all 26 entrances on three lateral lines at 5 cm spacing.
+Require zero blocked samples with 28 cm radius and less than 4 cm vertical
+change per sample. The replacement mesh and floor query share a 1.4 m
+approach with tapered shoulders. The loft shadow uses its own horizontal
+support plane rather than sampling the landscape one storey below. This
+does not introduce individual foot IK or change the fixed-step clock.

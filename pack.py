@@ -169,6 +169,11 @@ for o in struct.iter_unpack('<B7f',get(number()*29)):
  objects[int((x+1000)//100)+20*int((z+1000)//100)].append(o)
 (A/'basin').write_bytes(p[:cursor])
 furn=list(struct.iter_unpack('<B5f',get(21*number())))
+# Keep the trader's clustered display together, clear of the south approach.
+for j in range(1136,1140):
+ k,x,y,z,a,s=furn[j]
+ assert abs(x+330)<2 and abs(z+178)<1
+ furn[j]=(k,x+1.25,y,z-.65,a,s)
 market=io.BytesIO((D/'Market.bytes').read_bytes())
 shapes=[]
 for i in range(10):

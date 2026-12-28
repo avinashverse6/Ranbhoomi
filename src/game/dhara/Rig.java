@@ -158,7 +158,8 @@ final class Rig {
       shadow.item=Math.round(p.yaw*8/(float)PI)&15;
       int bank=u.low?3:!moving?0:running[i]?2:1;
       shadow.phase=bank*8+(Math.round((moving?stride[i]:clock*.5f)*8)&7);
-      if(u.level>0&&u.level<3.2f){shadow.sx=p.sx;shadow.sz=p.sz;}
+      if(u.level>=3.2f){shadow.sx=shadow.sz=0;} // A flat loft is not a drop to terrain.
+      else if(u.level>0){shadow.sx=p.sx;shadow.sz=p.sz;}
       else{
       shadow.sx=max(-.45f,min(.45f,g.b.floor(u.x+1,u.z)-y));
       shadow.sz=max(-.45f,min(.45f,g.b.floor(u.x,u.z-1)-y));

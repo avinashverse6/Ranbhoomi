@@ -77,7 +77,13 @@ final class Basin {
   ArrayList<Feature> local=near(x,z);
   for(int i=0;i<local.size();i++){
    Feature o=local.get(i);
-   if(o.kind==6&&o.u(x,z)<o.w+.14&&o.v(x,z)<o.d+.15)return o.h+.31f;
+   if(o.kind!=6)continue;
+   float u=o.u(x,z),v=o.v(x,z);
+   if(u<o.w+.14&&v<o.d+.15)return o.h+.31f;
+   if(u<1.57f&&v<o.d+1.55f&&abs(o.x+350)<55&&abs(o.z+186)<56){
+    float weight=min(1,(o.d+1.55f-v)/1.4f)*min(1,(1.57f-u)/.65f);
+    return h+weight*(o.h+.31f-h);
+   }
   }
   return h;
  }

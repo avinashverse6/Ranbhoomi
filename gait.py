@@ -52,3 +52,34 @@ def transfer(pose,inv,labels,clip,frame):
   r=align(np.array([0.,-.097,.139]),points[3]-points[2])
   pose[ankle,:,:3]=r
   pose[ankle,:,3]=pivot-r@bind[ankle]
+
+def support(keys,sole,clip):
+ """Contact fit for the split shin and rigid shoe. No runtime solver."""
+ run=clip=='Run'
+ length=4.86 if run else 1.23
+ reach=4 if run else 9
+ poses=np.frombuffer(b''.join(keys),'<f').reshape(41,-1,3,4).copy()
+ for side,ankle in enumerate((6,12)):
+  v=sole[(sole[:,0]*(1-2*side)>0)&(sole[:,1]<.17)]
+  def skin():
+   return ((poses[:,v[:,12:16].astype(int)]*np.c_[v[:,:3],np.ones(len(v))][None,:,None,None,:]).sum(4)*v[None,:,16:20,None]).sum(2)
+  pts=skin()
+  centre=(4 if run else 11)+side*20
+  frame=(np.arange(41)-centre+20)%40-20
+  mean=pts.mean(1)
+  target=mean[np.abs(frame[:41])<=reach][:,[0,2]].mean(0)
+  # Fit a constant world-space support patch over the loaded part of the step.
+  # End corrections gradually outside stance, keeping the original swing.
+  t=np.clip((reach+4-abs(frame))/4,0,1)
+  gain=t*t*(3-2*t)
+  def shift(axis,delta):
+   poses[:,ankle-3:ankle+1,axis,3]+=delta[:,None]*[.18,.44,.8,1.]
+  shift(0,np.clip(target[0]-mean[:,0],-.047,.047)*gain)
+  shift(2,np.clip(target[1]-frame*length/40-mean[:,2],-.105,.105)*gain)
+  if run:
+   # The retargeted trailing toe briefly crossed the floor during flight.
+   clearance=.095*np.exp(-((abs(frame)-19.)/3.4)**2)
+   shift(1,np.maximum(0,clearance-pts[:,:,1].min(1)))
+  assert skin()[:,:,1].min()>-.001
+ poses[-1]=poses[0]
+ return [v.tobytes() for v in poses]

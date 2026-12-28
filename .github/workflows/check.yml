@@ -36,10 +36,11 @@ jobs:
           java -ea -cp out/tests game.dhara.Round
           java -ea -cp out/tests game.dhara.Crowd
           python3 "$GITHUB_WORKSPACE/street.py"
+          "$GITHUB_WORKSPACE/out/venv/bin/python" "$GITHUB_WORKSPACE/footprobe.py"
           bash build.sh
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 791d0c9395aefce7085a01f59c90e558ffd8e019
+          ref: a24b593d363d852e07b5a4754f29e382f9c1e006
           persist-credentials: false
           path: out/baseline
       - name: Rebuild the pinned control for the continuous movement comparison
@@ -48,6 +49,7 @@ jobs:
           "$GITHUB_WORKSPACE/out/venv/bin/python" pack.py
           "$GITHUB_WORKSPACE/out/venv/bin/python" mobile.py
           python3 "$GITHUB_WORKSPACE/street.py"
+          "$GITHUB_WORKSPACE/out/venv/bin/python" "$GITHUB_WORKSPACE/footprobe.py"
           bash build.sh
           cp out/Dhara.apk ../control.apk
       - run: bash smoke.sh

@@ -390,6 +390,11 @@ final class Match {
   else {float t=index*2.37f+time*.032f;a.tx=cx+min(90,radius*.44f)*sinf(t);a.tz=cz+min(90,radius*.44f)*cosf(t);}
  }
  long debt;
+ // Phase in cycles measured from left mid-support. Visual only.
+ float supportPhase,phaseStep;boolean runningPose;
+ float gaitPhase(){
+  return (1+supportPhase-lag()*phaseStep+(runningPose?.10f:.275f))%1;
+ }
  float prevX,prevZ,prevFloor,prevJump,travel;
  boolean interpolate;
  int advance(long elapsed,boolean freeze){
@@ -402,7 +407,15 @@ final class Match {
    tick(1f/60);steps++;debt-=1000000000L;
    float delta=hero.dist(prevX,prevZ);
    interpolate=air==0&&delta<.32f;
-   if(interpolate&&hero.jump==0&&!hero.riding)travel+=delta;
+   phaseStep=0;
+   if(interpolate&&hero.jump==0&&!hero.riding){
+    travel+=delta;
+    runningPose=!hero.low&&hero.speed>(runningPose?2.17f:2.62f);
+    if(prevJump==0&&hero.speed>.12f){
+     phaseStep=delta/(runningPose?4.86f:1.23f);
+     supportPhase=(supportPhase+phaseStep)%1;
+    }
+   }
   }
   return steps;
  }

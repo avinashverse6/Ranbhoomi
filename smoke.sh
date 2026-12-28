@@ -82,6 +82,22 @@ for version in control Dhara;do
  adb shell dumpsys meminfo game.dhara | grep TOTAL || true
  adb shell am force-stop game.dhara
  adb shell 'p=$(pm path game.dhara | head -1 | cut -d: -f2); echo Installed-APK-bytes; stat -c %s "$p"; echo Installed-code-KiB; du -sk "$(dirname "$p")"' || true
+ # Timed animation replay at the default and reduced submission caps.
+ for slow in false true;do
+  adb shell pm clear game.dhara
+  adb logcat -c
+  timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ei tier 1 --ez footCheck true --ez slowView "$slow"
+  for j in {1..45};do if adb logcat -d -s Dhara|grep ENTER_AT;then break;fi;sleep 1;done
+  adb shell screenrecord --size 960x540 --bit-rate 3500000 --time-limit 13 /sdcard/feet.mp4 >out/feet.log 2>&1 &
+  rec=$!
+  sleep .5
+  adb shell input tap 756 418
+  wait "$rec"
+  adb pull /sdcard/feet.mp4 out/$version-feet-$slow.mp4
+  adb logcat -d -s Dhara |grep 'SOLE ' >out/$version-feet-$slow.txt
+  python3 feet.py out/$version-feet-$slow.txt
+  adb shell am force-stop game.dhara
+ done
  # Paired static shop and exterior, identical camera hook on both builds.
  for street in true false;do
   adb logcat -c
@@ -111,7 +127,7 @@ for variant in reference light medium high redraw instanced crowdFull crowdFar f
  if [ "$variant" = reference ];then ref=true;fi
  timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ei tier "$tier" --ez reference "$ref" --ei probe "$probe"
  for step in {1..60};do
-  if adb logcat -d -s Dhara | grep FRAME_OK;then break;fi
+  if adb logcat -d -s Dhara | grep ENTER_AT;then break;fi
   sleep 1
  done
  read -r x y < <(adb logcat -d -s Dhara | tr -d '\r' | awk '/ENTER_AT/{x=$(NF-1); y=$NF} END{print x,y}')

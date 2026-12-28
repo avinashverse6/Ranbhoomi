@@ -16,6 +16,8 @@ public class Motion{
     }
     assert steps==240&&m.hero.jump==0&&m.hero.speed<.02f;
     if(ref==null)ref=m;
+    assert Math.abs(ref.gaitPhase()-m.gaitPhase())<.0001f;
+    assert m.gaitPhase()>=0&&m.gaitPhase()<1;
     assert m.hero.dist(ref.hero.x,ref.hero.z)<.001f&&Math.abs(m.travel-ref.travel)<.001f;
     assert m.advance(2000000000L,false)==15;
    }

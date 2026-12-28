@@ -12,7 +12,7 @@ final class Rig {
  static final String[] action={"CrescentArc","ReedReach","BellRise","BowDraw"};
  static final float[] seats={1.618f,2.728f,1.006f};
  static class Draw {
-  boolean heldArrow,missile;float recoil;String name,clip;float x,y,z,yaw,scale,phase,flash,legs,sx,sz;int item,index;
+  boolean heldArrow,missile,walkLegs;float recoil;String name,clip;float x,y,z,yaw,scale,phase,flash,legs,sx,sz;int item,index;
   void animate(String name,float p,int equipped,int slot){clip=name;phase=p;item=equipped;index=slot;}
  }
  final Draw[] list=new Draw[512];int count,quality,tile,style;
@@ -118,7 +118,10 @@ final class Rig {
     far[i]=!detailed&&d>(far[i]?edge-5:edge);
     boolean moving=u.speed>.12f&&!u.riding;
     running[i]=moving&&!u.low&&u.speed>(running[i]?2.17f:2.62f);
-    if(moving&&tracked[i]&&hud.page==Hud.PLAY){
+    if(i==0&&g.interpolate&&hud.page==Hud.PLAY){
+     running[i]=g.runningPose;
+     stride[i]=g.gaitPhase();
+    }else if(moving&&tracked[i]&&hud.page==Hud.PLAY){
      float distance=i==0&&g.interpolate?max(0,distanceNow-lastTravel):u.dist(lastX[i],lastZ[i]);
      if(distance<1.8f)stride[i]=(stride[i]+distance/(running[i]?4.86f:1.23f))%1;
     }
@@ -139,6 +142,7 @@ final class Rig {
      }
      Draw p=f.add(i==0&&(f.camp||hud.quality==2)?"courier":"travel",u.x,height,u.z,face+3.141593f,1);
      if(moving&&(u.attack>0||u.low||clip.equals("Equip")))p.legs=stride[i];
+     p.walkLegs=moving&&!running[i];
      if(u.low&&moving&&u.attack==0&&u.jump<=0){clip="Crouch";phase=.5f;}
      p.heldArrow=u.heldArrow();p.flash=u.hit*4;p.recoil=u.react;
      p.animate(clip,phase,u.riding||u.toss&&u.attack>0&&u.event<.39f?-1:u.weapon,i);

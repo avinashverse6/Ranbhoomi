@@ -360,6 +360,7 @@ def model(path):
     assert np.isfinite(pose).all();keys.append(pose.tobytes())
    if name in ('Mare','Rath','Tusker') and anim['name'].endswith('Rest'):
     parked(name,groups,np.frombuffer(keys[0],'<f').reshape(count,3,4))
+   if human and anim["name"] in ("Walk","Run"):keys=gait.support(keys,sole,anim["name"])
    clips.append(string(anim['name'])+pack(frames)+b''.join(keys))
    if human and anim['name']=='ReedReach':
     # Original one-shot release variation, inheriting the hand socket hierarchy.

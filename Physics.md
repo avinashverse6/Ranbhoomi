@@ -17,3 +17,24 @@ change per sample. The replacement mesh and floor query share a 1.4 m
 approach with tapered shoulders. The loft shadow uses its own horizontal
 support plane rather than sampling the landscape one storey below. This
 does not introduce individual foot IK or change the fixed-step clock.
+
+## Support phase and presentation
+
+[Unity root transforms](https://docs.unity3d.com/Manual/RootMotion.html)
+and [Epic stride warping](https://dev.epicgames.com/documentation/en-us/unreal-engine/pose-warping-in-unreal-engine)
+describe separating root movement from pose and matching animated stride to
+locomotion. Keep the swept controller authoritative. Use accepted horizontal
+distance each 60 Hz tick, retaining the support phase across changes in render
+cadence and gait. Align the left mid-support keys at walk 11/40 and run 4/40.
+Keep the existing cyclic displacement of 1.23 and 4.86 game metres.
+Correct the loaded portion of the retargeted shoe trajectory at bake time,
+taper corrections up the shin, and ease out before swing. Retain the existing
+slope offsets. No per-frame IK solve.
+
+The Android QA workflow inserts the same optional replay in both builds.
+The probe combines skin weights for travel mesh vertices under 17 cm in bind
+space and transforms their mean through the final blended palette and model
+matrix. feet.py measures horizontal shoe displacement per metre of actor
+travel for consecutive draws in the same loaded interval, excluding clip
+crossfades. It measures draw poses, not screen presentation or toe pressure.
+Review adjacent frames in the 960x540 recordings for discontinuities.

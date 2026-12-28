@@ -1,0 +1,51 @@
+"""QA-only camera replay and exact mean of skinned vertices below 17 cm bind height."""
+from pathlib import Path
+import numpy as np,struct
+d=Path('out/mobile/travel.mesh').read_bytes()
+B,N,P=struct.unpack_from('<3I',d);i=12;parts=[]
+for _ in range(N):
+ i+=4+struct.unpack_from('<I',d,i)[0]
+ i+=4+struct.unpack_from('<I',d,i)[0]*B*48
+for _ in range(P):
+ kind,flag,v,t,k=struct.unpack_from('<5I',d,i);i+=44+k
+ if not flag:parts.append(np.frombuffer(d,'<f',v*20,i).reshape(v,20))
+ i+=v*80+t*4
+body=np.concatenate(parts)
+terms=[]
+for sign in [1,-1]:
+ v=body[(body[:,1]<.17)&(body[:,0]*sign>0)]
+ weights=np.zeros((B,4))
+ for col in range(4):
+  np.add.at(weights,v[:,12+col].astype(int),np.c_[v[:,:3],np.ones(len(v))]*v[:,16+col,None]/len(v))
+ terms.append('+'.join(f'pose.get(row+{12*j+k})*{value:.10g}f' for (j,k),value in np.ndenumerate(weights) if abs(value)>1.e-9))
+src=Path('src/game/dhara')
+p=src/'Stage.java'
+s=p.read_text().replace(' void animate(Mesh m,Rig.Draw d){','''
+ float soleMean(boolean left,int row){return left?'''+terms[0]+':'+terms[1]+''';}
+ void animate(Mesh m,Rig.Draw d){''')
+s=s.replace('  pose.flip();glBindBuffer','''  if(d.index==0&&m.name.equals("travel")&&app.profile&&app.getIntent().getBooleanExtra("footCheck",false)){
+   String line="SOLE "+System.nanoTime()+" "+d.clip+" "+d.phase+" "+mix+" "+d.x+" "+d.z;
+   for(int foot=0;foot<2;foot++){
+    float x=soleMean(foot==0,0),y=soleMean(foot==0,4),z=soleMean(foot==0,8);
+    line+=" "+(model[12]+model[0]*x+model[4]*y+model[8]*z)+" "+(model[14]+model[2]*x+model[6]*y+model[10]*z);
+   }
+   Log.i("Dhara",line);
+  }
+  pose.flip();glBindBuffer''')
+assert 'SOLE ' in s
+p.write_text(s)
+p=src/'Match.java'
+s=p.read_text().replace(' void tick(float dt){',''' boolean footCheck;
+ void tick(float dt){
+  if(footCheck){
+   float t=time-2;
+   moveZ=t<0?0:t<2.8f?.37f:t<3.3f?0:t<7?1:0;
+   moveX=moveZ*.32f;
+   if(t>=7.6f&&t<7.6166f)hero.leap();
+  }''')
+p.write_text(s)
+p=src/'Hud.java'
+s=p.read_text().replace('  if(app.profile&&app.getIntent().getBooleanExtra("merchant",false)){','''  match.footCheck=app.profile&&app.getIntent().getBooleanExtra("footCheck",false);
+  if(app.profile&&app.getIntent().getBooleanExtra("merchant",false)){''')
+assert 'match.footCheck' in s
+p.write_text(s)

@@ -28,13 +28,20 @@ public class Round {
   Match g=new Match(b,17,0,1);
   Match.Unit a=g.units[1];a.z=g.hero.z+1;a.x=g.hero.x;
   g.yaw=0;g.fire=true;
-  g.tick(1f/60);assert g.feedback>0;
+  g.tick(1f/60);assert g.feedback==0;for(int n=0;n<12;n++)g.tick(1f/60);assert g.feedback>0;
   for(int j=0;j<200&&!g.over();j++)g.tick(1f/60);
   assert g.won()&&g.hero.kills==1;
   int wins=0,loss=0,kills=0;
   for(int bots:new int[]{5,15,30,79})for(int seed=0;seed<(bots==79?24:12);seed++){
    g=new Match(b,seed*4159+31,seed%3,bots);
-   Match.Unit h=g.hero;g.take(h,g.nearest(h,2.7f));
+   Match.Unit h=g.hero;
+   g.board();
+   for(int f=0;f<1200&&g.flight!=0;f++){
+    if(f==250+seed*5)g.exitFerry();
+    g.tick(1f/60);
+   }
+   assert g.flight==0&&g.landing(h.x,h.z);
+   g.take(h,g.nearest(h,2.7f));
    for(int tick=0;tick<340*60&&!g.over();tick++){
     if(seed!=0&&tick%8==0){
      float dx=g.cx-h.x-Math.min(180,g.radius*.68f),dz=g.cz-h.z;

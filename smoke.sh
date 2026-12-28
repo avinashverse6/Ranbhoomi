@@ -114,6 +114,22 @@ adb shell dumpsys SurfaceFlinger --timestats -clear -enable >/dev/null || true
 adb shell input tap 756 418
 await_event 'PAGE 2'
 sleep 2
+adb exec-out screencap -p >out/ferry.png
+adb shell input tap 840 377
+await_event CANOPY
+sleep 1
+adb exec-out screencap -p >out/glide.png
+adb shell input swipe 105 400 130 290 950
+await_event "LANDED alive=80"
+adb exec-out screencap -p >out/touchdown.png
+# Reset the QA route to the exact ground-start profile used by the paired run.
+adb shell am force-stop game.dhara
+adb logcat -c
+adb shell am start -W -n game.dhara/.Main --ez profile true
+await_event FRAME_OK
+adb shell input tap 756 418
+await_event 'PAGE 2'
+sleep 2
 adb exec-out screencap -p >out/match.png
 out/venv/bin/python pixels.py out/match.png
 adb shell dumpsys meminfo game.dhara | grep 'TOTAL' || true
@@ -167,11 +183,52 @@ for mode in gada loft;do
  adb exec-out screencap -p >out/$mode-camp.png
  adb shell input tap 756 418
  await_event 'PAGE 2'
- sleep 1
+ sleep 3
  adb exec-out screencap -p >out/$mode-game.png
  if [ "$mode" = loft ];then
   adb shell input swipe 105 401 105 260 1380
   sleep 1
   adb exec-out screencap -p >out/landing.png
+  await_event UPSTAIRS
  fi
+done
+
+# Each action receives the same stationary virtual rival. This is restricted
+# to the x86_64 profile entry. All taps go through the production HUD.
+for item in 1 2 3 0;do
+ adb shell am force-stop game.dhara
+ adb logcat -c
+ adb shell am start -W -n game.dhara/.Main --ez profile true --ei preview "$item" --ez target true
+ await_event FRAME_OK
+ adb shell input tap 756 418
+ await_event 'PAGE 2'
+ sleep 2
+ adb shell screenrecord --size 960x540 --bit-rate 3000000 --time-limit 5 /sdcard/item.mp4 >/dev/null 2>&1 &
+ capture=$!
+ sleep 1
+ adb shell input tap 882 352
+ await_event "PRIMARY $item"
+ await_event "IMPACT $item"
+ if [ "$item" = 1 ];then
+  sleep 1
+  adb logcat -c
+  adb shell input tap 781 245
+  await_event 'CAST true'
+  await_event 'IMPACT 1'
+ fi
+ wait "$capture"
+ adb pull /sdcard/item.mp4 "out/action-$item.mp4"
+done
+for ride in 0 1 2;do
+ adb shell am force-stop game.dhara
+ adb logcat -c
+ adb shell am start -W -n game.dhara/.Main --ez profile true --ei mount "$ride"
+ await_event FRAME_OK
+ adb shell input tap 756 418
+ await_event "RIDING true $ride"
+ await_event 'PAGE 2'
+ sleep 2
+ adb shell input swipe 91 395 93 253 1300
+ await_event MOVE_OK
+ adb exec-out screencap -p >out/ride-$ride.png
 done

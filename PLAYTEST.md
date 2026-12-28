@@ -1,0 +1,20 @@
+# Valley slice acceptance notes
+
+These are design references for an independent GLES game. Neither another game engine nor its source is bundled.
+
+## Art and traversal
+
+* The [Blender Studio bundle](https://mirror.blender.org/demo/asset-bundles/human-base-meshes/) is an authoring base. Inspect the fitted neck seam, brow occlusion and lip colour on-device at the camp camera. Check both character meshes and item pivots. See Provenance.md for the individual source checks.
+* [Poly Haven](https://polyhaven.com/license) provides the three grass meshes. [Mesh LOD](https://docs.godotengine.org/en/stable/tutorials/3d/mesh_lod.html) relates detail to screen coverage. Here distance and tier approximate it, with bounded nearby instances and sparse distant cover. Inspect the same Android route and compare SurfaceFlinger timing against the control.
+* [Character grounding](https://docs.godotengine.org/en/stable/classes/class_characterbody3d.html) motivates limiting height changes per substep. Verify 99 through passages and both directions on the 27 galleries. Check the elevated remedy, the wall at the upper doorway, and vehicle exclusion.
+
+## Controls and motion
+
+* [Android multi-touch](https://developer.android.com/develop/ui/views/touch-and-input/gestures/multi) distinguishes stable pointer IDs from indices. Assign one owner to the active action, release on pointer-up or cancel and preserve independent look and movement. [Android accessibility](https://developer.android.com/guide/topics/ui/accessibility/apps) recommends 48 dp. The game uses logical units, so physical target size needs device review.
+* [Animation blending](https://docs.godotengine.org/en/stable/tutorials/animation/animation_tree.html) describes filtering and one-shot fades. Keep leg tracks moving through upper-body clips. [Animation events](https://docs.unity3d.com/6000.0/Documentation/Manual/AnimationEventsOnImportedClips.html) inform separate wind-up and impact events. Apply feedback once per accepted action, cancel on swap, test the two spear actions separately and reject blocked targets.
+
+## Arrival and physics
+
+* [Path progress](https://docs.godotengine.org/en/stable/classes/class_pathfollow3d.html) informs the normalized route shared by the map marker and transport. Test early, late and automatic exits. Steer a descending canopy, find a clear landing, then enable ground controls. Verify all 80 units and a fresh flight after restart.
+* [Fixed timestep](https://gafferongames.com/post/fix_your_timestep/) and [simulation substeps](https://box2d.org/documentation/md_simulation.html) motivate a bounded accumulator and short movement sweeps. Compare input under grouped frames with regular updates. Check acceleration and braking, jump apex and landing, slope rejection, reduced water speed, bridges, walls, trunks, furnishings and three mounts. Fictional projectiles use timed visual arcs and visibility checks.
+* [Spring arm](https://docs.godotengine.org/en/stable/tutorials/3d/spring_arm.html) informs obstruction checks between character and camera. Inspect close indoor framing and recovery after exiting. Device thermal stability, touch comfort and true frame rate remain outside the software emulator test.

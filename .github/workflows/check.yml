@@ -27,6 +27,7 @@ jobs:
           javac -d out/tests src/game/dhara/{Match,Basin}.java test/*.java
           java -ea -cp out/tests game.dhara.Survey
           java -ea -cp out/tests game.dhara.Gallery
+          java -ea -cp out/tests game.dhara.Flight
           java -ea -cp out/tests game.dhara.Round
           java -ea -cp out/tests game.dhara.Crowd
           bash build.sh
@@ -50,7 +51,7 @@ jobs:
           path: |
             out/*.png
             out/*.txt
-            out/traverse.mp4
+            out/*.mp4
           retention-days: 7
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

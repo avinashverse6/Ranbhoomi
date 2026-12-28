@@ -133,3 +133,5 @@ Poly Haven [CC0](https://polyhaven.com/license) [Grass Medium 01](https://polyha
 ### Residential and caravan study
 
 district.py contains original joinery, rugs and stair geometry. Cloth, wood, hide, patina and mineral relief use the credited local Poly Haven assets. Bay coat grain is seeded original noise. Ride skeletons and sockets derive from the original project art. The larger Bell silhouette is an edit of the fictional visual prop, with the hand contact area unchanged.
+
+The Pushpak ferry, silk canopy, streak and timing curves are original visual game art authored in arrival.py, pack.py and mobile.py. They use no external media. The Cast variation derives from the project's original ReedReach animation.

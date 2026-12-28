@@ -435,6 +435,12 @@ def equipment(id):
  else:m.mesh(points,colors,indices)
  m.save('gear'+str(id))
 for i in range(8):equipment(i)
+import arrival
+arrival.build(Model)
+# A tapered amber streak marks the visual event until impact.
+streak=Model()
+streak.mesh([[0,y,0] if r==0 else [r*cos(t),y,r*sin(t)] for y,r in [(-.42,0),(.26,.028),(.46,0)] for t in np.arange(6)*pi/3],[255,188,71],[[i,(i+1)%6+6,i+6] for i in range(6)]+[[i+6,(i+1)%6+6,i+12] for i in range(6)])
+streak.save('Ash')
 # Soft ambient occlusion beneath dynamic subjects, separate from sunlight.
 m=Model();p=[];tri=[];rgba=[]
 for j,(rad,opacity) in enumerate([(.001,145),(.46,96),(.74,42),(1,0)]):

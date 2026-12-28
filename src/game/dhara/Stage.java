@@ -325,7 +325,11 @@ final class Stage implements GLSurfaceView.Renderer {
   if(d!=null){
    Matrix.translateM(model,0,d.x,d.y,-d.z);Matrix.rotateM(model,0,-d.yaw*57.29578f,0,1,0);Matrix.scaleM(model,0,d.scale,d.scale,d.scale);
    if(d.name.equals("shade")){model[1]=d.sx;model[9]=d.sz;}
-   if(d.index>=0&&d.flash>0)Matrix.rotateM(model,0,-6*d.flash,1,0,0);
+   if(d.missile)Matrix.rotateM(model,0,-90+27*(1-2*d.phase),1,0,0);
+   if(d.index>=0&&d.flash>0){
+    float pulse=(float)Math.sin(d.flash*Math.PI)*d.recoil;
+    Matrix.rotateM(model,0,-10*pulse,1,0,.3f);
+   }
    if(m.bones!=0)animate(m,d);
   }
   for(Part p:m.parts){
@@ -397,6 +401,7 @@ final class Stage implements GLSurfaceView.Renderer {
   // Even High uses the travel mesh for nearby opponents. Stage it,
   // together with distant skins, before starting the first encounter.
   if(!f.camp&&ready!=f.source){
+   if(f.source.flight!=0){ok&=want("Pushpak")!=null;ok&=want("Silk")!=null;}
    ok&=want("travel")!=null;
    for(String bot:Rig.bots)ok&=want(bot)!=null;
   }

@@ -60,6 +60,19 @@ final class Hud extends View {
   save();app.game=new Match(app.basin,app.profile?71:new Random().nextInt(),site,sizes[count]);enter(LOAD);
   Match match=app.game;
   match.hero.weapon=app.previewItem();
+  if(!app.profile||app.getIntent().getBooleanExtra("flight",false))match.board();
+  if(app.profile&&app.getIntent().getBooleanExtra("target",false)){
+   Match.Unit target=match.units[1];
+   target.x=target.tx=match.hero.x;target.z=target.tz=match.hero.z+1.9f;
+   target.think=90;match.yaw=0;
+  }
+  if(app.profile&&app.getIntent().hasExtra("mount")){
+   int ride=app.getIntent().getIntExtra("mount",0);
+   for(Match.Item p:match.loot)if(p.kind==7&&p.rank==ride){
+    match.hero.x=p.x;match.hero.z=p.z;match.take(match.hero,p);break;
+   }
+   android.util.Log.i("Dhara","RIDING "+match.hero.riding+" "+match.hero.mount);
+  }
   if(app.profile&&app.getIntent().getBooleanExtra("gallery",false)){
    Basin.Feature f=match.b.galleries.get(0);
    match.hero.x=f.X(-2.2f,-2.65f);match.hero.z=f.Z(-2.2f,-2.65f);
@@ -100,6 +113,17 @@ final class Hud extends View {
   }else if(s.startsWith("Heal")){
    box(-12,-12,24,24,0xc03a8277);
    line(0,-8,0,8,4,color);line(-8,0,8,0,4,color);
+  }else if(s.equals("Cast")||s.equals("Thrust")){
+   if(s.equals("Cast")){
+    canvas.drawArc(-19,-15,34,32,202,98,false,p);
+    line(-15,11,-6,11,2,color);line(-12,6,-6,6,2,color);
+   }
+   canvas.rotate(s.equals("Cast")?63:26);
+   line(0,-17,0,16,3,color);line(0,-17,-4,-8,3,color);line(0,-17,4,-8,3,color);
+   line(-4,-8,4,-8,2,color);
+  }else if(s.equals("Gada")){
+   canvas.rotate(40);dot(0,-8,8,color);line(0,0,0,16,4,color);
+   line(-4,14,4,14,3,color);line(0,-15,0,-1,2,color);
   }else if(s.equals("Strike")){
    canvas.rotate(43);mark.rewind();mark.moveTo(0,-18);mark.lineTo(-3.4f,-10);mark.lineTo(-2,7);mark.lineTo(2,7);mark.lineTo(3.4f,-10);mark.close();
    p.setStyle(Paint.Style.FILL);canvas.drawPath(mark,p);line(-8,7,8,7,3,color);line(0,7,0,15,3,color);dot(0,16,2,color);
@@ -158,6 +182,11 @@ final class Hud extends View {
     float[] location=Basin.sites[i];float a=u+location[0]*unit,b=v-location[1]*unit;
     box(a-33,b-8,66,16,INK);label(Basin.names[i],a,b,11,PAPER);
    }
+  }
+  if(g.flight!=0){
+   float dx=56*Match.sinf(g.routeYaw),dz=56*Match.cosf(g.routeYaw);
+   line(u+(g.pathX-dx)*unit,v-(g.pathZ-dz)*unit,u+(g.pathX+dx)*unit,v-(g.pathZ+dz)*unit,3,GOLD);
+   dot(u+g.pathX*unit,v-g.pathZ*unit,5,MINT);
   }
   float hx=u+h.x*unit,hz=v-h.z*unit;
   if(g.marked){float a=u+g.markX*unit,b=v-g.markZ*unit;line(hx,hz,a,b,2,GOLD);dot(a,b,5,GOLD);}
@@ -231,12 +260,37 @@ final class Hud extends View {
   }
   if(!draw&&hit(10,10,129,129)){enter(MAP);return;}
   if(button("Pause",W-93,14,78,46,false)){pause();return;}
+  if(g.flight!=0){
+   if(draw){
+    map(12,12,124,false);
+    box(C-145,18,290,62,INK);
+    label(g.flight==1?"PUSHPAK   /   "+Basin.names[site]:"GLIDE   /   "+(int)Math.ceil(g.alt)+" m",C,36,17,PAPER);
+    label(g.flight==1?"Auto exit in "+(int)Math.ceil(11.2-g.airTime)+" s":"Steer to a clear landing",C,61,14,MINT);
+   }
+   if(g.flight==1&&button("JUMP",left?35:W-203,347,168,72,true)){
+    g.exitFerry();android.util.Log.i("Dhara","CANOPY");return;
+   }
+   if(!draw){
+    if((left?W-tx:tx)<W*.38f&&ty>263&&move<0){move=finger;mx=tx;my=ty;}
+    else if(look<0){look=finger;lx=tx;ly=ty;}
+   }else if(g.flight==2){
+    float xx=move<0?(left?W-117:117):mx,yy=move<0?397:my;
+    dot(xx,yy,57,INK);dot(xx+g.moveX*45,yy-g.moveZ*45,20,PAPER);
+   }
+   return;
+  }
   if(button("Pack",W-177,14,78,46,false)){enter(BAG);return;}
   if(button(h.riding?"Riding  /  Exit":Match.names[h.weapon]+(h.weapon==3?"  "+h.arrows:"")+(h.other<0?"":"   /   Swap"),C-99,481,198,49,false)){
    if(h.riding)g.dismount();else h.swap();return;
   }
-  if(control(h.riding?"Exit":h.weapon==3?"Fire":"Strike",78,352,46,attack>=0)){
-   if(h.riding)g.dismount();else{attack=finger;g.fire=true;g.attack(h);}return;
+  if(h.weapon==1&&!h.riding){
+   if(control("Cast",179,245,34,h.toss&&h.attack>0)){
+    if(attack<0){g.attack(h,true);android.util.Log.i("Dhara","CAST "+h.toss+" "+h.attack);}return;
+   }
+   if(draw)label("Throw",left?179:W-179,289,13,PAPER);
+  }
+  if(control(h.riding?"Exit":h.weapon==3?"Fire":h.weapon==1?"Thrust":h.weapon==2?"Gada":"Strike",78,352,46,attack>=0)){
+   if(h.riding)g.dismount();else if(attack<0){attack=finger;g.fire=true;g.attack(h);if(app.profile)android.util.Log.i("Dhara","PRIMARY "+h.weapon+" "+h.attack);}return;
   }
   if(control("Aim",79,246,32,g.aim)){g.aim=!g.aim;return;}
   if(control("Jump",179,355,32,false)){h.leap();return;}
@@ -274,7 +328,7 @@ final class Hud extends View {
    label(h.heal>0?"Healing":h.riding?"Drag stick to drive":"No arrows  /  Swap weapon",C,406,13,GOLD);
   }
   if(g.fire||h.delay>0){
-   box(C-38,288,76,4,INK);box(C-38,288,76*(1-min(1,h.delay/Match.cooldown[h.weapon])),4,GOLD);
+   box(C-38,288,76,4,INK);box(C-38,288,76*(1-min(1,h.delay/h.recovery())),4,GOLD);
   }
   float x=move<0?(left?W-117:117):mx,y=move<0?397:my;
   dot(x,y,57,0x66091c28);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.4f);dot(x,y,56,0x82ffffff);
@@ -282,6 +336,7 @@ final class Hud extends View {
   line(C-8,270,C+8,270,2,PAPER);line(C,262,C,278,2,PAPER);
   if(g.feedback>0){
    float pulse=1-g.feedback/.22f;
+   label(g.eliminated?"OUT":Integer.toString(Math.round(h.amount)),C+35,230-pulse*19,20,g.eliminated?GOLD:PAPER);
    for(int i=0;i<7;i++){
     float a=i*2.39996f+.3f,r=14+pulse*(21+i*2);
     float sx=(float)cos(a),sy=(float)sin(a);

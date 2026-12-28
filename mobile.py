@@ -157,7 +157,7 @@ def model(path):
     crown=np.clip((pos[:,1]-.29)/.115,0,1)
     pos[:,[0,2]]*=1+.69*crown[:,None]
     pos[:,1]+=.47*np.maximum(0,pos[:,1]-.116)
-    tint[:,:3]*=1+.24*crown[:,None]
+    tint[:,:3]*=.9-.24*crown[:,None]
    parts=[pos,uv,tint,normal]
    if count:
     if 'skin' in node:
@@ -309,6 +309,19 @@ def model(path):
       shadows[row].append(((bones4*xyzw[:,None,None,:]).sum(3)*body[:,16:20,None]).sum(1))
     assert np.isfinite(pose).all();keys.append(pose.tobytes())
    clips.append(string(anim['name'])+pack(frames)+b''.join(keys))
+   if human and anim['name']=='ReedReach':
+    # Original one-shot release variation, inheriting the hand socket hierarchy.
+    take=np.frombuffer(b''.join(keys),'<f').reshape(frames,count,3,4).copy()
+    pivot=np.linalg.inv(inv[45])[:3,3]
+    group=list(range(45,70))+[76,77,78]
+    for j,q in enumerate(take):
+     beat=np.interp(j/(frames-1),[0,.21,.36,.65,1],[0,-.57,.44,.19,0])
+     c,s=np.cos(beat),np.sin(beat)
+     r=np.array([[c,-s,0],[s,c,0],[0,0,1]])
+     center=q[45]@np.r_[pivot,1]
+     q[group,:,3]=(q[group,:,3]-center)@r.T+center
+     q[group,:,:3]=r@q[group,:,:3]
+    clips.append(string('Cast')+pack(frames)+take.tobytes())
  if count:print(name,count,len(clips),total)
  (M/(name+'.mesh')).write_bytes(pack(count,len(clips),len(batches))+b''.join(clips)+b''.join(p[1] for p in sorted(batches,key=lambda p:p[0] in (1,5))))
 shadows=[[] for _ in range(4)]

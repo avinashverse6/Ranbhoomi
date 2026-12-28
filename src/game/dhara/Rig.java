@@ -201,7 +201,7 @@ final class Rig {
     return;
    }
    zoom+=((g.aim?1:0)-zoom)*(1-(float)exp(-dt*14));float field=h.riding?58:53;f.fov=field-(field-36)*zoom;
-   if(!h.riding)y-=.28f*(1-zoom);
+   if(!h.riding)y-=.47f*(1-zoom);
    float shoulder=h.riding?.46f:.46f+.20f*(1-zoom);
    float dx=f.dx,dz=f.dz,length=h.riding?6.8f-zoom*1.9f:2.87f-zoom*.92f;
    float back=length*Match.cosf(g.pitch),ox=-dx*back+shoulder*dz,oz=-dz*back-shoulder*dx,oy=length*Match.sinf(g.pitch),k=0;

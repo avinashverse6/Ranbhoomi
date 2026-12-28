@@ -176,6 +176,7 @@ final class Rig {
    }
    districts.add(f,h.x,h.z,hud.quality);
    if(!f.camp){
+    if(hud.app.profile&&hud.app.probe==18)f.add("Aura",h.x,g.b.floor(h.x,h.z),h.z,0,2.4f);
     if(g.wave>0)f.add("Aura",g.pulseX,g.pulseY,g.pulseZ,0,6-9*g.wave);
     int budget=26;
     for(Match.Item it:g.loot)if(it.live&&f.visible(it.x,it.z,it.kind==7?38:22)){

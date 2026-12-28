@@ -46,20 +46,25 @@ final class Stage implements GLSurfaceView.Renderer {
  static final String LAND="uniform sampler2D grass,soil,track,stone,shore;uniform int coast;void main(){vec3 m=texture(tex,st).rgb;vec2 p=world.xz;vec3 c=texture(grass,p*.16,-.38).rgb*vec3(.82,.89,.58);if((coast&4)!=0)c=mix(c,texture(soil,p*.17).rgb*vec3(.99,.77,.52),m.g);if((coast&2)!=0)c=mix(c,texture(stone,p*.13).rgb*.86,smoothstep(.02,.18,1.-slope));if((coast&1)!=0)c=mix(c,texture(shore,p*.22).rgb,1.-smoothstep(.1,2.1,world.y));if((coast&8)!=0)c=mix(c,texture(track,p*.20,-.32).rgb*vec3(1.13,.96,.74),m.r);result=vec4(mix(c*color.rgb*m.b*1.13,vec3(.76,.82,.86),fog),1.);}";
  // Sunlit dielectric GGX lobe over the existing diffuse lighting. No extra samples.
  static final String EARTH=
-  "uniform highp vec3 eye;uniform sampler2D grass,soil,track,stone,shore;uniform int coast;void main(){"+
+  "in vec2 lightTerms;uniform sampler2D grass,soil,track,stone,shore;uniform int coast;void main(){"+
   "vec3 m=texture(tex,st).rgb;vec2 p=world.xz;vec4 a=texture(grass,p*.16,-.38)*vec4(.82,.89,.58,1.);"+
   "if((coast&4)!=0)a=mix(a,texture(soil,p*.17)*vec4(.99,.77,.52,1.),m.g);"+
   "if((coast&2)!=0)a=mix(a,texture(stone,p*.13)*vec4(.86,.86,.86,1.),smoothstep(.02,.18,1.-slope));"+
   "if((coast&1)!=0)a=mix(a,texture(shore,p*.22),1.-smoothstep(.1,2.1,world.y));"+
   "if((coast&8)!=0)a=mix(a,texture(track,p*.20,-.32)*vec4(1.13,.96,.74,1.),m.r);"+
-  "vec3 v=normalize(eye-world),l=normalize(vec3(-.64,.67,.38)),h=normalize(l+v);"+
-  "vec3 n=normalize(cross(dFdx(world),dFdy(world)));if(n.y<0.)n=-n;"+
-  "float nv=max(.03,dot(n,v)),nl=max(0.,dot(n,l)),nh=max(0.,dot(n,h));"+
-  "float r=clamp(a.a,.32,.98),q=r*r*r*r,b=nh*nh*(q-1.)+1.;"+
-  "float k=(r+1.)*(r+1.)*.125;float fres=.04+.96*pow(clamp(1.-dot(v,h),0.,1.),5.);"+
-  "float spec=q*fres*nl/(12.56637*b*b*mix(nv,1.,k)*mix(nl,1.,k));"+
-  "vec3 c=a.rgb*color.rgb*1.13;vec3 lit=sqrt(c*c*.97+vec3(1.,.96,.88)*min(.095,spec));"+
+  "float q=a.a*a.a;q*=q;float b=lightTerms.x*(q-1.)+1.;"+
+  "float spec=min(.066,lightTerms.y*q/(b*b));"+
+  "vec3 c=a.rgb*color.rgb*1.13;vec3 lit=c+spec*vec3(1.,.96,.88);"+
   "result=vec4(mix(lit*m.b,vec3(.76,.82,.86),fog),1.);}";
+ // Interpolate smooth GGX geometry terms. Keep the material response per pixel.
+ static final String GROUND_VERTEX=
+  "vec3 viewDir=normalize(eye-world),sun=normalize(vec3(-.64,.67,.38)),halfDir=normalize(sun+viewDir);"+
+  "float nv=max(.03,dot(N,viewDir)),nl=max(0.,dot(N,sun)),nh=max(0.,dot(N,halfDir));"+
+  "float f0=.04+.96*pow(clamp(1.-dot(viewDir,halfDir),0.,1.),5.);"+
+  "lightTerms=vec2(nh*nh,f0*nl/(12.56637*mix(nv,1.,.36)*mix(nl,1.,.36)));"+
+  "color.rgb=mix(color.rgb,vec3(dot(color.rgb,vec3(.21,.72,.07))),.045);";
+ static final String HALO=
+  "void main(){float a=clamp(1.-abs(st.x-.5)*2.,0.,1.);result=vec4(1.,.64,.18,a*a*(1.-fog)*.62);}";
  static final String WATER=
   "uniform highp vec3 eye;void main(){vec3 v=normalize(eye-world);"+
   "float swell=.024*sin(world.x*1.7+world.z*3.1+sin(world.x*2.))+.015*sin(world.z*8.-world.x*4.);"+
@@ -74,7 +79,7 @@ final class Stage implements GLSurfaceView.Renderer {
   Program(boolean skin,boolean land,boolean solid,boolean group){this(skin,land,solid,group,null);}
   Program(boolean skin,boolean land,boolean solid,boolean group,String surface){
    id=glCreateProgram();
-   glAttachShader(id,shader(GL_VERTEX_SHADER,ATTR+(skin?SKIN:"")+(group?"uniform mat4 placements[24];":"")+"void main(){"+(group?"mat4 localModel=placements[gl_InstanceID];":"")+(skin&&!(app.profile&&app.probe==7)?BONE:"vec3 p=pos,n=normal;")+(skin?VS.replace("float a=.78","float a=.84").replace("gl_Position=vp*w;","float rim=1.-abs(dot(N,normalize(vec3(vp[0][3],vp[1][3],vp[2][3]))));color.rgb+=rim*rim*vec3(.093,.098,.108);gl_Position=vp*w;"):group?VS.replace("model","localModel"):VS)));
+   glAttachShader(id,shader(GL_VERTEX_SHADER,ATTR+(surface==EARTH?"uniform vec3 eye;out vec2 lightTerms;":"")+(skin?SKIN:"")+(group?"uniform mat4 placements[24];":"")+"void main(){"+(group?"mat4 localModel=placements[gl_InstanceID];":"")+(skin&&!(app.profile&&app.probe==7)?BONE:"vec3 p=pos,n=normal;")+(skin?VS.replace("float a=.78","float a=.84").replace("gl_Position=vp*w;","float rim=1.-abs(dot(N,normalize(vec3(vp[0][3],vp[1][3],vp[2][3]))));color.rgb+=rim*rim*vec3(.093,.098,.108);gl_Position=vp*w;"):group?VS.replace("model","localModel"):surface==EARTH?VS.replace("st=uv;","st=uv;"+GROUND_VERTEX):VS)));
    glAttachShader(id,shader(GL_FRAGMENT_SHADER,FS+(surface!=null?surface:land?(app.profile&&app.probe==6?"void main(){result=vec4(mix(color.rgb,vec3(.76,.82,.86),fog),1.);}":LAND):solid?"void main(){vec4 a=texture(tex,st);result=vec4(mix(a.rgb*color.rgb*dye,vec3(.76,.82,.86),fog),1.);}":SURFACE)));
    glLinkProgram(id);int[] ok=new int[1];glGetProgramiv(id,GL_LINK_STATUS,ok,0);
    if(ok[0]==0)throw new IllegalStateException(glGetProgramInfoLog(id));
@@ -85,7 +90,7 @@ final class Stage implements GLSurfaceView.Renderer {
   }
   int loc(String n){return glGetUniformLocation(id,n);}
  }
- Program opaque,basic,actor,land,active,grouped,earth,water;
+ Program opaque,basic,actor,land,active,grouped,earth,water,halo;
  static final String[] scans={"grass_ground","brown_mud_03","grass_path_2","rocky_terrain_02","ganges_river_pebbles"};
  static final class Clip {int frames;float[] keys;}
  static final class Image {int id,refs;}
@@ -324,6 +329,7 @@ final class Stage implements GLSurfaceView.Renderer {
   transfer=new TransferContext();
   backdrop=0;copyProgram=0;cacheValid=false;generation++;pending=null;known.clear();queued.clear();loading.clear();images.clear();meshes.clear();ready=null;active=null;
   earth=water=null;
+  halo=new Program(false,false,false,false,HALO);
   grouped=new Program(false,false,false,true);
   opaque=new Program(false,false,true);basic=new Program(false,false);actor=new Program(true,false);land=new Program(false,true);
   int[] id=new int[1];glGenBuffers(1,id,0);palette=id[0];glBindBuffer(GL_UNIFORM_BUFFER,palette);glBufferData(GL_UNIFORM_BUFFER,3840,null,GL_DYNAMIC_DRAW);glBindBufferBase(GL_UNIFORM_BUFFER,0,palette);
@@ -462,7 +468,7 @@ final class Stage implements GLSurfaceView.Renderer {
    if(d==null&&(terrain!=(p.kind==2)||foliage!=(p.kind==1)||p.kind!=4&&outside(p.box)))continue;
    if(d!=null&&p.flag!=0&&(p.flag==5?!d.heldArrow:d.item!=p.flag-1))continue;
    boolean premium=current.surfaces;
-   Program use=p.kind==7&&premium&&app.probe!=16?water:p.kind==2&&premium?earth:copies>1?grouped:m.bones>0?actor:p.kind==2?land:p.kind==0?opaque:basic;
+   Program use=p.kind==8?halo:p.kind==7&&premium&&app.probe!=16?water:p.kind==2&&premium?earth:copies>1?grouped:m.bones>0?actor:p.kind==2?land:p.kind==0?opaque:basic;
    if(use!=active){
     glUseProgram(use.id);active=use;glUniformMatrix4fv(use.projection,1,false,vp,0);
     if(use.eye>=0)glUniform3fv(use.eye,1,inverseCamera,12);
@@ -484,11 +490,13 @@ final class Stage implements GLSurfaceView.Renderer {
    }else glBindVertexArray(p.vao);
    if(p.kind==6)glUniform2f(use.tile,d.item,d.phase);
    if(p.kind==3||p.kind==6||p.kind==5){glEnable(GL_BLEND);glDepthMask(false);}
+   if(p.kind==8){glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE);glDepthMask(false);}
    if(copies>1){
     glDrawElementsInstanced(GL_TRIANGLES,p.count,GL_UNSIGNED_INT,p.indexOffset,copies);
     saved+=copies-1;
    }else glDrawElements(GL_TRIANGLES,p.count,GL_UNSIGNED_INT,p.indexOffset);
    draws++;triangles+=copies*p.count/3;
+   if(p.kind==8){glDepthMask(true);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);glDisable(GL_BLEND);}
    if(p.kind==3||p.kind==6||p.kind==5){glDepthMask(true);glDisable(GL_BLEND);}
   }
  }
@@ -650,7 +658,7 @@ final class Stage implements GLSurfaceView.Renderer {
    if(groupedAt[i]||hidden(d))continue;
    if(d.name.startsWith("Far"))farCount++;
    copies=1;
-   if(probe!=11&&m!=null&&d.name.startsWith("prop")){
+   if((f.quality==2||probe==11)&&m!=null&&d.name.startsWith("prop")){
     for(int j=i+1;j<f.count&&copies<24;j++){
      Rig.Draw other=f.list[j];
      if(!groupedAt[j]&&other.name.equals(d.name)&&!hidden(other)){

@@ -153,6 +153,18 @@ def model(path):
    v=np.column_stack(parts).astype('<f')
    assert np.isfinite(v).all() and idx.max()<size and len(idx)%3==0,(name,node.get("name"),size,idx.shape)
    batches.append((kind,flag,tex,v,idx));total+=len(idx)//3
+ if name=='Aura':
+  # Soft additive falloff in a small annulus around the pulse. No screen copy.
+  v=np.zeros((48*3,12),'<f');ids=[]
+  for i in range(48):
+   a=i*np.pi/24
+   for j,r in enumerate((.82,.96,1.10)):
+    k=i*3+j
+    v[k]=[r*np.sin(a),.17,r*np.cos(a),j*.5,0,1,1,1,1,0,1,0]
+    if j<2:
+     n=(k+3)%144
+     ids.extend([k,n,k+1,n,n+1,k+1])
+  batches.append((8,0,white,v,np.array(ids)))
  if name in ('courier','travel'):
   assert nodes[joints[16]]['name']=='spine02'
   with np.load('cast/adult.npz') as fitted:

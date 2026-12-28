@@ -27,10 +27,11 @@ adb shell wm size 540x960
 boot_avd
 # Two signed packages, one fresh emulator, identical route and scripted gesture.
 # Clear package data only on this ephemeral test AVD.
-for version in control Dhara;do
- timeout 160 adb install "out/$version.apk"
+for version in control Dhara flat;do
+ probe=0
+ if [ "$version" = flat ];then probe=19;else timeout 160 adb install "out/$version.apk";fi
  adb logcat -c
- timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true
+ timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ei probe "$probe"
  for j in {1..45};do if adb logcat -d -s Dhara|grep FRAME_OK;then break;fi;sleep 1;done
  adb logcat -d -s Dhara|grep FRAME_OK
  adb shell input tap 756 418
@@ -49,11 +50,12 @@ for version in control Dhara;do
  adb exec-out screencap -p >out/$version-arrival.png
  python3 frames.py out/$version-moving.txt
  adb shell am force-stop game.dhara
+ if [ "$version" = flat ];then adb shell pm clear game.dhara;continue;fi
  # Repeat with the same menu selections at Orchards. These taps are on
  # the launcher's normal site selector in both versions.
  adb shell pm clear game.dhara
  adb logcat -c
- timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true
+ timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ei probe "$probe"
  for j in {1..45};do if adb logcat -d -s Dhara|grep FRAME_OK;then break;fi;sleep 1;done
  adb logcat -d -s Dhara|grep FRAME_OK
  adb shell input tap 756 233

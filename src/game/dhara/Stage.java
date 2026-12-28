@@ -80,7 +80,7 @@ final class Stage implements GLSurfaceView.Renderer {
   Program(boolean skin,boolean land,boolean solid,boolean group,String surface){
    id=glCreateProgram();
    glAttachShader(id,shader(GL_VERTEX_SHADER,ATTR+(surface==EARTH?"uniform vec3 eye;out vec2 lightTerms;":"")+(skin?SKIN:"")+(group?"uniform mat4 placements[24];":"")+"void main(){"+(group?"mat4 localModel=placements[gl_InstanceID];":"")+(skin&&!(app.profile&&app.probe==7)?BONE:"vec3 p=pos,n=normal;")+(skin?VS.replace("float a=.78","float a=.84").replace("gl_Position=vp*w;","float rim=1.-abs(dot(N,normalize(vec3(vp[0][3],vp[1][3],vp[2][3]))));color.rgb+=rim*rim*vec3(.093,.098,.108);gl_Position=vp*w;"):group?VS.replace("model","localModel"):surface==EARTH?VS.replace("st=uv;","st=uv;"+GROUND_VERTEX):VS)));
-   glAttachShader(id,shader(GL_FRAGMENT_SHADER,FS+(surface!=null?surface:land?(app.profile&&app.probe==6?"void main(){result=vec4(mix(color.rgb,vec3(.76,.82,.86),fog),1.);}":LAND):solid?"void main(){vec4 a=texture(tex,st);result=vec4(mix(a.rgb*color.rgb*dye,vec3(.76,.82,.86),fog),1.);}":SURFACE)));
+   glAttachShader(id,shader(GL_FRAGMENT_SHADER,FS+(surface!=null?surface:land?(app.profile&&(app.probe==6||app.probe==19)?"void main(){result=vec4(mix(color.rgb,vec3(.76,.82,.86),fog),1.);}":LAND):solid?"void main(){vec4 a=texture(tex,st);result=vec4(mix(a.rgb*color.rgb*dye,vec3(.76,.82,.86),fog),1.);}":SURFACE)));
    glLinkProgram(id);int[] ok=new int[1];glGetProgramiv(id,GL_LINK_STATUS,ok,0);
    if(ok[0]==0)throw new IllegalStateException(glGetProgramInfoLog(id));
    glUseProgram(id);matrix=loc(group?"placements[0]":"model");projection=loc("vp");kind=loc("kind");dye=loc("dye");coast=loc("coast");tile=loc("tile");eye=loc("eye");
@@ -99,7 +99,7 @@ final class Stage implements GLSurfaceView.Renderer {
  int uploadBytes;
  static final class Part {int vao,kind,flag,count,vbo,ibo,vertexOffset,indexOffset;float[] box=new float[6];String texture;ByteBuffer vertices,indices;}
  static final class Mesh {
-  long fence;int polls;boolean staged;int token;String name;int bones,part,vertexBuffer,indexBuffer;ByteBuffer vertexData,indexData;Part[] parts;final HashMap<String,Clip> clips=new HashMap<>();
+  long fence;int polls;boolean staged,compact;int token;String name;int bones,part,vertexBuffer,indexBuffer;ByteBuffer vertexData,indexData;Part[] parts;final HashMap<String,Clip> clips=new HashMap<>();
   final HashSet<String> masks=new HashSet<>();final LinkedHashMap<String,Transfer> images=new LinkedHashMap<>();
  }
  final Map<String,Image> images=new HashMap<>();
@@ -149,15 +149,15 @@ final class Stage implements GLSurfaceView.Renderer {
   }
   // Pack the cell on the I/O worker. Preserve local indices, align each
   // vertex range to its stride and keep independent culling per part.
-  boolean cell=Character.isDigit(n.charAt(0));
+  boolean cell=m.compact=Character.isDigit(n.charAt(0));
   int vertexBytes=0,indexBytes=0;
   for(int i=0;i<m.parts.length;i++){
    Part p=m.parts[i]=new Part();p.kind=b.getInt();p.flag=b.getInt();int size=b.getInt();p.count=b.getInt();p.texture=string(b);for(int j=0;j<6;j++)p.box[j]=b.getFloat();
    if(cell){
     if(m.bones!=0)throw new IllegalStateException(n);
-    p.vertexOffset=b.position();b.position(b.position()+size*48);
-    p.indexOffset=b.position();b.position(b.position()+p.count*4);
-    vertexBytes+=size*48;indexBytes+=p.count*4;
+    p.vertexOffset=b.position();b.position(b.position()+size*32);
+    p.indexOffset=b.position();b.position(b.position()+p.count*2);
+    vertexBytes+=size*32;indexBytes+=p.count*2;
    }else{
     p.vertices=chunk(b,size*(m.bones>0?80:48));p.indices=chunk(b,p.count*4);
    }
@@ -171,7 +171,7 @@ final class Stage implements GLSurfaceView.Renderer {
    for(Part p:m.parts){
     int v=p.vertexOffset,i=p.indexOffset;
     p.vertexOffset=m.vertexData.position();p.indexOffset=m.indexData.position();
-    m.vertexData.put(b.array(),v,i-v);m.indexData.put(b.array(),i,p.count*4);
+    m.vertexData.put(b.array(),v,i-v);m.indexData.put(b.array(),i,p.count*2);
    }
    m.vertexData.flip();m.indexData.flip();
   }
@@ -483,9 +483,12 @@ final class Stage implements GLSurfaceView.Renderer {
     glBindVertexArray(p.vao);
     for(int a=0;a<(m.bones==0?4:6);a++)glEnableVertexAttribArray(a);
    glBindBuffer(GL_ARRAY_BUFFER,p.vbo);glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,p.ibo);
-   int stride=m.bones==0?48:80;
+   int stride=m.compact?32:m.bones==0?48:80;
    glVertexAttribPointer(0,3,GL_FLOAT,false,stride,p.vertexOffset);glVertexAttribPointer(1,2,GL_FLOAT,false,stride,p.vertexOffset+12);
-   glVertexAttribPointer(2,4,GL_FLOAT,false,stride,p.vertexOffset+20);glVertexAttribPointer(3,3,GL_FLOAT,false,stride,p.vertexOffset+36);
+   if(stride==32){
+    glVertexAttribPointer(2,4,GL_UNSIGNED_BYTE,true,stride,p.vertexOffset+20);
+    glVertexAttribPointer(3,3,GL_SHORT,true,stride,p.vertexOffset+24);
+   }else glVertexAttribPointer(2,4,GL_FLOAT,false,stride,p.vertexOffset+20);if(stride!=32)glVertexAttribPointer(3,3,GL_FLOAT,false,stride,p.vertexOffset+36);
    if(m.bones>0){glVertexAttribPointer(4,4,GL_FLOAT,false,stride,p.vertexOffset+48);glVertexAttribPointer(5,4,GL_FLOAT,false,stride,p.vertexOffset+64);}
    }else glBindVertexArray(p.vao);
    if(p.kind==6)glUniform2f(use.tile,d.item,d.phase);
@@ -494,7 +497,7 @@ final class Stage implements GLSurfaceView.Renderer {
    if(copies>1){
     glDrawElementsInstanced(GL_TRIANGLES,p.count,GL_UNSIGNED_INT,p.indexOffset,copies);
     saved+=copies-1;
-   }else glDrawElements(GL_TRIANGLES,p.count,GL_UNSIGNED_INT,p.indexOffset);
+   }else glDrawElements(GL_TRIANGLES,p.count,m.compact?GL_UNSIGNED_SHORT:GL_UNSIGNED_INT,p.indexOffset);
    draws++;triangles+=copies*p.count/3;
    if(p.kind==8){glDepthMask(true);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);glDisable(GL_BLEND);}
    if(p.kind==3||p.kind==6||p.kind==5){glDepthMask(true);glDisable(GL_BLEND);}

@@ -80,6 +80,26 @@ def parked(name,groups,pose):
   box=np.array([fixed[:,:3].min(0),fixed[:,:3].max(0)],'<f')
   parts.append(pack(kind,0,len(v),len(idx))+string(tex)+box.tobytes()+fixed.tobytes()+idx.astype('<I').tobytes())
  (M/('Park'+name+'.mesh')).write_bytes(pack(0,0,len(parts))+b''.join(parts))
+cell_bytes=[0,0,0]
+def pack_cell(part):
+ kind,flag,n,count,length=struct.unpack_from('<5I',part)
+ start=20+length+24
+ v=np.frombuffer(part,'<f',n*12,start).reshape(n,12)
+ idx=np.frombuffer(part,'<I',count,start+48*n)
+ assert idx.max()<n and len(part)==start+48*n+count*4
+ _,first,order=np.unique(v.view('V48').ravel(),return_index=True,return_inverse=True)
+ new=order.reshape(-1)[idx]
+ u=v[first]
+ assert len(u)<65536 and np.array_equal(u[new],v[idx])
+ assert u[:,5:9].min()>=0 and u[:,5:9].max()<=1
+ out=np.zeros((len(u),32),dtype=np.uint8)
+ out[:,:20]=np.ascontiguousarray(u[:,:5]).view('u1')
+ out[:,20:24]=np.rint(u[:,5:9]*255)
+ out[:,24:30]=np.rint(u[:,9:12]*32767).astype('<i2').view('u1')
+ assert np.abs(out[:,20:24]/255.-u[:,5:9]).max()<=.001961
+ assert np.abs(out[:,24:30].view('<i2')/32767.-u[:,9:12]).max()<=.000016
+ cell_bytes[0]+=48*n+4*count;cell_bytes[1]+=32*len(u)+2*count;cell_bytes[2]+=count//3
+ return pack(kind,flag,len(u),count)+part[16:start]+out.tobytes()+new.astype('<u2').tobytes()
 def model(path):
  name=path.stem
  if name in ['Court','Guard','Ranger','gear7']:return
@@ -353,11 +373,13 @@ def model(path):
   assert count==11 and 120<reduced<total*.8
   (M/('Far'+name+'.mesh')).write_bytes(pack(count,len(clips),len(far))+b''.join(clips)+b''.join(b for _,b in far))
   print('LOD',name,total,reduced)
+ if name.isdigit():batches=[(k,pack_cell(b)) for k,b in batches]
  if count:print(name,count,len(clips),total)
  (M/(name+'.mesh')).write_bytes(pack(count,len(clips),len(batches))+b''.join(clips)+b''.join(p[1] for p in sorted(batches,key=lambda p:p[0] in (1,5))))
 shadows=[[] for _ in range(4)]
 drops=[[] for _ in range(4)]
 for f in A.glob('*.glb'):model(f)
+print('Cell stream old, new, triangles',cell_bytes)
 for i,parts in enumerate(drops):
  assert parts
  (M/('pickup%d.mesh'%i)).write_bytes(pack(0,0,len(parts))+b''.join(parts))

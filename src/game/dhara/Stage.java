@@ -396,7 +396,14 @@ final class Stage implements GLSurfaceView.Renderer {
   uploadBytes=0;
   for(int i=0;i<8;i++){
    if(pending==null)pending=queued.poll();
-   if(pending==null||!upload(pending,start))break;
+   if(pending==null)break;
+   long before=app.profile?System.nanoTime():0;
+   boolean complete=upload(pending,start);
+   if(app.profile){
+    long cost=(System.nanoTime()-before)/1000;
+    if(cost>8000)Log.i("Dhara","STREAM "+pending.name+" us="+cost+" complete="+complete);
+   }
+   if(!complete)break;
    pending=null;if(budget(start))break;
   }
   long afterUpload=System.nanoTime();
@@ -432,21 +439,17 @@ final class Stage implements GLSurfaceView.Renderer {
    ok&=want("prop15")!=null;ok&=want("prop16")!=null;
    ok&=want("Glint")!=null;ok&=want("Aura")!=null;ok&=want("Suncrest")!=null;ok&=want("Ward")!=null;ok&=want("gear1")!=null;ok&=want("Ash")!=null;
    for(String bot:Rig.bots)ok&=want(bot)!=null;
+   // These non-cell meshes otherwise accumulate on first approach.
+   for(String name:Rig.pickups)ok&=want(name)!=null;
+   for(int i=0;i<Rig.gear.length;i++)if(i!=7)ok&=want(Rig.gear[i])!=null;
+   for(String name:Rig.parked)ok&=want(name)!=null;
+   for(String name:Rig.rides)ok&=want(name)!=null;
   }
   int size=0;
   for(int i=Math.max(0,x-1);i<=Math.min(19,x+1);i++)for(int j=Math.max(0,z-1);j<=Math.min(19,z+1);j++){
    Mesh m=want(Integer.toString(i+j*20));if(m!=null)region[size++]=m;else ok=false;
   }
   for(int i=0;i<f.count;i++)if(want(f.list[i].name)==null&&f.list[i].clip!=null)ok=false;
-  // Warm both sides of a visible mount transition without blocking play.
-  if(ok&&loading.size()<4)for(int i=0;i<f.count;i++){
-   Rig.Draw d=f.list[i];
-   if((d.x-f.hx)*(d.x-f.hx)+(d.z-f.hz)*(d.z-f.hz)>225)continue;
-   for(int k=0;k<Rig.rides.length;k++){
-    if(d.name.equals(Rig.parked[k]))want(Rig.rides[k]);
-    if(d.name.equals(Rig.rides[k]))want(Rig.parked[k]);
-   }
-  }
   if(ok&&loading.isEmpty()&&(ex!=0||ez!=0)){
    prefetch:for(int j=zmin;j<=zmax;j++)for(int i=xmin;i<=xmax;i++)
     if(want(Integer.toString(i+20*j))==null)break prefetch;

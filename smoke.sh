@@ -73,6 +73,8 @@ for version in control Dhara;do
  grep SAMPLE out/$version-trees.txt | tail -6
  adb exec-out screencap -p >out/$version-orchard.png
  python3 frames.py out/$version-orchard.txt
+ echo "Post-route memory $version"
+ adb shell dumpsys meminfo game.dhara | grep TOTAL || true
  adb shell am force-stop game.dhara
  adb shell 'p=$(pm path game.dhara | head -1 | cut -d: -f2); echo Installed-APK-bytes; stat -c %s "$p"; echo Installed-code-KiB; du -sk "$(dirname "$p")"' || true
  if [ "$version" = control ];then adb uninstall game.dhara;else adb shell pm clear game.dhara;fi

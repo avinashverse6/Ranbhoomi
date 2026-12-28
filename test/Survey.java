@@ -13,6 +13,13 @@ public class Survey {
    assert b.blocked(f.x+f.w*f.c,f.z+f.w*f.s,.38f);
   }
   assert homes==99;
+  for(int id=0;id<2;id++){
+   Match gate=new Match(b,71,0,1);Match.Unit walker=gate.units[id];
+   walker.x=-353.2f;walker.z=-193;
+   for(int n=0;n<90;n++)gate.walk(walker,0,-1,false,1f/60);
+   assert walker.z<-198:walker.z;
+   for(int side:new int[]{-1,1})assert b.blocked(-353.2f+side*2.7f,-196,.38f);
+  }
   int props=0,trunks=0;
   Match m=new Match(b,71,0,5);Match.Unit hero=m.hero;
   for(Basin.Feature f:unique){

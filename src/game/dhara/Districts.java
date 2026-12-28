@@ -31,13 +31,17 @@ final class Districts {
   int plants=5+q*4;
   int budget=q==0?16:q==1?24:40;
   for(Detail d:chosen)if(f.visible(d.x,d.z,47)){
+   if(d.name.equals("prop15")){
+    f.add(d.distance<144?"prop15":"prop16",d.x,d.y,d.z,d.yaw,d.size);
+    continue;
+   }
    boolean grass=d.name.equals("prop12")||d.name.equals("prop13")||d.name.equals("prop14");
    if(grass){
     if(d.distance>169+q*120||plants<=0)continue;
     plants--;
    }else if(budget>0)budget--;else continue;
    f.add(d.name,d.x,d.y,d.z,d.yaw,d.size);
-   if(budget==0&&plants==0)break;
+
   }
  }
 }

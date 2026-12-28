@@ -149,3 +149,20 @@ m013_opacity_color.tga d5b075decc3904150c0af6afabae65bd66ceb8a5c6b192e93557e094f
 m013_head_color.tga a3db4a4013f39b2e38f307588b5353398e08b6fa017f5e2554287be19f454789
 m013_body_color.tga 60aa05b5c4bca75696619faba64e9601eb8ad13911b0ae5c541ef420a830f268
 ```
+
+### Dyers Lane
+
+[CC0](https://polyhaven.com/license) from Poly Haven. [Modular fort](https://polyhaven.com/a/modular_fort_01) gate and two cropped-length wall sections, [painted cabinet](https://polyhaven.com/a/painted_wooden_cabinet) and [stump scan](https://polyhaven.com/a/tree_stump_01). Blender 4.3.2 exported transformed geometry and UVs from glTF with indexed 1K diffuse images supplied separately to the bake. Cabinet near and far geometry share one texture. The stump was reduced from 41,046 triangles to 451. No source scene, unused tower or external runtime download. SHA-256 of used inputs, after matching the original provider's MD5 values
+
+```
+829ac97d4c5c5672d3055d772e0ef4b545ad93cb4b639296f34e3ddf04cf9faf modular_fort_01.gltf
+fe5811560cf0471321fe6af08114f279a7f957412b8aa6e2c224112990760556 modular_fort_01_trim_diff_1k.jpg
+de86e71af4cd5b37006914a8e7ae7de59b245b73364317f1886285a6aa797f57 modular_fort_01.bin
+ce04543cdb10e05fe9c2cc08e9c118b16c1c717a07bcbfac9b99859465c8d1ed painted_wooden_cabinet.gltf
+1023d773d84c42f2709ec297247d90b0e2833e37241fbe852e2f33b41ae10cda painted_wooden_cabinet.bin
+2dbed9f9ec8e49fc2e87de8cd86e2029a80e9001b5102b4e47c7dfa913f34d89 painted_wooden_cabinet_diff_1k.jpg
+8bdefadca0688e9b3fd91b4d12f341918b0a3670c25537c18a777fa51bb90bea modular_fort_01_wall_diff_1k.jpg
+9c66ba87d693f35eb404acaa96e0eeff831c295b61a0a903795584cbcc3527c9 tree_stump_01.gltf
+b4d9ca70b3c908c4a638fbd6a23ed96c84055bbbf14cf44b89e31ad59fa21e0a tree_stump_01.bin
+781ebe420ac4d84f2e44b9e9937a596e3d5d90711d978a1392f8bf3771b5bf31 tree_stump_01_diff_1k.jpg
+```

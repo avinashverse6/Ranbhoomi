@@ -184,12 +184,13 @@ def model(path):
    # Bits describe whole-cell layers that contribute any colour.
    mask=Image.open(M/tex)
    flag=int(v[:,1].min()<2.1)+2*int(v[:,10].min()<.98)+4*int(mask.getextrema()[1][1]>0)+8*int(mask.getextrema()[0][1]>0)
-  if name.isdigit() and kind==0 and len(idx)>3900:
+  if name.isdigit() and kind in (0,1) and len(idx)>(3900 if kind==0 else 1600):
    # Split large shared building batches by spatial cluster. Keep crossing
    # triangles intact and use their actual bounds for conservative rejection.
    faces=idx.reshape(-1,3)
    centers=v[faces,:3].mean(1)
-   cells=np.floor(centers[:,0]/24)*4096+np.floor(centers[:,2]/24)
+   span=24 if kind==0 else 44
+   cells=np.floor(centers[:,0]/span)*4096+np.floor(centers[:,2]/span)
    for key in np.unique(cells):
     pts=v[faces[cells==key].ravel()]
     unique,order=np.unique(pts.view('V48').ravel(),return_inverse=True)

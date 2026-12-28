@@ -1,4 +1,5 @@
 """Bake portable Dhara mesh data into shared-texture glTF 2.0 cells and skinned cast."""
+import lane
 from pathlib import Path
 from math import *
 import numpy as np
@@ -33,7 +34,7 @@ def texture(name,size):
   if name.endswith('png'):image=sunlight.foliage(image)
   if name=='plastered_wall_03_Diffuse.jpg':
    a=np.array(image.convert('L'),float)
-   a=(a-a.mean())*1.54+182
+   a=(a-a.mean())*1.86+166
    image=Image.fromarray(np.clip(a[:,:,None]*[1.09,1.025,.93],0,255).astype('B'))
   if 'fabric' in name:
    image=ImageOps.grayscale(image).point(lambda x:182+.27*x).convert('RGB')
@@ -243,6 +244,7 @@ for ci in range(400):
   lo,hi=(np.stack([pts.min(0),pts.max(0)])//100).astype(int).clip(0,19)
   for j in range(lo[1],hi[1]+1):
    for k in range(lo[0],hi[0]+1):cast[j*20+k].append(tuple(((pts-[100*k,100*j])*4).astype(int).ravel().tolist()))
+additions=lane.build(Model,A,textures,objects,cast,ground)
 def cell(i):
  m=Model();ix=i%20;iz=i//20
  Z,X=np.mgrid[iz*25:iz*25+26,ix*25:ix*25+26].reshape(2,-1)
@@ -259,6 +261,7 @@ def cell(i):
   m.mesh(water,[51,125,133],[0,1,2,1,3,2])
  district.houses(m,objects[i])
  district.upstairs(m,objects[i])
+ for pts,rgb,uv,tex in additions[i]:m.mesh(pts,rgb,None,uv,tex)
  faces=faceData[i]
  for mask,tex in [(faces['color'][:,3]<94,'sandstone_blocks_05.jpg'),(faces['color'][:,3]==96,'red_sandstone_wall.jpg'),(faces['color'][:,3]==115,'plastered_wall_03_Diffuse.jpg'),(faces['color'][:,3]>=120,'wood_table_001.jpg')]:
   if not mask.any():continue
@@ -274,7 +277,11 @@ def cell(i):
    # Tile courses follow the high-to-low fall of each roof.
    major=(np.abs(np.cross(b-a,c-a)[:,0])>np.abs(np.cross(b-a,c-a)[:,2]))[:,None]
    uv=np.stack((np.where(major,pts[:,:,2],pts[:,:,0]),-pts[:,:,1]*2.35),2)
-  if tex.startswith('plaster'):
+  if tex.startswith('plaster') and i in (145,146,165,166,167):
+   # Lime and earth colour variations on the same surveyed walls.
+   tone=([235,212,174],[222,171,131],[201,215,187])[i%3]
+   color=color*.21+np.asarray(tone)*.88
+  elif tex.startswith('plaster'):
    color=np.clip(color*.44+([149,146,136],[152,131,119],[134,147,144],[164,148,115])[i%4],0,255)
 
   if tex.startswith('wood'):color=color*.62+[118,107,91]

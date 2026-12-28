@@ -73,6 +73,13 @@ final class Hud extends View {
    }
    android.util.Log.i("Dhara","RIDING "+match.hero.riding+" "+match.hero.mount);
   }
+  if(app.profile&&app.getIntent().getBooleanExtra("merchant",false)){
+   for(Basin.Feature f:match.b.galleries)if(Math.abs(f.x+384.84f)<.2f&&Math.abs(f.z+216.79f)<.2f){
+    match.hero.x=f.X(-3.8f,-1.6f);match.hero.z=f.Z(-3.8f,-1.6f);
+    match.yaw=(float)Math.atan2(-f.s-.63f*f.c,f.c-.63f*f.s);
+    android.util.Log.i("Dhara","MERCHANT_ROOM");
+   }
+  }
   if(app.profile&&app.getIntent().getBooleanExtra("gallery",false)){
    Basin.Feature f=match.b.galleries.get(0);
    match.hero.x=f.X(-2.2f,-2.65f);match.hero.z=f.Z(-2.2f,-2.65f);

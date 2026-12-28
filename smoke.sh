@@ -31,7 +31,8 @@ for version in control Dhara;do
  adb shell input tap 756 418
  for j in {1..45};do if adb logcat -d -s Dhara|grep 'PAGE 2';then break;fi;sleep 1;done
  adb logcat -d -s Dhara|grep 'PAGE 2'
- sleep 3
+ sleep 5
+ adb exec-out screencap -p >out/$version-approach.png
  adb shell dumpsys SurfaceFlinger --timestats -clear -enable >/dev/null
  adb shell input swipe 105 401 143 284 5900
  adb shell dumpsys SurfaceFlinger --timestats -dump >out/$version-moving.txt
@@ -42,12 +43,36 @@ for version in control Dhara;do
  adb exec-out screencap -p >out/$version-arrival.png
  python3 frames.py out/$version-moving.txt
  adb shell am force-stop game.dhara
+ # Repeat with the same menu selections at Orchards. These taps are on
+ # the launcher's normal site selector in both versions.
+ adb shell pm clear game.dhara
+ adb logcat -c
+ adb shell am start -W -n game.dhara/.Main --ez profile true
+ for j in {1..45};do if adb logcat -d -s Dhara|grep FRAME_OK;then break;fi;sleep 1;done
+ adb logcat -d -s Dhara|grep FRAME_OK
+ adb shell input tap 756 233
+ adb shell input tap 756 233
+ sleep 1
+ adb exec-out screencap -p >out/$version-site.png
+ adb shell input tap 756 418
+ for j in {1..45};do if adb logcat -d -s Dhara|grep 'PAGE 2';then break;fi;sleep 1;done
+ adb logcat -d -s Dhara|grep 'PAGE 2'
+ sleep 5
+ adb shell dumpsys SurfaceFlinger --timestats -clear -enable >/dev/null
+ adb shell input swipe 105 401 105 265 5900
+ adb shell dumpsys SurfaceFlinger --timestats -dump >out/$version-orchard.txt
+ adb shell dumpsys SurfaceFlinger --timestats -disable >/dev/null
+ adb logcat -d -s Dhara >out/$version-trees.txt
+ grep MOVE_OK out/$version-trees.txt
+ adb exec-out screencap -p >out/$version-orchard.png
+ python3 frames.py out/$version-orchard.txt
+ adb shell am force-stop game.dhara
  if [ "$version" = control ];then adb uninstall game.dhara;else adb shell pm clear game.dhara;fi
 done
 # Same seed and camera, 324-line reference then 450-line Low.
-for variant in reference light medium high noActors noProps redraw;do
+for variant in reference light medium high redraw noLand noBuildings;do
  probe=0
- case "$variant" in noActors) probe=1;; noProps) probe=2;; redraw) probe=3;; esac
+ case "$variant" in noActors) probe=1;; noProps) probe=2;; redraw) probe=3;; noLand) probe=4;; noBuildings) probe=5;; esac
  tier=0
  if [ "$variant" = medium ];then tier=1;fi
  if [ "$variant" = high ];then tier=2;adb shell wm size 800x1280;sleep 1;fi
@@ -174,18 +199,21 @@ adb exec-out screencap -p >out/reset.png
 out/venv/bin/python pixels.py out/reset.png
 
 # Exercise the same meshes in the lobby and in the live match.
-for mode in gada loft;do
+for mode in gada loft merchant;do
  adb shell am force-stop game.dhara
  adb logcat -c
+ merchant=false
+ if [ "$mode" = merchant ];then merchant=true;fi
  loft=false
  if [ "$mode" = loft ];then loft=true;fi
- adb shell am start -W -n game.dhara/.Main --ez profile true --ei tier 1 --ei preview 2 --ez gallery "$loft"
+ adb shell am start -W -n game.dhara/.Main --ez profile true --ei tier 1 --ei preview 2 --ez gallery "$loft" --ez merchant "$merchant"
  await_event FRAME_OK
  sleep 2
  adb exec-out screencap -p >out/$mode-camp.png
  adb shell input tap 756 418
  await_event 'PAGE 2'
- sleep 5
+ if [ "$merchant" = true ];then await_event MERCHANT_ROOM;fi
+ sleep 6
  adb exec-out screencap -p >out/$mode-game.png
  if [ "$mode" = loft ];then
   adb shell input swipe 105 401 105 260 1380

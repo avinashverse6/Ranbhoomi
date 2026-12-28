@@ -413,6 +413,7 @@ final class Stage implements GLSurfaceView.Renderer {
    if(f.source.flight!=0){ok&=want("Pushpak")!=null;ok&=want("Silk")!=null;}
    ok&=want("travel")!=null;
    ok&=want("prop12")!=null;ok&=want("prop13")!=null;ok&=want("prop14")!=null;
+   ok&=want("prop15")!=null;ok&=want("prop16")!=null;
    ok&=want("gear1")!=null;ok&=want("Ash")!=null;
    for(String bot:Rig.bots)ok&=want(bot)!=null;
   }
@@ -445,13 +446,17 @@ final class Stage implements GLSurfaceView.Renderer {
   }else if(++still==4)initBackdrop();
   boolean record=still>=4&&backdrop!=0&&!cacheValid;
   int probe=app.profile&&!f.camp?app.probe:0;
-  if(probe==3){cacheValid=false;record=false;}
+  if(probe>=3){cacheValid=false;record=false;}
   if(record){glBindFramebuffer(GL_FRAMEBUFFER,backdrop);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);}
   if(!cacheValid){
   Matrix.multiplyMM(vp,0,projection,0,f.view,0);planes();
-  for(int i=0;i<size;i++)draw(region[i],null,false);
-  for(int i=0;i<size;i++)draw(region[i],null,false,true);
-  for(int i=0;i<size;i++)draw(region[i],null,true);
+  // Submit the current tile first to reject occluded fragments in neighbours.
+  for(int i=1;i<size;i++)if(region[i].name.equals(Integer.toString(f.tile))){
+   Mesh tmp=region[0];region[0]=region[i];region[i]=tmp;break;
+  }
+  if(probe!=5)for(int i=0;i<size;i++)draw(region[i],null,false);
+  if(probe!=4)for(int i=0;i<size;i++)draw(region[i],null,false,true);
+  if(probe!=5)for(int i=0;i<size;i++)draw(region[i],null,true);
   // Opaque solids can reject expensive terrain fragments early. Fill only
   // uncovered depth with sky, then restore world transforms for actors.
   Mesh sky=meshes.get("dawn");

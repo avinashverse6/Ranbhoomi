@@ -12,7 +12,9 @@ if [ ! -f "$ANDROID_AVD_HOME/dhara.ini" ]; then
 fi
 "$ANDROID_HOME/emulator/emulator" -list-avds | grep dhara
 sudo chown "$(id -u)" /dev/kvm
-"$ANDROID_HOME/emulator/emulator" -avd dhara -no-window -gpu swangle -no-audio -no-snapshot -no-boot-anim -cores 2 -memory 3072 >out/boot.log 2>&1 &
+boot_avd(){
+"$ANDROID_HOME/emulator/emulator" -avd dhara -no-window -gpu swangle -no-audio -no-snapshot -no-boot-anim -cores 2 -memory 3072 >>out/boot.log 2>&1 &
+avd_pid=$!
 trap 'tail -35 out/boot.log; timeout 10 adb logcat -d -s Dhara AndroidRuntime Filament DEBUG | tail -140; timeout 10 adb emu kill' EXIT
 adb start-server
 for i in {1..50}; do if adb devices | grep -q emulator;then break;fi; sleep 1;done
@@ -20,6 +22,9 @@ timeout 45 adb wait-for-device
 for i in {1..100};do [ "$(timeout 5 adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break;sleep 2;done
 timeout 10 adb shell input keyevent 82
 adb shell wm size 540x960
+
+}
+boot_avd
 # Two signed packages, one fresh emulator, identical route and scripted gesture.
 # Clear package data only on this ephemeral test AVD.
 for version in control Dhara;do
@@ -39,6 +44,7 @@ for version in control Dhara;do
  adb shell dumpsys SurfaceFlinger --timestats -disable >/dev/null
  adb logcat -d -s Dhara >out/$version-route.txt
  grep MOVE_OK out/$version-route.txt
+ grep SAMPLE out/$version-route.txt | tail -6
  grep 'CELL_CHANGE cached=true' out/$version-route.txt
  adb exec-out screencap -p >out/$version-arrival.png
  python3 frames.py out/$version-moving.txt
@@ -64,6 +70,7 @@ for version in control Dhara;do
  adb shell dumpsys SurfaceFlinger --timestats -disable >/dev/null
  adb logcat -d -s Dhara >out/$version-trees.txt
  grep MOVE_OK out/$version-trees.txt
+ grep SAMPLE out/$version-trees.txt | tail -6
  adb exec-out screencap -p >out/$version-orchard.png
  python3 frames.py out/$version-orchard.txt
  adb shell am force-stop game.dhara
@@ -223,6 +230,12 @@ for mode in gada loft merchant;do
  fi
 done
 
+# Separate the video probes from the long profiling session on the CI AVD.
+adb shell am force-stop game.dhara
+timeout 12 adb emu kill
+wait "$avd_pid" || true
+boot_avd
+adb shell pm path game.dhara | grep package:
 # Each action receives the same stationary virtual rival. This is restricted
 # to the x86_64 profile entry. All taps go through the production HUD.
 for item in 1 2 3 0;do

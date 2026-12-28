@@ -30,7 +30,10 @@ def build(Model,A,textures,objects,cast,ground):
    u,v=l-cen[0],b-cen[2]
    if key in ('gate','wall'):
     u,v=v,u
-    if key=='wall':u=u*.32
+    if key=='wall':
+     u=u*.32
+     t=np.where(t<=7.03,t*.39,2.7417+(t-7.03)*.77)
+    else:t=np.where(t<4.4,t,4.4+(t-4.4)*.62)
     tex=['wall','trim'][int(k[-1])]
    else:tex=key
    X=x+cos(a)*u-sin(a)*v;Z=z+sin(a)*u+cos(a)*v
@@ -50,6 +53,20 @@ def build(Model,A,textures,objects,cast,ground):
   block(X+side*2.69,Z,15,1.02,1.33)
   place('wall',X+side*6.05,Z,14.94)
   block(X+side*6.05,Z,15,2.38,1.28)
+ # Indigo and madder trade colours folded over the outer piers.
+ cloth=[];tints=[];uv=[]
+ for side in (-1,1):
+  for face in (-1,1):
+   for j in range(10):
+    for row in range(6):
+     for du,dv in ((0,0),(1,0),(1,1),(0,0),(1,1),(0,1)):
+      u=(j+du)/10;v=(row+dv)/6
+      cloth.append((X+side*(2.07+1.15*u),20.46-v*(3.62-.38*abs(2*u-1)),
+                    -Z-face*(1.365+.042*sin(18*u+v)+.14*v*v)))
+      tint=[251,193,97] if j in (0,9) or row in (0,4) else [57,134,149] if side<0 else [191,73,47]
+      tints.append(np.array(tint)*(.86+.14*cos(u*18+v)))
+      uv.append((u,.5*v))
+ cells[166].append((np.array(cloth),tints,uv,'fabric_pattern_07_col_1.jpg'))
  for x,z in [(-343,-191),(-338,-199),(-371,-180),(-332,-189),(-361,-165),(-378,-188)]:
   y=ground[round((z+1000)/4),round((x+1000)/4)]
   place('stump',x,z,y,abs(x)%6)

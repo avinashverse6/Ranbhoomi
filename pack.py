@@ -245,6 +245,26 @@ for ci in range(400):
   for j in range(lo[1],hi[1]+1):
    for k in range(lo[0],hi[0]+1):cast[j*20+k].append(tuple(((pts-[100*k,100*j])*4).astype(int).ravel().tolist()))
 additions=lane.build(Model,A,textures,objects,cast,ground)
+# Exact foliage texels stay in the same world positions. Trim only transparent
+# margins, allowing extra room for filtering on smaller mip levels.
+def foliage_outline(tex):
+ alpha=np.array(Image.open(D/tex).convert('RGBA'))[:,:,3]
+ h,w=alpha.shape
+ y,x=np.where(alpha>12)
+ v=(y+.5)/h;u=(x+.5)/w
+ cuts=np.linspace(max(0,v.min()-.035),min(1,v.max()+.035),5 if tex=='Canopy.png' else 3)
+ left=[];right=[]
+ for i,t in enumerate(cuts):
+  region=u[(v>=cuts[max(i-1,0)])&(v<=cuts[min(i+1,len(cuts)-1)])]
+  left.append(max(0,region.min()-.032));right.append(min(1,region.max()+.032))
+ assert np.all((u>=np.interp(v,cuts,left))&(u<=np.interp(v,cuts,right)))
+ pts=[]
+ for i in range(len(cuts)-1):
+  for side,j in [(left,i+1),(right,i+1),(left,i),(right,i+1),(right,i),(left,i)]:
+   pts.append((2*side[j]-1,1-cuts[j]))
+ print('Foliage area',tex,round(float(np.sum(np.diff(cuts)*((np.subtract(right,left)[1:]+np.subtract(right,left)[:-1])*.5))),3))
+ return pts
+outline={t:foliage_outline(t) for t in ('Canopy.png','Thicket.png','Tuft.png')}
 def cell(i):
  m=Model();ix=i%20;iz=i//20
  Z,X=np.mgrid[iz*25:iz*25+26,ix*25:ix*25+26].reshape(2,-1)
@@ -301,7 +321,7 @@ def cell(i):
    if k==0:
     w*=.79+.18*sin(a*9+x);h*=.90+.13*cos(z)
    for ang in ([a,a+pi/3,a+2*pi/3] if k==0 else [a,a+pi/2]):
-    for side,top in [(-1,0),(1,0),(-1,1),(1,0),(1,1),(-1,1)]:
+    for side,top in outline[tex]:
      pts.append([x+side*w*cos(ang),y+(h+.24)*top,-z+side*w*sin(ang)])
      uv.append([(side+1)/2,1-top]);rgb.append([255,201,109] if k==4 else [216+28*sin(x),235+18*cos(z),201+40*cos(x)])
   if pts:

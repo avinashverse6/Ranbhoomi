@@ -30,7 +30,7 @@ boot_avd
 for version in control Dhara;do
  timeout 160 adb install "out/$version.apk"
  adb logcat -c
- adb shell am start -W -n game.dhara/.Main --ez profile true
+ timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true
  for j in {1..45};do if adb logcat -d -s Dhara|grep FRAME_OK;then break;fi;sleep 1;done
  adb logcat -d -s Dhara|grep FRAME_OK
  adb shell input tap 756 418
@@ -53,7 +53,7 @@ for version in control Dhara;do
  # the launcher's normal site selector in both versions.
  adb shell pm clear game.dhara
  adb logcat -c
- adb shell am start -W -n game.dhara/.Main --ez profile true
+ timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true
  for j in {1..45};do if adb logcat -d -s Dhara|grep FRAME_OK;then break;fi;sleep 1;done
  adb logcat -d -s Dhara|grep FRAME_OK
  adb shell input tap 756 233
@@ -91,7 +91,7 @@ for variant in reference light medium high redraw instanced crowdFull crowdFar f
  adb logcat -c
  ref=false
  if [ "$variant" = reference ];then ref=true;fi
- adb shell am start -W -n game.dhara/.Main --ez profile true --ei tier "$tier" --ez reference "$ref" --ei probe "$probe"
+ timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ei tier "$tier" --ez reference "$ref" --ei probe "$probe"
  for step in {1..60};do
   if adb logcat -d -s Dhara | grep FRAME_OK;then break;fi
   sleep 1
@@ -132,7 +132,7 @@ for i in 1 2;do
  sleep 2
 done
 adb logcat -c
-adb shell am start -W -n game.dhara/.Main
+timeout -k 5 60 adb shell am start -W -n game.dhara/.Main
 await_event(){
  for j in {1..60};do
   if adb logcat -d -s Filament AndroidRuntime | grep -E "reason:|FATAL EXCEPTION";then exit 1;fi
@@ -162,7 +162,7 @@ adb exec-out screencap -p >out/touchdown.png
 # Reset the QA route to the exact ground-start profile used by the paired run.
 adb shell am force-stop game.dhara
 adb logcat -c
-adb shell am start -W -n game.dhara/.Main --ez profile true
+timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true
 await_event FRAME_OK
 adb shell input tap 756 418
 await_event 'PAGE 2'
@@ -216,7 +216,7 @@ for mode in gada loft merchant;do
  if [ "$mode" = merchant ];then merchant=true;fi
  loft=false
  if [ "$mode" = loft ];then loft=true;fi
- adb shell am start -W -n game.dhara/.Main --ez profile true --ei tier 1 --ei preview 2 --ez gallery "$loft" --ez merchant "$merchant"
+ timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ei tier 1 --ei preview 2 --ez gallery "$loft" --ez merchant "$merchant"
  await_event FRAME_OK
  sleep 2
  adb exec-out screencap -p >out/$mode-camp.png
@@ -245,7 +245,7 @@ adb shell pm path game.dhara | grep package:
 for item in 1 2 3 0;do
  adb shell am force-stop game.dhara
  adb logcat -c
- adb shell am start -W -n game.dhara/.Main --ez profile true --ei preview "$item" --ez target true
+ timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ei preview "$item" --ez target true
  await_event FRAME_OK
  adb shell input tap 756 418
  await_event 'PAGE 2'
@@ -269,7 +269,7 @@ done
 for ride in 0 1 2;do
  adb shell am force-stop game.dhara
  adb logcat -c
- adb shell am start -W -n game.dhara/.Main --ez profile true --ei mount "$ride"
+ timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ei mount "$ride"
  await_event FRAME_OK
  adb shell input tap 756 418
  await_event "RIDING true $ride"

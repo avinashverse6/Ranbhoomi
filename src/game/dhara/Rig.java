@@ -208,10 +208,13 @@ final class Rig {
     if((h.level>0&&g.b.gallery(x,z)==null)||g.b.blocked(x,z,.13f)||g.b.floor(x,z)+.16f>y+t*oy)break;
     k=t;
    }
-   if(k<.32f)y+=.25f*(1-k/.32f);
+   // When a stairwell collapses the boom, bring the lens over the pack.
+   float narrow=h.riding?0:max(0,1-min(k,arm)/.45f);
+   y+=.89f*narrow;
+   f.fov+=8*narrow*(1-zoom);
    arm=k<arm?k:arm+(k-arm)*(1-(float)exp(-7*dt));
    float x=h.x+arm*ox,z=h.z+arm*oz;
-   Matrix.setLookAtM(f.view,0,x,y+arm*oy,-z,x+dx,y+arm*oy-(float)tan(g.pitch),-z-dz,0,1,0);
+   Matrix.setLookAtM(f.view,0,x,y+arm*oy,-z,x+dx,y+arm*oy-(float)tan(g.pitch)-.28f*narrow*(1-zoom),-z-dz,0,1,0);
   }
  }
 }

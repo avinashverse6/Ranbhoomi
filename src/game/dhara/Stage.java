@@ -62,7 +62,7 @@ final class Stage implements GLSurfaceView.Renderer {
   "result=vec4(mix(lit*m.b,vec3(.76,.82,.86),fog),1.);}";
  static final String WATER=
   "uniform highp vec3 eye;void main(){vec3 v=normalize(eye-world);"+
-  "float swell=.035*sin(world.z*4.+sin(world.x*2.))+.016*sin(world.z*18.+world.x*3.);"+
+  "float swell=.024*sin(world.x*1.7+world.z*3.1+sin(world.x*2.))+.015*sin(world.z*8.-world.x*4.);"+
   "float f=pow(1.-clamp(v.y+swell,0.,1.),4.);"+
   "vec3 c=mix(vec3(.115,.35,.372),vec3(.70,.79,.84),.12+.73*f);"+
   "result=vec4(mix(c,vec3(.76,.82,.86),fog),1.);}";

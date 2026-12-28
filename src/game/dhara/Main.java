@@ -56,6 +56,7 @@ public final class Main extends Activity implements Choreographer.FrameCallback 
    float before=game.feedback,level=game.hero.level;int prior=game.flight;game.accum+=dt;
    while(game.accum>=1f/60){if(profile&&probe>=3&&game.time>=2){game.accum=0;break;}game.tick(1f/60);game.accum-=1f/60;steps++;}
    if(profile&&game.feedback>before)android.util.Log.i("Dhara","IMPACT "+game.hero.weapon);
+   if(profile&&level!=game.hero.level&&getIntent().getBooleanExtra("gallery",false))android.util.Log.i("Dhara","STAIR_HEIGHT "+game.hero.level);
    if(profile&&game.hero.level>=3.19f&&level<3.19f)android.util.Log.i("Dhara","UPSTAIRS");
    if(prior!=0&&game.flight==0){hud.clear();android.util.Log.i("Dhara","LANDED alive="+game.alive);}
    if(game.over())hud.result();

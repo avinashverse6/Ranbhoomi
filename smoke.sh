@@ -226,9 +226,10 @@ for mode in gada loft merchant;do
  sleep 6
  adb exec-out screencap -p >out/$mode-game.png
  if [ "$mode" = loft ];then
-  adb shell input swipe 105 401 105 260 1380
+  adb shell input swipe 105 401 105 260 1950
   sleep 1
   adb exec-out screencap -p >out/landing.png
+  adb logcat -d -s Dhara | grep STAIR_HEIGHT | tail -6 || true
   await_event UPSTAIRS
  fi
 done

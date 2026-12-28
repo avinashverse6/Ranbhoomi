@@ -78,6 +78,7 @@ class Model:
   attrib=dict(POSITION=self.acc(v),NORMAL=self.acc(n),COLOR_0=color)
   pbr=dict(metallicFactor=0,roughnessFactor=.88)
   mat=dict(doubleSided=True,pbrMetallicRoughness=pbr)
+  if tex=="wall.jpg":mat["name"]="FortFace"
   if tex:
    if isinstance(tex,bytes):
     a=self.add('images',dict(bufferView=self.buffer(tex),mimeType='image/png'));tex='atlas.png'

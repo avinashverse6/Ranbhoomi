@@ -64,12 +64,36 @@ final class Stage implements GLSurfaceView.Renderer {
   "lightTerms=vec2(nh*nh,f0*nl/(12.56637*mix(nv,1.,.36)*mix(nl,1.,.36)));"+
   "color.rgb=mix(color.rgb,vec3(dot(color.rgb,vec3(.21,.72,.07))),.045);";
  static final String HALO=
-  "void main(){float a=clamp(1.-abs(st.x-.5)*2.,0.,1.);result=vec4(1.,.64,.18,a*a*(1.-fog)*.62);}";
+  "void main(){float a=texture(tex,vec2(mix(.015,.985,st.x),.5)).r;result=vec4(1.,.64,.18,a*(1.-fog)*.72);}";
+ static final String STONE=
+  "uniform sampler2D details;uniform vec3 eye;void main(){"+
+  "vec4 a=texture(details,st);vec3 albedo=texture(tex,st).rgb;"+
+  "vec3 x=dFdx(world),y=dFdy(world);vec2 u=dFdx(st),v=dFdy(st);"+
+  "float handed=sign(u.x*v.y-u.y*v.x);vec3 N=normalize(cross(x,y));"+
+  "vec3 t=x*v.y-y*u.y;t=t*inversesqrt(max(1.e-18,dot(t,t)))*handed;"+
+  "vec2 xy=(a.rg*2.-1.)*.76;vec3 n=normalize(t*xy.x+cross(N,t)*handed*xy.y+N*sqrt(max(.02,1.-dot(xy,xy))));"+
+  "vec3 V=normalize(eye-world),L=normalize(vec3(-.64,.67,.38)),H=normalize(V+L);"+
+  "float nv=max(.02,dot(n,V)),nl=max(0.,dot(n,L)),nh=max(0.,dot(n,H));"+
+  "float rough=clamp(a.a,.35,1.),q=rough*rough;q*=q;float b=nh*nh*(q-1.)+1.;"+
+  "float k=(rough+1.)*(rough+1.)*.125,f=.04+.96*pow(clamp(1.-dot(V,H),0.,1.),5.);"+
+  "float spec=q*f*nl/(12.56637*b*b*mix(nv,1.,k)*mix(nl,1.,k));"+
+  "vec3 base=albedo*color.rgb;vec3 lit=base*base*mix(.63,1.,a.b)*(1.+.65*(nl-max(0.,dot(N,L))));"+
+  "result=vec4(mix(sqrt(max(vec3(0.),lit+min(spec,.08))),vec3(.76,.82,.86),fog),1.);}";
  static final String WATER=
   "uniform highp vec3 eye;void main(){vec3 v=normalize(eye-world);"+
   "float swell=.024*sin(world.x*1.7+world.z*3.1+sin(world.x*2.))+.015*sin(world.z*8.-world.x*4.);"+
   "float f=pow(1.-clamp(v.y+swell,0.,1.),4.);"+
   "vec3 c=mix(vec3(.115,.35,.372),vec3(.70,.79,.84),.12+.73*f);"+
+  // Intersect the reflected view with a simplified vertical bridge elevation.
+  "vec2 centre=world.z>360.?vec2(33.,645.):world.z> -160.?vec2(-63.,82.):vec2(-52.,-404.);"+
+  "vec2 d=world.xz-centre;float side=sign(d.y);float distance=abs(d.y)-3.95;"+
+  "float along=distance/max(.02,side*v.z);float height=along*v.y+swell*6.;"+
+  "float offset=d.x-along*v.x+swell*3.;float pier=abs(mod(offset+5.,10.)-5.);"+
+  "float span=1.-smoothstep(55.,57.,abs(offset));float deck=1.-smoothstep(.22,.41,abs(height-2.43));"+
+  "float posts=(1.-smoothstep(.83,1.12,pier))*(1.-smoothstep(2.2,2.48,height));"+
+  "float rail=1.-smoothstep(.065,.20,abs(height-3.6));"+
+  "float shape=span*max(deck,max(posts,rail))*step(0.,distance)*step(.02,side*v.z);"+
+  "c=mix(c,vec3(.15,.18,.18),shape*(.25+.5*f));"+
   "result=vec4(mix(c,vec3(.76,.82,.86),fog),1.);}";
  final float[] inverseCamera=new float[16];
  final class Program{
@@ -85,12 +109,13 @@ final class Stage implements GLSurfaceView.Renderer {
    if(ok[0]==0)throw new IllegalStateException(glGetProgramInfoLog(id));
    glUseProgram(id);matrix=loc(group?"placements[0]":"model");projection=loc("vp");kind=loc("kind");dye=loc("dye");coast=loc("coast");tile=loc("tile");eye=loc("eye");
    if(skin&&!(app.profile&&app.probe==7))glUniformBlockBinding(id,glGetUniformBlockIndex(id,"Palette"),0);
+   if(surface==STONE)glUniform1i(loc("details"),6);
    String[] samplers={"tex","grass","soil","track","stone","shore"};
    for(int i=0;i<samplers.length;i++)glUniform1i(loc(samplers[i]),i);
   }
   int loc(String n){return glGetUniformLocation(id,n);}
  }
- Program opaque,basic,actor,land,active,grouped,earth,water,halo;
+ Program opaque,basic,actor,land,active,grouped,earth,water,halo,stone;
  static final String[] scans={"grass_ground","brown_mud_03","grass_path_2","rocky_terrain_02","ganges_river_pebbles"};
  static final class Clip {int frames;float[] keys;}
  static final class Image {int id,refs;}
@@ -138,6 +163,9 @@ final class Stage implements GLSurfaceView.Renderer {
  }
  Mesh read(String n){
   Mesh m=new Mesh();m.name=n;
+  if(n.equals("fortSurface")){
+   m.images.put(n,pixels(n,false));m.parts=new Part[0];return m;
+  }
   if(n.equals("ground")){
    for(String key:scans)m.images.put(key,pixels(key,false));m.parts=new Part[0];return m;
   }
@@ -328,7 +356,7 @@ final class Stage implements GLSurfaceView.Renderer {
   if(old!=null)io.execute(old::close);
   transfer=new TransferContext();
   backdrop=0;copyProgram=0;cacheValid=false;generation++;pending=null;known.clear();queued.clear();loading.clear();images.clear();meshes.clear();ready=null;active=null;
-  earth=water=null;
+  earth=water=stone=null;
   halo=new Program(false,false,false,false,HALO);
   grouped=new Program(false,false,false,true);
   opaque=new Program(false,false,true);basic=new Program(false,false);actor=new Program(true,false);land=new Program(false,true);
@@ -468,7 +496,7 @@ final class Stage implements GLSurfaceView.Renderer {
    if(d==null&&(terrain!=(p.kind==2)||foliage!=(p.kind==1)||p.kind!=4&&outside(p.box)))continue;
    if(d!=null&&p.flag!=0&&(p.flag==5?!d.heldArrow:d.item!=p.flag-1))continue;
    boolean premium=current.surfaces;
-   Program use=p.kind==8?halo:p.kind==7&&premium&&app.probe!=16?water:p.kind==2&&premium?earth:copies>1?grouped:m.bones>0?actor:p.kind==2?land:p.kind==0?opaque:basic;
+   Program use=p.kind==9?(premium&&images.containsKey("fortSurface")?stone:opaque):p.kind==8?halo:p.kind==7&&premium&&app.probe!=16?water:p.kind==2&&premium?earth:copies>1?grouped:m.bones>0?actor:p.kind==2?land:p.kind==0?opaque:basic;
    if(use!=active){
     glUseProgram(use.id);active=use;glUniformMatrix4fv(use.projection,1,false,vp,0);
     if(use.eye>=0)glUniform3fv(use.eye,1,inverseCamera,12);
@@ -578,7 +606,7 @@ final class Stage implements GLSurfaceView.Renderer {
    int id=Integer.parseInt(m.name);
    if(id%20<xmin||id%20>xmax||id/20<zmin||id/20>zmax){drop(m);it.remove();}
   }
-  boolean ok=want("ground")!=null;ok&=want("dawn")!=null;
+  boolean ok=want("ground")!=null;if(f.surfaces)ok&=want("fortSurface")!=null;ok&=want("dawn")!=null;
   ok&=want(Integer.toString(f.tile))!=null;
   String body=f.camp||f.quality==2?"courier":"travel";ok&=want(body)!=null;
   // Even High uses the travel mesh for nearby opponents. Stage it,
@@ -610,10 +638,12 @@ final class Stage implements GLSurfaceView.Renderer {
   }
   if(!meshes.containsKey("ground")||ready==null&&!ok)return;
   for(int i=0;i<scans.length;i++){glActiveTexture(GL_TEXTURE1+i);glBindTexture(GL_TEXTURE_2D,images.get(scans[i]).id);}
+  if(f.surfaces&&images.containsKey("fortSurface")){glActiveTexture(GL_TEXTURE6);glBindTexture(GL_TEXTURE_2D,images.get("fortSurface").id);}
   glActiveTexture(GL_TEXTURE0);
   Matrix.perspectiveM(projection,0,f.fov,aspect,.09f,96);
   if(f.surfaces){
    if(earth==null){
+    stone=new Program(false,false,false,false,STONE);
     earth=new Program(false,false,false,false,EARTH);
     water=new Program(false,false,false,false,WATER);active=null;
    }
@@ -626,7 +656,7 @@ final class Stage implements GLSurfaceView.Renderer {
   }else if(++still==4)initBackdrop();
   boolean record=still>=4&&backdrop!=0&&!cacheValid;
   int probe=app.profile&&!f.camp?app.probe:0;
-  if(probe>=3){cacheValid=false;record=false;}
+  if(probe>=3&&probe<19){cacheValid=false;record=false;}
   if(record){glBindFramebuffer(GL_FRAMEBUFFER,backdrop);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);}
   long scenery=app.profile?System.nanoTime():0;
   if(!cacheValid){

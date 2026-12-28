@@ -155,6 +155,7 @@ def model(path):
     if name.isdigit() and 'uri' not in src:kind=2
    if name.isdigit() and tex==white and size==4 and np.all(pos[:,1]==0) and np.ptp(pos[:,0])>=99:
     kind=7
+   if mat.get('name')=='FortFace':kind=9
    if name=='gear8':kind=3
    flag={'Crescent':1,'Reed':2,'Bell':3,'Arc':4,'Cord':4,'AshFlight':5}.get(node.get('name'),0)
    if node.get('name')=='Bell' and name in ('courier','travel'):
@@ -178,13 +179,17 @@ def model(path):
   v=np.zeros((48*3,12),'<f');ids=[]
   for i in range(48):
    a=i*np.pi/24
-   for j,r in enumerate((.82,.96,1.10)):
+   for j,r in enumerate((.70,.96,1.22)):
     k=i*3+j
     v[k]=[r*np.sin(a),.17,r*np.cos(a),j*.5,0,1,1,1,1,0,1,0]
     if j<2:
      n=(k+3)%144
      ids.extend([k,n,k+1,n,n+1,k+1])
-  batches.append((8,0,white,v,np.array(ids)))
+  # Blur the isolated emissive band once at authoring time.
+  strip=Image.new('L',(128,1));strip.paste(255,(60,0,68,1))
+  bloom=Image.blend(strip.filter(ImageFilter.GaussianBlur(3)),strip.filter(ImageFilter.GaussianBlur(14)),.54)
+  buf=io.BytesIO();bloom.convert('RGB').save(buf,'PNG')
+  batches.append((8,0,texture(buf.getvalue()),v,np.array(ids)))
  if name in ('courier','travel'):
   assert nodes[joints[16]]['name']=='spine02'
   with np.load('cast/adult.npz') as fitted:
@@ -410,6 +415,16 @@ for bank,frames in enumerate(shadows):
 buf=io.BytesIO();atlas.save(buf,'PNG')
 quad=np.array([[x*4-1.22,0,z*4-2.46,x,z,1,1,1,1,0,1,0] for z in (0,1) for x in (0,1)],'<f')
 (M/'shade.mesh').write_bytes(pack(0,0,1,6,0,4,6)+string(texture(buf.getvalue()))+bytes(24)+quad.tobytes()+pack(0,1,2,1,3,2))
+# Never premultiply packed material data by roughness.
+stone=Path("cast/wall_nx_ny_ao_r.png").read_bytes()
+assert hashlib.sha256(stone).hexdigest()=="d13c3bc6c1f9ece11d0c3b6b34eb0b61e81fc7b23e0d711bbc077be7690bf95a"
+channels=Image.open(io.BytesIO(stone)).split()
+with (M/"fortSurface").open("wb") as out:
+ out.write(pack(512,512))
+ for level in range(10):
+  edge=512>>level
+  out.write(Image.merge("RGBA",[a.resize((edge,edge),Image.Resampling.BILINEAR) for a in channels]).tobytes())
+assert (M/"fortSurface").stat().st_size==1398108
 # Offline mip filtering, RGBA8 transfer levels. Ground masks remain compact PNGs.
 # Original artistic roughness response over the licensed albedos. These are
 # estimates, not measured scan channels. Keep colour mip filtering independent.

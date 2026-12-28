@@ -166,3 +166,10 @@ ce04543cdb10e05fe9c2cc08e9c118b16c1c717a07bcbfac9b99859465c8d1ed painted_wooden_
 b4d9ca70b3c908c4a638fbd6a23ed96c84055bbbf14cf44b89e31ad59fa21e0a tree_stump_01.bin
 781ebe420ac4d84f2e44b9e9937a596e3d5d90711d978a1392f8bf3771b5bf31 tree_stump_01_diff_1k.jpg
 ```
+
+### Modular fort surface detail
+Poly Haven [Modular Fort 01](https://polyhaven.com/a/modular_fort_01), [CC0](https://polyhaven.com/license). The existing wall UVs and base colour use the same asset. The following original files matched the [asset manifest](https://api.polyhaven.com/files/modular_fort_01) MD5 values. SHA-256 recorded below.
+* [OpenGL normal](https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_fort_01/modular_fort_01_wall_nor_gl_1k.jpg) 6e8b0e1abac9c6ab0f9a36c04300ea3d0ca83dede3b49485c969a71494ce8d53
+* [Ambient occlusion, roughness, metallic](https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_fort_01/modular_fort_01_wall_arm_1k.jpg) 6d3327658794a90fc1b52c19dfbb57059b7ea9801f59abd13417e4be7bf40a34
+
+cast/stonepack.py packs normal XY, occlusion and roughness into cast/wall_nx_ny_ao_r.png. Stone is treated as a dielectric. These data channels are linear, independently filtered and unrelated to transparency. No download occurs during build or play.

@@ -27,6 +27,8 @@ jobs:
           javac -d out/tests src/game/dhara/{Match,Basin}.java test/*.java
           java -ea -cp out/tests game.dhara.Survey
           java -ea -cp out/tests game.dhara.Gallery
+          java -ea -cp out/tests game.dhara.Pace
+          java -ea -cp out/tests game.dhara.Loadout
           java -ea -cp out/tests game.dhara.Flight
           java -ea -cp out/tests game.dhara.Resonance
           java -ea -cp out/tests game.dhara.Round
@@ -34,7 +36,7 @@ jobs:
           bash build.sh
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 2b90df82969cfe49ec807835a1787d0527109e77
+          ref: 61875435626cd38741670e7a7cbfbc4b894e1bfe
           persist-credentials: false
           path: out/baseline
       - name: Rebuild the pinned control for the continuous movement comparison

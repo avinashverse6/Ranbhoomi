@@ -19,6 +19,13 @@ final class Hud extends View {
  float W,C,mx,my,lx,ly,ratio,tx,ty;
  int fps,quality;
  float swapUntil;
+ boolean relaxed;
+ final Match.Item[] choices=new Match.Item[3];
+ String pickup(Match.Item p,Match.Unit h){
+  if(p.kind==7)return p.rank==0?"Ride horse":p.rank==1?"Ride elephant":"Drive chariot";
+  String verb=p.kind==h.weapon||p.kind==h.other?"Upgrade ":p.kind<4&&h.other>=0?"Replace with ":"Take ";
+  return verb+Match.names[p.kind]+(p.kind<4?" / "+ranks[p.rank]:"");
+ }
  static final String[] icons={"Strike","Thrust","Gada","Fire"};
  void slot(int item,float x,boolean selected,int arrows){
   int ink=selected?GOLD:PAPER;
@@ -33,6 +40,7 @@ final class Hud extends View {
  Hud(Main app){
   super(app);this.app=app;setFocusable(true);setClickable(true);
   prefs=app.getSharedPreferences("local",0);
+  relaxed=prefs.getBoolean("relaxed",false);
   count=prefs.getInt("count",3);style=prefs.getInt("style",0);site=prefs.getInt("site",0);scale=prefs.getInt("scale",1);
   cap=prefs.getInt("cap",30);sensitivity=prefs.getInt("sensitivity",3);left=prefs.getBoolean("left",false);
   played=prefs.getInt("played",0);wins=prefs.getInt("wins",0);best=prefs.getInt("best",0);
@@ -50,7 +58,7 @@ final class Hud extends View {
   return rate==30||abs(hz-rate*round(hz/rate))<1&&hz>=rate-.5f;
  }
  void save(){invalidate();
-  prefs.edit().putBoolean("surfaces",surfaces).putInt("quality",quality).putInt("style",style).putInt("site",site).putInt("count",count).putInt("cap",cap)
+  prefs.edit().putBoolean("relaxed",relaxed).putBoolean("surfaces",surfaces).putInt("quality",quality).putInt("style",style).putInt("site",site).putInt("count",count).putInt("cap",cap)
     .putInt("scale",scale).putBoolean("stats",stats).putInt("sensitivity",sensitivity).putBoolean("left",left)
     .putInt("played",played).putInt("wins",wins).putInt("best",best).apply();
  }
@@ -69,7 +77,10 @@ final class Hud extends View {
  int roundNumber;
  void start(){
   swapUntil=0;save();app.game=new Match(app.basin,app.profile?71:new Random().nextInt(),site,sizes[count]);enter(LOAD);
-  Match match=app.game;
+  Match match=app.game;match.relaxed=relaxed;
+  if(app.profile&&app.getIntent().getBooleanExtra("finishScene",false)){
+   match.time=324.8f;match.hero.hp=5;
+  }
   match.hero.weapon=app.previewItem();
   if(!app.profile||app.getIntent().getBooleanExtra("flight",false))match.board();
   if(app.profile&&(app.probe==12||app.probe==13)){
@@ -226,6 +237,9 @@ final class Hud extends View {
   boolean draw=canvas!=null;
   if(page==CAMP){
    float x=W-346;
+   if(button(relaxed?"Rivals   /   Gentle":"Rivals   /   Standard",24,350,176,48,false)){
+    relaxed=!relaxed;save();android.util.Log.i("Dhara","GENTLE "+relaxed);return;
+   }
    if(button("Last report",24,408,176,46,false)){Trial.reopen(app);return;}
    if(button("Benchmark",24,464,176,50,false)){new Trial(app).start();return;}
    if(!draw&&tx<x-30){portrait=!portrait;invalidate();return;}
@@ -273,7 +287,11 @@ final class Hud extends View {
     if(row("Restart",1,false))start();
     if(row("Return to camp",2,false))camp();
    }else if(page==END){
-    if(draw)label("Place "+(g.won()?1:g.alive+1)+"    /    "+record+" eliminations    /    "+(int)g.time+"s",C,154,18,PAPER);
+    if(draw){
+     label("Place  "+(g.won()?1:g.alive+1)+" / "+g.units.length+"     ·     "+(g.won()?"Valley secured":g.lostToCircle?"Outside the refuge":"Rival encounter"),C,120,21,PAPER);
+     label(record+" eliminations      "+g.pickups+" pickups      "+(int)g.time+" s survived",C,162,17,MINT);
+     label(Basin.names[site]+(g.relaxed?"    /    Gentle":"    /    Standard"),C,201,16,GOLD);
+    }
     if(row("Play again",2,true))start();
     if(row("Return to camp",3,false))camp();
    }else{
@@ -281,9 +299,22 @@ final class Hud extends View {
      label(ranks[h.rank]+"  "+Match.names[h.weapon],C,141,22,PAPER);
      label("Arrows "+h.arrows+"    Remedies "+h.meds+"    Armour "+(h.vest?"ON":"OFF")+"   Ward "+(int)ceil(h.shield),C,183,16,MINT);
     }
-    if(row(h.other>=0?"Swap to "+Match.names[h.other]:"Empty slot",2,false))h.swap();
-    if(row("Use remedy",3,false))h.remedy();
-    if(row("Close",4,true))enter(PLAY);
+    if(button(h.other>=0?"Swap   /   "+ranks[h.other]+" "+Match.names[h.other]:"Reserve empty",C-234,210,284,46,false)){
+     if(h.other>=0){h.swap();swapUntil=g.time+.8f;enter(PLAY);}return;
+    }
+    if(button(h.heal>0?"Healing":h.hp>=100?"Health full":h.meds==0?"No remedies":"Use remedy",C+58,210,176,46,false)){
+     h.remedy();if(h.heal>0)enter(PLAY);return;
+    }
+    int n=g.nearby(choices);
+    if(draw)label(n==0?"No usable items within reach":"NEARBY    /    "+n,C,283,15,GOLD);
+    for(int j=0;j<n;j++){
+     Match.Item item=choices[j];
+     if(button(pickup(item,h),C-212,305+j*48,424,44,false)){
+      g.take(h,item);if(!item.live){swapUntil=g.time+.8f;android.util.Log.i("Dhara","PACK_PICKUP "+item.kind);}
+      invalidate();return;
+     }
+    }
+    if(button("Close",C-110,462,220,48,true))enter(PLAY);
    }
    return;
   }
@@ -342,8 +373,16 @@ final class Hud extends View {
   if(control("Heal "+h.meds,72,455,32,h.heal>0)){h.remedy();return;}
   if(control("Sprint",W-90,246,34,g.sprint)){g.sprint=!g.sprint;h.low=false;return;}
   Match.Item near=h.riding?null:g.nearest(h,2.78f);
-  if(near!=null&&button(near.kind==7?(near.rank==0?"Ride horse":near.rank==1?"Ride elephant":"Drive chariot"):"Take "+Match.names[near.kind]+(near.kind<4?"  "+ranks[near.rank]:""),left?18:W-238,136,220,54,true)){
-   g.take(h,near);if(near.kind<4)swapUntil=g.time+.8f;android.util.Log.i("Dhara","EQUIPPED "+h.weapon);return;
+  if(near!=null){
+   float bx=left?18:W-238;
+   if(!draw&&hit(bx,136,220,54)){
+    g.take(h,near);if(!near.live&&near.kind<4)swapUntil=g.time+.8f;
+    android.util.Log.i("Dhara","EQUIPPED "+h.weapon);return;
+   }
+   if(draw){
+    String prompt=pickup(near,h);
+    box(bx,136,220,54,GOLD);label(prompt,bx+110,162,prompt.length()>25?13:16,INK);
+   }
   }
   if(!draw){
    if((left?W-tx:tx)<W*.38f&&ty>263&&move<0){move=finger;mx=tx;my=ty;}
@@ -363,7 +402,10 @@ final class Hud extends View {
   if(!danger&&(!g.marked||h.dist(px,pz)<3))label((g.marked?"Marker reached":"Inside refuge")+"   /   Radius "+(int)g.radius+"m",C,57,14,MINT);
   else label((danger?"OUTSIDE":g.marked?"Marker":"Refuge")+"   "+(cos(angle)>.94?"Ahead":sin(angle)>0?"Right":"Left")+" "+(int)h.dist(px,pz)+"m   R "+(int)g.radius,C,57,14,danger?RED:MINT);
   if(stats){box(12,142,100,29,INK);label(fps+" draws/s",62,156,14,MINT);}
-  if(g.time<45){box(C-96,79,192,25,INK);label("Circle closes in "+(int)ceil(45-g.time)+"s",C,91,14,GOLD);}
+  int leftTime=(int)ceil(max(0,(g.time<45?45:g.time<245?245:325)-g.time));
+  String phase=g.time<45?"Gather":g.time<245?"Closing":g.time<325?"Final circle":"Refuge closed";
+  box(C-110,79,220,26,INK);
+  label(phase+(leftTime>0?"   "+leftTime/60+":"+(leftTime%60<10?"0":"")+leftTime%60:""),C,92,15,danger?RED:GOLD);
   box(C-131,435,262,41,0xe3091820);
   label("HP "+(int)ceil(h.hp)+"     STA "+(int)ceil(h.energy)+(h.vest?"    VEST":"")+(h.shield>0?"    ◇ "+(int)ceil(h.shield):""),C,446,15,PAPER);
   box(C-124,457,2.48f*h.hp,8,h.hp<30?RED:MINT);box(C-124,468,2.48f*h.energy,5,GOLD);

@@ -4,7 +4,7 @@ public class Gallery {
  public static void main(String[] args)throws Exception{
   Basin b=new Basin(Files.readAllBytes(Paths.get("assets/basin")));
   assert b.galleries.size()>0;int complete=0;
-  for(Basin.Feature f:b.galleries)for(boolean player:new boolean[]{false,true}){
+  for(Basin.Feature f:b.galleries)for(int rate:new int[]{60,20,10,5})for(boolean player:new boolean[]{false,true}){
    Match g=new Match(b,71,0,1);Match.Unit a=g.units[player?0:1];
    a.x=f.x;a.z=f.z;
    boolean rose=false,returned=false;
@@ -15,8 +15,8 @@ public class Gallery {
      assert Math.abs(rise-.16f)<.001;
     }
     float old=a.level;
-    g.walk(a,a.tx-a.x,a.tz-a.z,false,1f/60);
-    assert Math.abs(old-a.level)<.17;
+    g.walk(a,a.tx-a.x,a.tz-a.z,false,player?1f/rate:Math.min(.08f,1f/rate));
+    assert Math.abs(old-a.level)<(rate==60?.17f:.17f+4f/rate);
     if(a.level>3.19f){
      rose=true;
      assert !g.fits(a,f.X(0,-f.d),f.Z(0,-f.d));

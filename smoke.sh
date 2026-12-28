@@ -262,6 +262,35 @@ for mode in gada loft merchant;do
  fi
 done
 
+# Validate accessible difficulty, inventory pickup and a forced final-circle fixture.
+adb shell am force-stop game.dhara
+adb logcat -c
+adb shell am start -W -n game.dhara/.Main --ez profile true
+await_event FRAME_OK
+adb shell input tap 108 372
+await_event 'GENTLE true'
+adb shell input tap 756 418
+await_event 'PAGE 2'
+adb shell input tap 824 36
+await_event 'PAGE 5'
+sleep 1
+adb exec-out screencap -p >out/inventory.png
+adb shell input tap 480 325
+await_event 'PACK_PICKUP 3'
+adb shell input tap 480 485
+await_event 'PAGE 2'
+adb shell am force-stop game.dhara
+adb logcat -c
+adb shell am start -W -n game.dhara/.Main --ez profile true --ez finishScene true
+await_event FRAME_OK
+adb shell input tap 108 372
+await_event 'GENTLE false'
+adb shell input tap 756 418
+await_event 'PAGE 6'
+sleep 1
+adb exec-out screencap -p >out/outcome.png
+adb shell input tap 480 325
+await_event 'PAGE 0'
 # Separate the video probes from the long profiling session on the CI AVD.
 adb shell am force-stop game.dhara
 timeout 12 adb emu kill

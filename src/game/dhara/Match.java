@@ -24,7 +24,7 @@ final class Match {
   float span(){return toss?.96f:duration[weapon];}
   float recovery(){return toss?1.46f:cooldown[weapon];}
   float shotX,shotZ;
-  float motionTime,vx,vz;
+  float motionTime,vx,vz,review,oldX,oldZ,detour,turn;
   int mount,weapon,other=-1,rank,otherRank,meds=1,kills,arrows=18,target=-1;
   float shield;boolean vest,low,riding;
   Unit(float x,float z,int w){this.x=x;this.z=z;weapon=w;}
@@ -81,6 +81,8 @@ final class Match {
    Item prize=new Item(f.X(0,2.55f),f.Z(0,2.55f),4,3);prize.level=3.2f;loot.add(prize);
   }
  }
+ boolean relaxed,lostToCircle;
+ int pickups;
  int flight;float pathX,pathZ,airTime,alt,fall,glideX,glideZ,routeYaw;
  void board(){
   pathX=hero.x;pathZ=hero.z;routeYaw=yaw;alt=28;flight=1;
@@ -142,12 +144,32 @@ final class Match {
   }
   return true;
  }
+ boolean useful(Unit a,Item p){
+  if(!p.live||abs(p.level-a.level)>.55f||p.kind==8&&a.shield>0||p.kind==4&&a.meds>=4||p.kind==5&&a.vest||p.kind==6&&a.arrows>=48)return false;
+  if(p.kind==a.weapon)return p.rank>a.rank;
+  if(p.kind==a.other)return p.rank>a.otherRank;
+  return a==hero||p.kind!=7&&(p.kind>=4||a.other<0);
+ }
+ int nearby(Item[] items){
+  java.util.Arrays.fill(items,null);int n=0;
+  if(hero.riding)return 0;
+  for(Item p:loot){
+   float d=hero.dist(p.x,p.z);
+   if(d>=2.78f||!useful(hero,p)||!visible(hero,p.x,p.z))continue;
+   int j=n;
+   while(j>0&&hero.dist(items[j-1].x,items[j-1].z)>d){
+    if(j<items.length)items[j]=items[j-1];j--;
+   }
+   if(j<items.length)items[j]=p;
+   n=min(items.length,n+1);
+  }
+  return n;
+ }
  Item nearest(Unit a,float limit){
   Item best=null;
   for(int i=0;i<loot.size();i++){
    Item p=loot.get(i);
-   if(abs(p.level-a.level)>.55f||!p.live||p.kind==8&&a.shield>0||p.kind==4&&a.meds>=4||p.kind==5&&a.vest||p.kind==6&&a.arrows>=48)continue;
-   if(a!=hero&&(p.kind==7||p.kind<4&&(a.other>=0||a.weapon==p.kind)))continue;
+   if(!useful(a,p))continue;
    float d=a.dist(p.x,p.z);
    if(d<limit&&visible(a,p.x,p.z)){best=p;limit=d;}
   }
@@ -164,7 +186,10 @@ final class Match {
  }
  void take(Unit a,Item p){
   if(p==null||abs(p.level-a.level)>.55f||!p.live||a.dist(p.x,p.z)>2.8||!visible(a,p.x,p.z)||a.riding)return;
-  if(p.kind<4){
+  if(p.kind==a.weapon||p.kind==a.other){
+   if(!useful(a,p))return;
+   if(p.kind==a.weapon)a.rank=p.rank;else a.otherRank=p.rank;
+  }else if(p.kind<4){
    if(a.other<0){a.other=a.weapon;a.otherRank=a.rank;}
    else {Item dropped=new Item(a.x,a.z,a.weapon,a.rank);dropped.level=a.level;loot.add(dropped);}
    a.cancel();a.weapon=p.kind;a.rank=p.rank;a.delay=.24f;
@@ -174,6 +199,7 @@ final class Match {
   else if(p.kind==6){if(a.arrows>=48)return;a.arrows=min(48,a.arrows+12);}
   else {if(a!=hero||b.blocked(p.x,p.z,1.21f)||b.wet(p.x,p.z))return;
    a.x=p.x;a.z=p.z;a.attack=a.vx=a.vz=0;a.mount=p.rank;a.cancel();a.riding=true;a.low=false;a.jump=a.vy=0;cart=p;}
+  if(a==hero&&p.kind!=7)pickups++;
   p.live=false;
  }
  float wave,pulseX,pulseZ,pulseY,recharge;
@@ -191,13 +217,14 @@ final class Match {
  }
  void hurt(Unit a,float damage,Unit source){
   if(a.hp<=0)return;
-  if(source!=null){a.hit=.25f;if(a.vest)damage*=.72f;
+  if(source!=null){if(relaxed&&a==hero)damage*=.68f;a.hit=.25f;if(a.vest)damage*=.72f;
    float block=min(a.shield,damage*.5f);damage-=block;a.shield-=block;
   }
   damage=min(damage,a.hp);
   a.hp=max(0,a.hp-damage);
   if(source==hero){hero.amount=damage;feedback=.22f;eliminated=a.hp<=0;}
   if(a.hp>0)return;
+  if(a==hero)lostToCircle=source==null;
   alive--;if(source!=null)source.kills++;
   int first=loot.size();loot.add(new Item(a.x,a.z,a.weapon,a.rank));loot.add(new Item(a.x,a.z,4,0));
   if(a.vest)loot.add(new Item(a.x,a.z,5,0));
@@ -327,11 +354,12 @@ final class Match {
   a.stair=null;return false;
  }
  void decide(Unit a,int index){
+  if(a.weapon==3&&a.arrows==0&&a.other>=0)a.swap();
   a.target=-1;float d=time<45?23+time*.68f:time<120?57:102;
   for(int j=0;j<units.length;j++){
    Unit u=units[j];if(u==a||u.hp<=0||abs(u.level-a.level)>.75f)continue;
    float range=a.dist(u.x,u.z);
-   if(range<d&&(!u.low||range<36)&&(u!=hero||time>24||range<15)&&visible(a,u.x,u.z)){a.target=j;d=range;}
+   if(!(a.weapon==3&&a.arrows==0)&&range<d&&(!u.low||range<36)&&(u!=hero||time>(relaxed?36:24)||range<(relaxed?9:15))&&visible(a,u.x,u.z)){a.target=j;d=range;}
   }
   if(a.hp<56&&d>12)a.remedy();
   if(a.dist(cx,cz)>radius-26||a.dist(cx,cz)>145&&time>86&&d>42){
@@ -379,10 +407,24 @@ final class Match {
     a.think-=elapsed;
     if(a.think<=0){decide(a,i);a.think=distance>170?.8f:distance>55?.36f:.18f;}
     Unit u=a.target>=0?units[a.target]:null;
+    if(u!=null&&a.weapon==3&&a.arrows==0){u=null;a.think=0;}
     if(u!=null&&u.hp>0){a.tx=u.x;a.tz=u.z;}
     a.yaw=(float)atan2(a.tx-a.x,a.tz-a.z);
     if(u!=null&&u.hp>0&&a.dist(u.x,u.z)<reach[a.weapon]*.94&&visible(a,u.x,u.z)){attack(a);a.speed=0;}
-    else walk(a,a.tx-a.x,a.tz-a.z,a.dist(a.tx,a.tz)>30,elapsed);
+    else {
+     a.review-=elapsed;
+     if(a.review<=0){
+      if(a.dist(a.oldX,a.oldZ)<1.1f&&a.dist(a.tx,a.tz)>4&&a.level==0){
+       a.detour=1.25f;a.turn=a.turn==0?(i%2==0?1:-1):-a.turn;
+      }
+      a.oldX=a.x;a.oldZ=a.z;a.review=2.5f;
+     }
+     if(a.detour>0){
+      a.detour-=elapsed;
+      float side=a.yaw+a.turn*1.36f;
+      walk(a,sinf(side),cosf(side),false,elapsed);
+     }else walk(a,a.tx-a.x,a.tz-a.z,a.dist(a.tx,a.tz)>30,elapsed);
+    }
    }
   }
 

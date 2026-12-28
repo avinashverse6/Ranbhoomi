@@ -10,7 +10,7 @@ permissions:
 jobs:
   render:
     runs-on: ubuntu-24.04
-    timeout-minutes: 26
+    timeout-minutes: 32
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -40,7 +40,7 @@ jobs:
           bash build.sh
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: a24b593d363d852e07b5a4754f29e382f9c1e006
+          ref: aa92b0d32ff85454da6c8e5c001808861d5e3aa6
           persist-credentials: false
           path: out/baseline
       - name: Rebuild the pinned control for the continuous movement comparison

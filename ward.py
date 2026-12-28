@@ -1,4 +1,4 @@
-"""Dyers Lane. Offline mesh authoring, metres in the survey frame."""
+"""Dyers Lane, Orchards, Ox Road and Mill. Offline mesh authoring, metres in the survey frame."""
 import math,district,yards
 import numpy as np
 from collections import defaultdict
@@ -8,8 +8,14 @@ lime='plastered_wall_03_Diffuse.jpg'
 wood='wood_shutter.jpg'
 tile='clay_roof_tiles_02.jpg'
 
-def chosen(o):
- return o[0]==6 and abs(o[1]+350)<55 and abs(o[2]+186)<56
+def region(o):
+ if o[0]!=6:return -1
+ x,z=o[1:3]
+ for n,(X,Z,r) in enumerate([(-350,-186,100),(425,196,80),(352,-500,65),(-468,-605,60)]):
+  if abs(x-X)<r and abs(z-Z)<r:return n
+ return -1
+
+def chosen(o):return region(o)>=0
 
 def strip(faces,i,homes):
  X,Z=i%20*100-950,i//20*100-950
@@ -24,14 +30,20 @@ def strip(faces,i,homes):
 
 def build(objects,ground,path):
  blocks=[defaultdict(lambda:([],[],[])) for _ in objects]
- homes=[]
+ homes=[];original=0;counts=[0]*4
  with path.open('ab') as out:
   for i,cell in enumerate(objects):
    for o in cell:
     if chosen(o):
-     house(o,blocks[i],len(homes),ground,out)
+     area=region(o)
+     index=counts[area]+13
+     if area==0 and abs(o[1]+350)<55 and abs(o[2]+186)<56:
+      index=original;original+=1
+     house(o,blocks[i],index,ground,out)
+     counts[area]+=1
      homes.append(o)
- print('Dyers Lane',len(homes),'homes',sum(district.gallery(o) for o in homes),'lofts',sum(len(v)//3 for b in blocks for v,_,_ in b.values()),'triangles')
+ assert counts==[23,16,15,11],counts
+ print('Wards',counts,len(homes),'homes',sum(district.gallery(o) for o in homes),'lofts',sum(len(v)//3 for b in blocks for v,_,_ in b.values()),'triangles')
  return blocks,homes
 
 def house(o,block,index,ground,out):
@@ -41,6 +53,16 @@ def house(o,block,index,ground,out):
  top=6.66 if loft else 3.51
  tint=[(249,236,210),(202,217,214),(249,210,175),(236,234,217)][index%4]
  stain=[(153,188,180),(200,172,140),(139,161,183)][index%3]
+ area=region(o)
+ if area==1:
+  tint=[(230,234,209),(248,239,216),(215,225,205)][index%3]
+  stain=(119,162,149)
+ if area==2:
+  tint=[(247,215,180),(234,191,151),(254,231,210)][index%3]
+  stain=(174,132,112)
+ if area==3:
+  tint=[(215,205,184),(240,226,200)][index%2]
+  stain=(129,155,163)
  def point(u,b,v):return (x+c*u-s*v,y+b,-z-s*u-c*v)
  def face(mat,P,shade=1.,color=(255,250,240),uv=None):
   vs,cs,ts=block[mat]
@@ -110,6 +132,20 @@ def house(o,block,index,ground,out):
     if door:
      front(wood,-1.23,1.23,T+.15,T+.23,-.1,.93)
      for u in (-.99,.99):front(wood,u-.06,u+.06,T-.16,T+.15,.12,.81,.82)
+   if area==1 and floor==0:
+    # Orchard shade roof on cantilevered beams, entirely above the passage.
+    for u in (-w+.16,-1.3,1.3,w-.16):
+     front(wood,u-.068,u+.068,T+.04,T+.19,.1,1.24,.84)
+    for offset,mat in ((.055,tile),(0,wood)):
+     pts=[(u,T+b+offset,side*(d+v)) for u,b,v in
+          [(-w-.22,.52,.11),(w+.22,.52,.11),(w+.22,.17,1.34),(-w-.22,.17,1.34)]]
+     face(mat,pts if side>0 else pts[::-1],1 if mat==tile else .8)
+    front(wood,-w-.22,w+.22,T+.08,T+.2,1.31,1.36)
+   if area==3:
+    # Mill loft framing around, never through, the openings.
+    for u in (-w+.25,-w*.31,w*.31,w-.25):
+     front(wood,u-.075,u+.075,base,base+3.2,.14,.245,.79)
+    front(wood,-w,w,base+.41,base+.53,.13,.25,.8)
    # End elevations, recessed side lights
    for l,r in [(-d+.16,-.76),(.76,d-.16)]:
     box(lime,side*(w-.16),side*(w+.12),base,base+3.2,l,r,1,tint)
@@ -123,11 +159,28 @@ def house(o,block,index,ground,out):
   yards.plants(out,point,a,w,d,side,ground,index)
   front(wood,-w-.49,w+.49,top-.17,top+.06,.08,.64,.85)
   for u in np.arange(-w,w,.81):front(wood,u,u+.11,top-.26,top-.14,-.36,.56,.9)
+ # Ox Road has stepped lime terraces with a recessed central roof monitor.
+ # Keep the loft ceiling at the surveyed height. No extra walkable floor.
+ if area==2 and (loft or index%2==0):
+  box(wood,-w,w,top-.09,top,-d,d,.78)
+  box(sill,-w-.63,w+.63,top,top+.21,-d-.63,d+.63)
+  for sign in (-1,1):
+   for mat,a0,a1,lip in [(lime,.21,.72,.14),(stone,.72,.81,.22)]:
+    box(mat,-w-.2,w+.2,top+a0,top+a1,sign*(d-lip),sign*(d+lip))
+    box(mat,sign*(w-lip),sign*(w+lip),top+a0,top+a1,-d,d)
+  if loft:
+   box(lime,-2.8,1.7,top+.21,top+1.26,-1.6,1.6,1,tint)
+   for sign in (-1,1):
+    box(wood,-2.45,1.35,top+.54,top+1.08,sign*1.61,sign*1.68,.55)
+    for u in np.linspace(-2.36,1.28,12):
+     box(wood,u,u+.07,top+.54,top+1.08,sign*1.68,sign*1.72)
+   box(stone,-3.06,1.96,top+1.26,top+1.44,-1.85,1.85)
+  return
  # Sloping tiled hips, timber soffits and fired clay ridge courses
  W,D=w+.66,d+.68
- gable=index%3==0
+ gable=area==3 or index%3==0
  R=W if gable else W-D*(.41,.93,.68)[index%3]
- H=top+D*(.36,.49,.43)[index%3]
+ H=top+D*(.61 if area==3 else (.36,.49,.43)[index%3])
  for sign in (-1,1):
   p=[(-W,top,sign*D),(W,top,sign*D),(R,H,0),(-R,H,0)]
   q=[(sign*W,top,-D),(sign*W,top,D),(sign*R,H,0)]

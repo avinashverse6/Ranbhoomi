@@ -16,6 +16,11 @@ final class Basin {
   float Z(float u,float v){return z+s*u+c*v;}
   float east(float X,float Z){return (X-x)*c+(Z-z)*s;}
   float north(float X,float Z){return (Z-z)*c-(X-x)*s;}
+  boolean rebuilt(){
+   return kind==6&&((abs(x+350)<100&&abs(z+186)<100)||
+    (abs(x-425)<80&&abs(z-196)<80)||(abs(x-352)<65&&abs(z+500)<65)||
+    (abs(x+468)<60&&abs(z+605)<60));
+  }
   boolean steps(float X,float Z){return abs(east(X,Z)+2.2f)<.8f&&v(X,Z)<2;}
 
   int kind;float x,z,h,w,d,c,s;
@@ -80,7 +85,7 @@ final class Basin {
    if(o.kind!=6)continue;
    float u=o.u(x,z),v=o.v(x,z);
    if(u<o.w+.14&&v<o.d+.15)return o.h+.31f;
-   if(u<1.57f&&v<o.d+1.55f&&abs(o.x+350)<55&&abs(o.z+186)<56){
+   if(u<1.57f&&v<o.d+1.55f&&o.rebuilt()){
     float weight=min(1,(o.d+1.55f-v)/1.4f)*min(1,(1.57f-u)/.65f);
     return h+weight*(o.h+.31f-h);
    }

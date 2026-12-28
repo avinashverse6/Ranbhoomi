@@ -99,9 +99,9 @@ for version in control Dhara;do
   adb shell am force-stop game.dhara
  done
  # Paired static shop and exterior, identical camera hook on both builds.
- for street in true false;do
+ for street in 1 2 3 4;do
   adb logcat -c
-  timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ei tier 1 --ez merchant true --ez street "$street"
+  timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ei tier 1 --ez merchant true --ei ward "$street"
   for j in {1..45};do if adb logcat -d -s Dhara|grep FRAME_OK;then break;fi;sleep 1;done
   adb logcat -d -s Dhara|grep FRAME_OK
   adb shell input tap 756 418
@@ -109,6 +109,16 @@ for version in control Dhara;do
   adb logcat -d -s Dhara|grep MERCHANT_ROOM
   sleep 6
   adb exec-out screencap -p >out/$version-street-$street.png
+  if [ "$street" = 4 ];then
+   adb shell screenrecord --size 960x540 --bit-rate 3000000 --time-limit 6 /sdcard/mill.mp4 >/dev/null 2>&1 &
+   rec=$!
+   sleep 1
+   adb shell input swipe 105 401 105 260 1950
+   wait "$rec"
+   adb pull /sdcard/mill.mp4 out/$version-mill.mp4
+   adb logcat -d -s Dhara | grep UPSTAIRS
+   adb exec-out screencap -p >out/$version-mill.png
+  fi
   adb shell am force-stop game.dhara
  done
  if [ "$version" = control ];then adb uninstall game.dhara;else adb shell pm clear game.dhara;fi

@@ -206,3 +206,15 @@ to make the edge readable in motion. Reuse the wood_shutter scan and
 the documented Poly Haven meadow meshes under the previous visibility
 budgets. Keep doorway shoulders clear. Compare identical Medium shop
 cameras against 791d0c9 and inspect both stair recordings before rollout.
+
+### Four-settlement rollout
+
+The survey now selects Dyers Lane, Orchards, Ox Road and Mill. Preserve the
+original thirteen shop variants. Use timber-supported shade roofs in the
+orchards, stepped terraces and roof monitors on Ox Road, and high pitched
+timber gables at the mill. All reuse the credited stone, shutter, plaster,
+fabric and clay tile materials. No new render pass or increase in active
+plant limits. The same Android geometry and texture guidance above applies.
+Test both sides of 65 houses, with three walking lines per doorway. Keep
+Watch and other unsurveyed or steeper sites on their previous foundation.
+Use fixed Medium gallery views and a Mill stair swipe on both Android builds.

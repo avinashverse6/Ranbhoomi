@@ -35,7 +35,7 @@ def bake(x,z,road,silt,light,homes,furn):
   R=np.maximum(R,(222+17*noise)*np.maximum(.49*yard,trail))
   shade=np.maximum(shade, .43*sat((.94-wall)/.94))
  for kind,cx,cy,cz,a,scale in furn:
-  if abs(cx-X-50)>52 or abs(cz-Z-50)>52 or abs(cx+350)>65 or abs(cz+186)>67:continue
+  if abs(cx-X-50)>52 or abs(cz-Z-50)>52:continue
   if not any(abs(cx-h[1])<10 and abs(cz-h[2])<10 for h in local):continue
   radius=min(1.12,.26+.31*scale)
   shade=np.maximum(shade,.58*sat(1-np.hypot(U-cx,V-cz)/radius))

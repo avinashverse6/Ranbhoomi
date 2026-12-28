@@ -18,6 +18,17 @@ final class Hud extends View {
  int move=-1,look=-1,attack=-1;
  float W,C,mx,my,lx,ly,ratio,tx,ty;
  int fps,quality;
+ float swapUntil;
+ static final String[] icons={"Strike","Thrust","Gada","Fire"};
+ void slot(int item,float x,boolean selected,int arrows){
+  int ink=selected?GOLD:PAPER;
+  box(x,481,128,49,0xee0a1a22);
+  box(x,481,128,3,selected?GOLD:0x906d939b);
+  if(item<0){label("Empty",x+64,505,15,0xffa3b7c0);return;}
+  glyph(icons[item],x+21,506,21,ink);
+  label(Match.names[item],x+80,497,16,PAPER);
+  label((selected?"ACTIVE":"SWAP")+(item==3?"  "+arrows:""),x+80,517,13,ink);
+ }
  Canvas canvas;
  Hud(Main app){
   super(app);this.app=app;setFocusable(true);setClickable(true);
@@ -57,7 +68,7 @@ final class Hud extends View {
  void camp(){app.game=new Match(app.basin,3,0,5);enter(CAMP);}
  int roundNumber;
  void start(){
-  save();app.game=new Match(app.basin,app.profile?71:new Random().nextInt(),site,sizes[count]);enter(LOAD);
+  swapUntil=0;save();app.game=new Match(app.basin,app.profile?71:new Random().nextInt(),site,sizes[count]);enter(LOAD);
   Match match=app.game;
   match.hero.weapon=app.previewItem();
   if(!app.profile||app.getIntent().getBooleanExtra("flight",false))match.board();
@@ -215,6 +226,7 @@ final class Hud extends View {
   boolean draw=canvas!=null;
   if(page==CAMP){
    float x=W-346;
+   if(button("Last report",24,408,176,46,false)){Trial.reopen(app);return;}
    if(button("Benchmark",24,464,176,50,false)){new Trial(app).start();return;}
    if(!draw&&tx<x-30){portrait=!portrait;invalidate();return;}
    if(draw){
@@ -297,8 +309,20 @@ final class Hud extends View {
    return;
   }
   if(button("Pack",W-177,14,78,46,false)){enter(BAG);return;}
-  if(button(h.riding?"Riding  /  Exit":Match.names[h.weapon]+(h.weapon==3?"  "+h.arrows:"")+(h.other<0?"":"   /   Swap"),C-99,481,198,49,false)){
-   if(h.riding)g.dismount();else h.swap();return;
+  if(h.riding){
+   if(button("Riding  /  Exit",C-99,481,198,49,false)){g.dismount();return;}
+  }else if(draw){
+   slot(h.weapon,C-131,true,h.arrows);slot(h.other,C+3,false,h.arrows);
+   if(g.time<swapUntil){
+    box(C-81,386,162,31,INK);label(Match.names[h.weapon]+" ready",C,401,16,GOLD);
+   }
+  }else if(hit(C-131,481,262,49)){
+   if(h.other>=0){
+    h.swap();swapUntil=g.time+.8f;
+    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+    android.util.Log.i("Dhara","SLOT_ACTIVE "+h.weapon);
+   }
+   return;
   }
   if(h.weapon==1&&!h.riding){
    if(control("Cast",179,245,34,h.toss&&h.attack>0)){
@@ -319,7 +343,7 @@ final class Hud extends View {
   if(control("Sprint",W-90,246,34,g.sprint)){g.sprint=!g.sprint;h.low=false;return;}
   Match.Item near=h.riding?null:g.nearest(h,2.78f);
   if(near!=null&&button(near.kind==7?(near.rank==0?"Ride horse":near.rank==1?"Ride elephant":"Drive chariot"):"Take "+Match.names[near.kind]+(near.kind<4?"  "+ranks[near.rank]:""),left?18:W-238,136,220,54,true)){
-   g.take(h,near);android.util.Log.i("Dhara","EQUIPPED "+h.weapon);return;
+   g.take(h,near);if(near.kind<4)swapUntil=g.time+.8f;android.util.Log.i("Dhara","EQUIPPED "+h.weapon);return;
   }
   if(!draw){
    if((left?W-tx:tx)<W*.38f&&ty>263&&move<0){move=finger;mx=tx;my=ty;}
@@ -340,9 +364,9 @@ final class Hud extends View {
   else label((danger?"OUTSIDE":g.marked?"Marker":"Refuge")+"   "+(cos(angle)>.94?"Ahead":sin(angle)>0?"Right":"Left")+" "+(int)h.dist(px,pz)+"m   R "+(int)g.radius,C,57,14,danger?RED:MINT);
   if(stats){box(12,142,100,29,INK);label(fps+" draws/s",62,156,14,MINT);}
   if(g.time<45){box(C-96,79,192,25,INK);label("Circle closes in "+(int)ceil(45-g.time)+"s",C,91,14,GOLD);}
-  box(C-110,441,220,35,0xa00b1820);
-  label("HP "+(int)ceil(h.hp)+"     STA "+(int)ceil(h.energy)+(h.vest?"    VEST":"")+(h.shield>0?"    ◇ "+(int)ceil(h.shield):""),C,450,12,PAPER);
-  box(C-104,458,2.08f*h.hp,8,h.hp<30?RED:MINT);box(C-104,468,2.08f*h.energy,5,GOLD);
+  box(C-131,435,262,41,0xe3091820);
+  label("HP "+(int)ceil(h.hp)+"     STA "+(int)ceil(h.energy)+(h.vest?"    VEST":"")+(h.shield>0?"    ◇ "+(int)ceil(h.shield):""),C,446,15,PAPER);
+  box(C-124,457,2.48f*h.hp,8,h.hp<30?RED:MINT);box(C-124,468,2.48f*h.energy,5,GOLD);
   if(h.heal>0||h.weapon==3&&h.arrows==0||h.riding){
    box(C-113,392,226,28,INK);
    label(h.heal>0?"Healing":h.riding?(h.mount!=2?"Drag stick to drive":g.recharge>0?"Pulse   "+(int)ceil(g.recharge)+" s":h.energy<22?"Recovering":"Steer   /   Pulse"):"No arrows  /  Swap weapon",C,406,13,GOLD);
@@ -353,7 +377,7 @@ final class Hud extends View {
   float x=move<0?(left?W-117:117):mx,y=move<0?397:my;
   dot(x,y,57,0x66091c28);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.4f);dot(x,y,56,0x82ffffff);
   p.setStyle(Paint.Style.FILL);dot(x+g.moveX*46,y-g.moveZ*46,23,0xb2ffffff);dot(x+g.moveX*46,y-g.moveZ*46,18,0xbe293c42);
-  line(C-8,270,C+8,270,2,PAPER);line(C,262,C,278,2,PAPER);
+  line(C-9,270,C+9,270,4,INK);line(C,261,C,279,4,INK);line(C-8,270,C+8,270,2,PAPER);line(C,262,C,278,2,PAPER);
   if(g.feedback>0){
    float pulse=1-g.feedback/.22f;
    label(g.eliminated?"OUT":Integer.toString(Math.round(h.amount)),C+35,230-pulse*19,20,g.eliminated?GOLD:PAPER);
@@ -375,7 +399,7 @@ final class Hud extends View {
  boolean wasActive;
  boolean needsPaint(Match g){
   Match.Unit h=g.hero;
-  boolean active=g.flight!=0||move>=0||look>=0||attack>=0||g.fire||
+  boolean active=g.time<swapUntil||g.flight!=0||move>=0||look>=0||attack>=0||g.fire||
     h.delay>0||h.attack>0||g.feedback>0||h.hit>0||h.heal>0||h.riding||
     h.dist(g.cx,g.cz)>g.radius||h.speed>.01f;
   int second=(int)g.time,radius=(int)g.radius,rate=stats?fps:0;
@@ -406,7 +430,7 @@ final class Hud extends View {
   int a=e.getActionMasked(),j=e.getActionIndex(),id=e.getPointerId(j);
   Match g=app.game;
   if(a==MotionEvent.ACTION_CANCEL){clear();return true;}
-  if(a==0||a==5){tx=e.getX(j)/ratio;ty=e.getY(j)/ratio;layout(id);}
+  if(a==0||a==5){if(a==0)requestUnbufferedDispatch(e);tx=e.getX(j)/ratio;ty=e.getY(j)/ratio;layout(id);}
   if(a==1||a==6){
    if(id==attack){android.util.Log.i("Dhara","ATTACK_UP");attack=-1;g.fire=false;}
    if(id==move){if(Match.length(g.moveX,g.moveZ)>.1f)android.util.Log.i("Dhara","MOVE_OK");move=-1;g.moveX=g.moveZ=0;}
@@ -415,7 +439,9 @@ final class Hud extends View {
   if(a==2)for(int i=0;i<e.getPointerCount();i++){
    float x=e.getX(i)/ratio,y=e.getY(i)/ratio;
    if(e.getPointerId(i)==move){
-    float d=max(49,Match.length(x-mx,y-my));g.moveX=(x-mx)/d;g.moveZ=(my-y)/d;
+    float radius=Match.length(x-mx,y-my);
+    float gain=min(1,max(0,(radius-3)/44))/max(1,radius);
+    g.moveX=(x-mx)*gain;g.moveZ=(my-y)*gain;
    }
    if(e.getPointerId(i)==look){
     float f=(.0014f+sensitivity*.00071f)*(g.aim?.49f:1);

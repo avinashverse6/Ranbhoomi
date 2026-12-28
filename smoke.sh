@@ -157,6 +157,12 @@ adb shell am force-stop game.dhara
 adb logcat -c
 adb shell am start -W -n game.dhara/.Main
 await_event FRAME_OK
+adb shell input tap 102 430
+await_event REPORT_REOPENED
+sleep 1
+adb exec-out screencap -p >out/reopened.png
+adb shell input keyevent BACK
+sleep 1
 adb shell input tap 311 180
 sleep 2
 adb exec-out screencap -p >out/portrait.png
@@ -196,6 +202,13 @@ PYMETRIC
 fi
 adb shell input tap 821 165
 await_event 'EQUIPPED 3'
+sleep 1
+adb shell input tap 550 506
+await_event 'SLOT_ACTIVE 0'
+sleep .35
+adb exec-out screencap -p >out/slot.png
+adb shell input tap 550 506
+await_event 'SLOT_ACTIVE 3'
 adb shell screenrecord --size 960x540 --bit-rate 4000000 --time-limit 12 /sdcard/traverse.mp4 >out/record.log 2>&1 &
 capture=$!
 adb shell input swipe 105 401 143 284 5200

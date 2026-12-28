@@ -62,7 +62,7 @@ final class Rig {
    f.dx=Match.sinf(g.yaw);f.dz=Match.cosf(g.yaw);
    if(g!=old){java.util.Arrays.fill(tracked,false);java.util.Arrays.fill(stride,0);java.util.Arrays.fill(running,false);java.util.Arrays.fill(far,false);java.util.Arrays.fill(near,false);old=g;ground=g.b.floor(h.x,h.z);arm=1;heading=g.yaw;zoom=clock=ridePhase=equip=0;item=h.weapon;}
    if(hud.page==Hud.PLAY||f.camp)clock+=dt;
-   if(item!=h.weapon){item=h.weapon;equip=.42f;}
+   if(item!=h.weapon){item=h.weapon;equip=.52f;}
    if(hud.page==Hud.PLAY){equip=max(0,equip-dt);if(h.riding)ridePhase+=dt*(h.speed>.2f?min(1.65f,h.speed*.16f):.45f);}
    if(g.flight!=0){
     boolean ship=g.flight==1;
@@ -130,11 +130,11 @@ final class Rig {
      float phase=u.attack>0?min(.998f,1-u.attack/u.span()):u.jump>0?min(.998f,(5-u.vy)/10):moving?stride[i]:clock*.5f;
      float height=y+u.jump+(u.riding?seats[u.mount]-.37f:0);
      if(u.riding)height+=min(1,u.speed*.25f)*(.017f*(float)sin(ridePhase*12.566f));
-     if(i==0&&equip>0&&u.attack==0&&!u.riding&&!moving&&u.jump==0&&!u.low){
-      clip="Equip";phase=1-equip/.42f;
+     if(i==0&&equip>0&&u.attack==0&&!u.riding&&u.jump==0&&!u.low){
+      clip="Equip";phase=1-equip/.52f;
      }
      Draw p=f.add(i==0&&(f.camp||hud.quality==2)?"courier":"travel",u.x,height,u.z,face+3.141593f,1);
-     if(moving&&(u.attack>0||u.low))p.legs=stride[i];
+     if(moving&&(u.attack>0||u.low||clip.equals("Equip")))p.legs=stride[i];
      if(u.low&&moving&&u.attack==0&&u.jump<=0){clip="Crouch";phase=.5f;}
      p.heldArrow=u.heldArrow();p.flash=u.hit*4;p.recoil=u.react;
      p.animate(clip,phase,u.riding||u.toss&&u.attack>0&&u.event<.39f?-1:u.weapon,i);
@@ -200,20 +200,27 @@ final class Rig {
     Matrix.setLookAtM(f.view,0,h.x+offset,y+.13f+.14f*close,-h.z-2.89f+1.71f*close,h.x+offset,y-.48f+.63f*close,-h.z,0,1,0);
     return;
    }
-   zoom+=((g.aim?1:0)-zoom)*min(1,dt*12);float field=h.riding?58:55;f.fov=field-(field-36)*zoom;
-   if(!h.riding)y-=.20f*(1-zoom);
-   float shoulder=h.riding?.46f:.46f+.13f*(1-zoom);
-   float dx=f.dx,dz=f.dz,length=h.riding?6.8f-zoom*1.9f:3.24f-zoom*1.29f;
-   float back=length*Match.cosf(g.pitch),ox=-dx*back+shoulder*dz,oz=-dz*back-shoulder*dx,oy=length*Match.sinf(g.pitch),k=.05f;
+   zoom+=((g.aim?1:0)-zoom)*(1-(float)exp(-dt*14));float field=h.riding?58:53;f.fov=field-(field-36)*zoom;
+   if(!h.riding)y-=.28f*(1-zoom);
+   float shoulder=h.riding?.46f:.46f+.20f*(1-zoom);
+   float dx=f.dx,dz=f.dz,length=h.riding?6.8f-zoom*1.9f:2.87f-zoom*.92f;
+   float back=length*Match.cosf(g.pitch),ox=-dx*back+shoulder*dz,oz=-dz*back-shoulder*dx,oy=length*Match.sinf(g.pitch),k=0;
+   Basin.Feature interior=g.b.gallery(h.x,h.z);
    for(int j=1;j<=24;j++){
     float t=j/24f,x=h.x+t*ox,z=h.z+t*oz;
-    if((h.level>0&&g.b.gallery(x,z)==null)||g.b.blocked(x,z,.13f)||g.b.floor(x,z)+.16f>y+t*oy)break;
+    if((h.level>0&&g.b.gallery(x,z)!=interior)||g.b.blocked(x,z,.18f)||g.b.floor(x,z)+.16f>y+t*oy)break;
     k=t;
    }
    // When a stairwell collapses the boom, bring the lens over the pack.
    float narrow=h.riding?0:max(0,1-min(k,arm)/.45f);
    y+=.89f*narrow;
-   f.fov+=8*narrow*(1-zoom);
+   // Keep the lens below the loft slab when the player looks down indoors.
+   if(interior!=null&&!interior.steps(h.x,h.z)&&!h.riding){
+    float ceiling=floor+(h.level<.1f?2.91f:2.68f);
+    y=min(y,ceiling);
+    if(oy>0)oy=min(oy,(ceiling-y)/max(.02f,k));
+   }
+   f.fov+=13*narrow*(1-zoom);
    arm=k<arm?k:arm+(k-arm)*(1-(float)exp(-7*dt));
    float x=h.x+arm*ox,z=h.z+arm*oz;
    Matrix.setLookAtM(f.view,0,x,y+arm*oy,-z,x+dx,y+arm*oy-(float)tan(g.pitch)-.28f*narrow*(1-zoom),-z-dz,0,1,0);

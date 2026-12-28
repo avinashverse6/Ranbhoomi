@@ -68,14 +68,13 @@ def paint(grid,ground,slope,i,objects,cast):
     elif kind in (2,5):draw.ellipse((u-w*5,v-d*5,u+w*5,v+d*5),fill=159)
  # Actual mesh silhouettes include canopies, projecting eaves and shaded doorways.
  for face in cast:draw.polygon(face,fill=132)
- # Feather contact shade into a wider penumbra, baked once.
- light=Image.blend(light.filter(ImageFilter.GaussianBlur(.72)),light.filter(ImageFilter.GaussianBlur(5)),.32)
- light=Image.fromarray(np.clip(np.asarray(light.resize((res,res)),dtype='f')*.96+noise*.72,0,255).astype('B'))
+ light=light.filter(ImageFilter.GaussianBlur(.84))
+ light=Image.fromarray(np.clip(np.asarray(light.resize((res,res)),dtype='f')*.96+noise,0,255).astype('B'))
  buf=io.BytesIO();Image.merge('RGB',(road,silt,light)).save(buf,format='PNG')
  return buf.getvalue()
 def foliage(im):
  rgba=np.array(im.convert('RGBA'),float)
  rgb=rgba[:,:,:3]
- rgb[:]=np.clip(rgb*[1.05,1.04,1.01]+[26,28,23],0,255)
+ rgb[:]=np.clip(rgb*[1.10,1.12,1.03]+[26,29,18],0,255)
  rgba[:,:,3]=np.clip(rgba[:,:,3]*1.25,0,255)
  return Image.fromarray(rgba.astype('B'))

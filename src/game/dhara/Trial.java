@@ -78,8 +78,27 @@ final class Trial {
     if(app.isFinishing()||app.isDestroyed())return;
     app.report=b.toString();
     android.util.Log.i("Dhara","TRIAL_DONE "+title.substring(title.indexOf("PSS snapshots")));
-    new AlertDialog.Builder(app).setTitle("Valley benchmark").setMessage(title).setNegativeButton("Close",null).setPositiveButton("Save report",(d,w)->app.startActivityForResult(new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT).setType("text/plain").putExtra(android.content.Intent.EXTRA_TITLE,"Valley-report.txt"),41)).show();
+    showReport(app,title);
    });
   });
+ }
+ static void showReport(Main app,String title){
+    new AlertDialog.Builder(app).setTitle("Valley benchmark").setMessage(title).setNegativeButton("Close",null).setPositiveButton("Save report",(d,w)->app.startActivityForResult(new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT).setType("text/plain").putExtra(android.content.Intent.EXTRA_TITLE,"Valley-report.txt"),41)).show();
+ }
+ static void reopen(Main app){
+  new Thread(()->{
+   try{
+    String saved=new String(java.nio.file.Files.readAllBytes(new java.io.File(app.getFilesDir(),"last-trial.txt").toPath()),java.nio.charset.StandardCharsets.UTF_8);
+    int end=saved.indexOf("\nphase,");
+    if(end<0)throw new java.io.IOException();
+    app.runOnUiThread(()->{
+     if(app.isFinishing()||app.isDestroyed())return;
+     app.report=saved;showReport(app,saved.substring(0,end));
+     android.util.Log.i("Dhara","REPORT_REOPENED");
+    });
+   }catch(java.io.IOException ex){
+    app.runOnUiThread(()->android.widget.Toast.makeText(app,"Run Benchmark to create a report",0).show());
+   }
+  }).start();
  }
 }

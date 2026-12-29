@@ -40,3 +40,20 @@ Move completion checks to the producing GL context before queue publication. Han
 Signing continuity remains blocked. The 0.11 build generated a job-local test key and retained only the signed APK, checksum and evidence. No signing secret was referenced by the signing step. The original runner was a [fresh hosted VM](https://docs.github.com/en/actions/concepts/runners/github-hosted-runners). No matching authorized keystore was found in the project workspace. A clean install on a disposable AVD cannot demonstrate upgrade compatibility.
 
 Run 52506040080 on fcf56f9 eliminated observed integration spikes over 8 ms (24 to zero) but chunk p95 grew from 685 to 1,091 ms and the AVD disconnected during later preset tests. Treat as incomplete. Overlap one terrain decode with producer synchronization under a two-ticket semaphore. Restart only the disposable AVD after both paired routes and before the isolated preset sweep to prevent one long compositor session from invalidating all subsequent probes. This is not a continuous stability test.
+
+### Internal results — 64513a9
+
+Run [52508870064](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52508870064) passed on software GLES. Control 12c339b and trial share the same camera rail and settings. No physical phone inference.
+
+| Control → trial | Present rate /s | p95 gap ms | p99 gap ms |
+|---|---:|---:|---:|
+| Town | 15.07 → 14.88 | 133.72 → 153.79 | 166.94 → 202.92 |
+| Orchard | 14.79 → 14.36 | 110.60 → 148.47 | 168.51 → 214.36 |
+| Field | 23.14 → 23.24 | 85.30 → 83.91 | 93.26 → 92.72 |
+| Pass | 15.55 → 15.47 | 129.16 → 130.51 | 162.29 → 175.85 |
+| River | 27.77 → 28.29 | 70.70 → 70.65 | 89.18 → 82.61 |
+| Crowd | 25.57 → 25.42 | 57.84 → 63.54 | 65.16 → 111.86 |
+
+Resource integration p99 fell from 57.581 to 0.170 ms, with 27/730 versus 0/726 intervals above 8 ms. Chunk p95 fell from 787.849 to 666.694 ms across 55 versus 49 frames reporting a residency event. Those rows are per-frame maxima and cannot count all individual chunks. Highest sampled rail PSS rose from 76,635 to 86,551 KiB. Town texture and geometry peaks stayed at 246,154,192 and 17,615,874 bytes. Forced local uploads, three and seven warm cells, landing with 80 alive, stairs, actions, rides, restart, 60 matches and package checks passed. The disposable AVD rejected the cross-certificate update and retained the setting.
+
+**Decision:** keep 12c339b as presentation fallback. The transfer experiment solves one measured stall source but fails the whole-frame acceptance gate. Next correlate producer bursts, full render wall time and EGL timestamps at town/forest transitions. Check pacing of speculative work separately from mandatory residency. GPU timer coverage, 30-minute physical soak, compressed texture comparison, six graphics gates, animation/gear contact, watercraft and later LAN verification remain open. No release.

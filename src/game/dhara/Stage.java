@@ -243,10 +243,16 @@ final class Stage implements GLSurfaceView.Renderer {
   if(app.profile)m.decoded=System.nanoTime();
   return m;
  }
- Mesh want(String name){
+ String warming;
+ Mesh want(String name){return want(name,false);}
+ Mesh want(String name,boolean warm){
   Mesh m=meshes.get(name);if(m!=null)return m;
   if(loading.size()<10&&loading.add(name)){
    int token=generation;long requested=System.nanoTime();
+   if(app.profile&&Character.isDigit(name.charAt(0))){
+    if(warm)warming=name;
+    Log.i("Dhara","CELL_REQUEST "+name+" "+requested+" "+(warm?"warm":"demand")+" "+warming);
+   }
    TransferContext worker=transfer;
    // A pickup or ride entering the view can block the same queue as terrain.
    // Keep startup on the existing path. No speculative global loading.
@@ -437,6 +443,8 @@ final class Stage implements GLSurfaceView.Renderer {
   if(app.profile&&m.compact&&m.prepared!=0)
   {
    long dispatch=m.dispatched==0?m.reading:m.dispatched;
+   if(m.name.equals(warming))warming=null;
+   Log.i("Dhara","CELL_PHASE "+m.name+" "+m.requested+" "+dispatch+" "+m.reading+" "+m.decoded+" "+m.staging+" "+m.prepared);
    Log.i("Dhara","CELL_SPLIT "+m.name+" "+(dispatch-m.requested)/1000+" "+(m.reading-dispatch)/1000+" "+(m.loaded-m.reading)/1000+" "+m.textureNs/1000+" "+(m.decoded-m.loaded-m.textureNs)/1000+" "+(m.staging-m.decoded)/1000+" "+(m.prepared-m.staging-m.fenceNs)/1000+" "+m.fenceNs/1000);
    Log.i("Dhara","CELL_WAIT "+m.name+" readyUs="+(m.prepared-m.requested)/1000+" queueToUseUs="+(System.nanoTime()-m.prepared)/1000);
   }
@@ -466,7 +474,7 @@ final class Stage implements GLSurfaceView.Renderer {
   if(old!=null)io.execute(old::close);
   transfer=new TransferContext();
   localOnly=app.profile&&app.getIntent().getBooleanExtra("localTransfers",false);
-  residentTextures=residentGeometry=0;backdrop=0;copyProgram=0;cacheValid=false;generation++;pending=null;known.clear();queued.clear();loading.clear();images.clear();meshes.clear();ready=null;active=null;
+  residentTextures=residentGeometry=0;backdrop=0;copyProgram=0;cacheValid=false;generation++;pending=null;known.clear();queued.clear();loading.clear();warming=null;images.clear();meshes.clear();ready=null;active=null;
   earth=water=stone=null;
   halo=new Program(false,false,false,false,HALO);
   grouped=new Program(false,false,false,true);
@@ -821,7 +829,7 @@ final class Stage implements GLSurfaceView.Renderer {
     float a=i*100-950-px,b=j*100-950-pz,distance=a*a+b*b;
     if(distance<best){best=distance;candidate=id;}
    }
-   if(candidate!=null)want(candidate);
+   if(candidate!=null)want(candidate,true);
   }
   if(!meshes.containsKey("ground")||ready==null&&!ok)return;
   if(run!=null)run.beginScene(this,survey.count);

@@ -439,6 +439,7 @@ adb shell pm path game.dhara | grep package:
 # Each action receives the same stationary virtual rival. This is restricted
 # to the x86_64 profile entry. All taps go through the production HUD.
 for item in 1 2 3 0;do
+ for attempt in 1 2; do
  adb shell am force-stop game.dhara
  adb logcat -c
  timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ei preview "$item" --ez target true
@@ -446,7 +447,7 @@ for item in 1 2 3 0;do
  adb shell input tap 756 418
  await_event 'PAGE 2'
  sleep 2
- adb shell screenrecord --size 960x540 --bit-rate 3000000 --time-limit 5 /sdcard/item.mp4 >/dev/null 2>&1 &
+ adb shell screenrecord --size 960x540 --bit-rate 3000000 --time-limit 5 /sdcard/item-$item-$attempt.mp4 >out/rec-$item-$attempt.txt 2>&1 &
  capture=$!
  sleep 1
  adb shell input tap 882 352
@@ -460,8 +461,19 @@ for item in 1 2 3 0;do
   await_event 'CAST true'
   await_event 'IMPACT 1'
  fi
- wait "$capture"
- adb pull /sdcard/item.mp4 "out/action-$item.mp4"
+ if wait "$capture"; then
+  adb pull "/sdcard/item-$item-$attempt.mp4" "out/action-$item.mp4"
+  test -s "out/action-$item.mp4"
+  break
+ else
+  rc=$?
+  cat out/rec-$item-$attempt.txt
+  if [ "$rc" != 139 ] || [ "$attempt" = 2 ];then exit "$rc";fi
+  adb logcat -b crash -d | grep -F '>>> screenrecord <<<'
+  adb shell pidof game.dhara
+  echo "Recorder crashed. Replay the entire fixture once."
+ fi
+ done
 done
 for ride in 0 1 2 3;do
  adb shell am force-stop game.dhara

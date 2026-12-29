@@ -23,6 +23,9 @@ final class Stage implements GLSurfaceView.Renderer {
   motion.capture(f,g,h,now);Rig old=next.getAndSet(f);if(old!=null)spare.offer(old);
  }
  final ExecutorService io=Executors.newSingleThreadExecutor();
+ // At most one tile decoding ahead of the active producer. No GL calls here.
+ final ExecutorService decoder=Executors.newSingleThreadExecutor();
+ final Semaphore slots=new Semaphore(2);
  volatile TransferContext transfer;
  volatile boolean localOnly;
  volatile boolean stopped;
@@ -30,7 +33,7 @@ final class Stage implements GLSurfaceView.Renderer {
   stopped=true;generation++;queued.clear();
   TransferContext last=transfer;
   if(last!=null)io.execute(last::close);
-  io.shutdown();
+  decoder.shutdownNow();io.shutdown();
  }
  int shader(int type,String src){
   int id=glCreateShader(type);glShaderSource(id,"#version 300 es\n"+src);glCompileShader(id);
@@ -214,16 +217,39 @@ final class Stage implements GLSurfaceView.Renderer {
    // A pickup or ride entering the view can block the same queue as terrain.
    // Keep startup on the existing path. No speculative global loading.
    boolean async=!localOnly&&ready!=null&&!name.equals("ground")&&!name.equals("dawn");
-   io.execute(()->{
-    try{if(token!=generation)return;Mesh value=read(name);
-     value.token=token;value.requested=requested;
-     if(token==generation&&async&&!localOnly&&worker.bind())stageBuffers(value);
-     if(token==generation)queued.put(value);
-    }catch(InterruptedException ignored){Thread.currentThread().interrupt();}
-    catch(RuntimeException e){failure=e;}
+   if(async&&Character.isDigit(name.charAt(0))){
+    decoder.execute(()->{
+     boolean reserved=false;
+     try{
+      if(stopped||token!=generation)return;
+      slots.acquire();reserved=true;
+      if(stopped||token!=generation)return;
+      Mesh value=read(name);
+      if(stopped||token!=generation)return;
+      io.execute(()->{
+       try{publish(value,worker,true,token,requested);}
+       finally{slots.release();}
+      });
+      reserved=false;
+     }catch(InterruptedException ignored){Thread.currentThread().interrupt();}
+     catch(RuntimeException e){if(!stopped&&token==generation)failure=e;}
+     finally{if(reserved)slots.release();}
+    });
+   }else io.execute(()->{
+    try{if(!stopped&&token==generation)publish(read(name),worker,async,token,requested);}
+    catch(RuntimeException e){if(!stopped&&token==generation)failure=e;}
    });
   }
   return null;
+ }
+ void publish(Mesh value,TransferContext worker,boolean async,int token,long requested){
+  try{
+   if(token!=generation||stopped)return;
+   value.token=token;value.requested=requested;
+   if(async&&!localOnly&&worker.bind())stageBuffers(value);
+   while(token==generation&&!stopped&&!queued.offer(value,50,TimeUnit.MILLISECONDS)){}
+  }catch(InterruptedException ignored){Thread.currentThread().interrupt();}
+  catch(RuntimeException e){if(!stopped&&token==generation)failure=e;}
  }
  int buffer(int type,ByteBuffer data){
   int[] id=new int[1];glGenBuffers(1,id,0);glBindBuffer(type,id[0]);glBufferData(type,data.remaining(),data,GL_STATIC_DRAW);return id[0];

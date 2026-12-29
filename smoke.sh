@@ -149,6 +149,13 @@ for version in control Dhara;do
  done
  if [ "$version" = control ];then adb uninstall game.dhara;else adb shell pm clear game.dhara;fi
 done
+# Keep paired routes together, then start a fresh compositor before shader tests.
+timeout 12 adb emu kill
+wait "$avd_pid" || true
+boot_avd
+sleep 15
+test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+adb shell pm path game.dhara | grep package:
 # Same seed and camera, 324-line reference then 450-line Low.
 for variant in reference light medium high redraw instanced crowdFull crowdFar forceHud dryLand wetLand oldWater skyWater pulseView;do
  probe=0

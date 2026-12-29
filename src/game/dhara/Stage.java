@@ -143,7 +143,7 @@ final class Stage implements GLSurfaceView.Renderer {
  static final class Part {int vao,kind,flag,count,vbo,ibo,vertexOffset,indexOffset;float[] box=new float[6];String texture;ByteBuffer vertices,indices;}
  static final class Mesh {
   int[] boundaries;
-  long requested,payload,maskBytes;boolean staged,compact;int token;String name;int bones,part,vertexBuffer,indexBuffer;ByteBuffer vertexData,indexData;Part[] parts;final HashMap<String,Clip> clips=new HashMap<>();
+  long prepared,requested,payload,maskBytes;boolean staged,compact;int token;String name;int bones,part,vertexBuffer,indexBuffer;ByteBuffer vertexData,indexData;Part[] parts;final HashMap<String,Clip> clips=new HashMap<>();
   final HashSet<String> masks=new HashSet<>();final LinkedHashMap<String,Transfer> images=new LinkedHashMap<>();
  }
  final Map<String,Image> images=new HashMap<>();
@@ -273,6 +273,7 @@ final class Stage implements GLSurfaceView.Renderer {
    if(token!=generation||stopped)return;
    value.token=token;value.requested=requested;
    if(async&&!localOnly&&worker.bind())stageBuffers(value);
+   if(app.profile)value.prepared=System.nanoTime();
    while(token==generation&&!stopped&&!queued.offer(value,50,TimeUnit.MILLISECONDS)){}
   }catch(InterruptedException ignored){Thread.currentThread().interrupt();}
   catch(RuntimeException e){if(!stopped&&token==generation)failure=e;}
@@ -422,6 +423,8 @@ final class Stage implements GLSurfaceView.Renderer {
    }
    if(budget(start))return false;
   }
+  if(app.profile&&m.compact&&m.prepared!=0)
+   Log.i("Dhara","CELL_WAIT "+m.name+" readyUs="+(m.prepared-m.requested)/1000+" queueToUseUs="+(System.nanoTime()-m.prepared)/1000);
   if(m.compact)maxChunk=Math.max(maxChunk,System.nanoTime()-m.requested);
   residentGeometry+=m.payload;
   meshes.put(m.name,m);loading.remove(m.name);return true;
@@ -628,6 +631,10 @@ final class Stage implements GLSurfaceView.Renderer {
   for(int pi=firstPart;pi<lastPart;pi++){
    Part p=m.parts[pi];
    if(d==null&&(terrain!=(p.kind==2)||foliage!=(p.kind==1)||p.kind!=4&&outside(p.box)))continue;
+   if(m.boundaries!=null){
+    if(distantProxy(p.box)){proxySkipped++;continue;}
+    proxyCalls++;proxyFaces+=p.count/3;
+   }
    if(d!=null&&p.flag!=0&&(p.flag==5?!d.heldArrow:d.item!=p.flag-1))continue;
    if(heroPass==1&&p.kind!=0||heroPass==2&&p.kind==0)continue;
    boolean premium=current.surfaces;
@@ -682,7 +689,15 @@ final class Stage implements GLSurfaceView.Renderer {
  }
  final Residency ring=new Residency();
  volatile long trimUntil;
- int gapTile;
+ int gapTile,proxyCalls,proxyFaces,proxySkipped;
+ // Keep the local architectural fallback through the full near-detail band.
+ // Never reject a batch crossing the radius, including tile boundaries.
+ boolean distantProxy(float[] box){
+  float x=current.hx,z=-current.hz;
+  float u=Math.max(0f,Math.max(box[0]-x,x-box[3]));
+  float v=Math.max(0f,Math.max(box[2]-z,z-box[5]));
+  return u*u+v*v>47*47;
+ }
  SurveyCover survey;boolean coverTest;
  int previousTile=-1,missingFrames;
  long residentTextures,residentGeometry,maxChunk;
@@ -932,7 +947,7 @@ final class Stage implements GLSurfaceView.Renderer {
    if(app.profile)Log.i("Dhara","SAMPLE drawHz="+fps+" renderUsAvg="+submitNs/1000/Math.max(1,frames)+" batches="+draws+" tris="+triangles+" peakUploadUs="+peak/1000+" simulationUs="+simMicros+" textures="+images.size()+" reuse="+cacheValid);
    if(app.profile){
     long us=frames*1000L;
-    Log.i("Dhara","COST frames="+frames+" glCpuUs="+cpuNs/us+" sceneryUs="+staticNs/us+" terrainSubsetUs="+landNs/us+" objectsUs="+actorsNs/us+" uploadUs="+streamNs/us+" texBytes="+textureBytes+" totalBytes="+bytes+" draws="+batches/frames+" tris="+faces/frames+" rigUsTotal="+rigUs+" hudUsTotal="+hudUs+" savedCalls="+saved+" farDraws="+farCount+" warmCells="+extraCells+" warmBytes="+speculative+" partialRegionFrames="+missingFrames+" coverFrames="+survey.frames+" nearCover="+survey.close+" coverCells="+survey.submitted);missingFrames=survey.frames=survey.close=survey.submitted=0;
+    Log.i("Dhara","COST frames="+frames+" glCpuUs="+cpuNs/us+" sceneryUs="+staticNs/us+" terrainSubsetUs="+landNs/us+" objectsUs="+actorsNs/us+" uploadUs="+streamNs/us+" texBytes="+textureBytes+" totalBytes="+bytes+" draws="+batches/frames+" tris="+faces/frames+" rigUsTotal="+rigUs+" hudUsTotal="+hudUs+" savedCalls="+saved+" farDraws="+farCount+" warmCells="+extraCells+" warmBytes="+speculative+" partialRegionFrames="+missingFrames+" coverFrames="+survey.frames+" nearCover="+survey.close+" coverCells="+survey.submitted+" proxyCalls="+proxyCalls+" proxyFaces="+proxyFaces+" skipped="+proxySkipped);proxyCalls=proxyFaces=proxySkipped=0;missingFrames=survey.frames=survey.close=survey.submitted=0;
     saved=farCount=0;
     staticNs=landNs=actorsNs=cpuNs=streamNs=bytes=textureBytes=batches=faces=rigUs=hudUs=0;
    }

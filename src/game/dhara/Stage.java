@@ -124,7 +124,7 @@ final class Stage implements GLSurfaceView.Renderer {
  int uploadBytes;
  static final class Part {int vao,kind,flag,count,vbo,ibo,vertexOffset,indexOffset;float[] box=new float[6];String texture;ByteBuffer vertices,indices;}
  static final class Mesh {
-  long requested,payload,maskBytes,fence,waitingSince;int polls;boolean staged,compact;int token;String name;int bones,part,vertexBuffer,indexBuffer;ByteBuffer vertexData,indexData;Part[] parts;final HashMap<String,Clip> clips=new HashMap<>();
+  long requested,payload,maskBytes;boolean staged,compact;int token;String name;int bones,part,vertexBuffer,indexBuffer;ByteBuffer vertexData,indexData;Part[] parts;final HashMap<String,Clip> clips=new HashMap<>();
   final HashSet<String> masks=new HashSet<>();final LinkedHashMap<String,Transfer> images=new LinkedHashMap<>();
  }
  final Map<String,Image> images=new HashMap<>();
@@ -260,21 +260,32 @@ final class Stage implements GLSurfaceView.Renderer {
    p.vbo=buffer(GL_ARRAY_BUFFER,p.vertices);p.ibo=buffer(GL_ELEMENT_ARRAY_BUFFER,p.indices);
   }
   glBindBuffer(GL_ARRAY_BUFFER,0);glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,0);glBindTexture(GL_TEXTURE_2D,0);
-  m.fence=glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE,0);
+  // The loader owns this sync. Do not publish an object until its producer
+  // context has finished. Even a zero-timeout GL call can contend for a driver lock.
+  long fence=glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE,0);
   glFlush();
   int err=glGetError();
-  if(err!=GL_NO_ERROR||m.fence==0){
-   if(m.fence!=0){glDeleteSync(m.fence);m.fence=0;}
+  long beforeWait=System.nanoTime();
+  int status=GL_WAIT_FAILED;
+  if(err==GL_NO_ERROR&&fence!=0){
+   do{
+    status=glClientWaitSync(fence,0,5000000L);
+   }while(status==GL_TIMEOUT_EXPIRED&&generation==m.token&&!stopped&&
+      System.nanoTime()-beforeWait<3000000000L);
+  }
+  if(fence!=0)glDeleteSync(fence);
+  if(status!=GL_ALREADY_SIGNALED&&status!=GL_CONDITION_SATISFIED){
    for(Transfer t:m.images.values())if(t.id!=0)glDeleteTextures(1,new int[]{t.id},0);
    glDeleteBuffers(2,new int[]{m.vertexBuffer,m.indexBuffer},0);
    for(Part p:m.parts)glDeleteBuffers(2,new int[]{p.vbo,p.ibo},0);
-   transferFailure(m,err);return;
+   if(!stopped&&m.token==generation)transferFailure(m,err==GL_NO_ERROR?status:err);
+   return;
   }
   m.vertexData=m.indexData=null;
   for(Part p:m.parts)p.vertices=p.indices=null;
   for(Transfer t:m.images.values())if(t.id!=0)t.bytes=null;
   m.staged=true;
-  if(app.profile)Log.i("Dhara","WORKER "+m.name+" us="+(System.nanoTime()-start)/1000+" bytes="+bytes);
+  if(app.profile)Log.i("Dhara","WORKER "+m.name+" us="+(System.nanoTime()-start)/1000+" bytes="+bytes+" fenceUs="+(System.nanoTime()-beforeWait)/1000);
  }
  void transferFailure(Mesh m,int err){
   localOnly=true;
@@ -288,6 +299,22 @@ final class Stage implements GLSurfaceView.Renderer {
  // can exceed the time budget, but no further work is submitted that frame.
  boolean budget(long start){
   return uploadBytes>=(ready==null?12582912:2097152)||System.nanoTime()-start>(ready==null?10000000L:2200000L);
+ }
+ // Local fallback only. Keep offsets and publication atomic across frames.
+ int cellSlice(int target,int id,ByteBuffer data){
+  if(ready==null&&id==0){
+   uploadBytes+=data.remaining();
+   int complete=buffer(target,data);data.position(data.limit());return complete;
+  }
+  if(id==0){
+   glGenBuffers(1,vaoScratch,0);id=vaoScratch[0];glBindBuffer(target,id);
+   glBufferData(target,data.limit(),null,GL_STATIC_DRAW);
+  }else glBindBuffer(target,id);
+  int size=Math.min(data.remaining(),262144);
+  if(app.profile&&data.position()==0)Log.i("Dhara","CELL_SLICE "+size+"/"+data.limit());
+  glBufferSubData(target,data.position(),size,data);
+  data.position(data.position()+size);uploadBytes+=size;
+  return id;
  }
  boolean upload(Mesh m,long start){
   Iterator<Map.Entry<String,Transfer>> it=m.images.entrySet().iterator();
@@ -305,7 +332,7 @@ final class Stage implements GLSurfaceView.Renderer {
    }else if(t.level<t.levels)glBindTexture(GL_TEXTURE_2D,t.id);
    while(t.level<t.levels){
     int rows=t.h-t.row;
-    if(ready!=null)rows=Math.min(rows,Math.max(1,524288/(t.w*4)));
+    if(ready!=null)rows=Math.min(rows,Math.max(1,131072/(t.w*4)));
     int size=rows*t.w*4;
     int offset=t.bytes.position();
     glTexSubImage2D(GL_TEXTURE_2D,t.level,0,t.row,t.w,rows,GL_RGBA,GL_UNSIGNED_BYTE,t.bytes);
@@ -319,11 +346,15 @@ final class Stage implements GLSurfaceView.Renderer {
    residentTextures+=image.payload;images.put(key,image);known.add(key);it.remove();
   }
   if(m.vertexData!=null){
-   uploadBytes+=m.vertexData.remaining();m.vertexBuffer=buffer(GL_ARRAY_BUFFER,m.vertexData);m.vertexData=null;
+   m.vertexBuffer=cellSlice(GL_ARRAY_BUFFER,m.vertexBuffer,m.vertexData);
+   if(m.vertexData.hasRemaining())return false;
+   m.vertexData=null;
    if(budget(start))return false;
   }
   if(m.indexData!=null){
-   uploadBytes+=m.indexData.remaining();m.indexBuffer=buffer(GL_ELEMENT_ARRAY_BUFFER,m.indexData);m.indexData=null;
+   m.indexBuffer=cellSlice(GL_ELEMENT_ARRAY_BUFFER,m.indexBuffer,m.indexData);
+   if(m.indexData.hasRemaining())return false;
+   m.indexData=null;
    if(budget(start))return false;
   }
   while(m.part<m.parts.length){
@@ -362,6 +393,7 @@ final class Stage implements GLSurfaceView.Renderer {
   TransferContext old=transfer;
   if(old!=null)io.execute(old::close);
   transfer=new TransferContext();
+  localOnly=app.profile&&app.getIntent().getBooleanExtra("localTransfers",false);
   residentTextures=residentGeometry=0;backdrop=0;copyProgram=0;cacheValid=false;generation++;pending=null;known.clear();queued.clear();loading.clear();images.clear();meshes.clear();ready=null;active=null;
   earth=water=stone=null;
   halo=new Program(false,false,false,false,HALO);
@@ -575,27 +607,6 @@ final class Stage implements GLSurfaceView.Renderer {
    if(pending==null)pending=queued.poll();
    if(pending==null)break;
    if(pending.token!=generation){pending=null;continue;}
-   if(pending.fence!=0){
-    int status=glClientWaitSync(pending.fence,0,0L);
-    if(status==GL_TIMEOUT_EXPIRED){
-     if(pending.polls++==0)pending.waitingSince=start;
-     if(start-pending.waitingSince<3000000000L)break;
-     // An unsignalled shared fence must not hold the entire region queue.
-     // Staged storage is private until upload(), so abandon it and reload.
-     Log.w("Dhara","Transfer timeout "+pending.name);
-     status=GL_WAIT_FAILED;
-    }
-    glDeleteSync(pending.fence);pending.fence=0;
-    if(status==GL_WAIT_FAILED){
-     // A driver without usable shared sync falls back to local uploads.
-     glGetError();
-     for(Transfer t:pending.images.values())if(t.id!=0)glDeleteTextures(1,new int[]{t.id},0);
-     glDeleteBuffers(2,new int[]{pending.vertexBuffer,pending.indexBuffer},0);
-     for(Part p:pending.parts)glDeleteBuffers(2,new int[]{p.vbo,p.ibo},0);
-     String retry=pending.name;pending=null;loading.remove(retry);localOnly=true;want(retry);continue;
-    }
-    if(app.profile)Log.i("Dhara","RESIDENT "+pending.name+" deferredFrames="+pending.polls);
-   }
    long before=app.profile?System.nanoTime():0;
    boolean complete=upload(pending,start);
    if(app.profile){

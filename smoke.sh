@@ -123,12 +123,15 @@ for version in control Dhara;do
   freeze=3
   if [ "$street" = 4 ];then freeze=0;fi
   adb logcat -c
-  timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ei tier 1 --ez merchant true --ei ward "$street" --ei probe "$freeze"
+  localTransfers=false
+  if [ "$version" = Dhara ] && [ "$street" = 11 ];then localTransfers=true;fi
+  timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ez localTransfers "$localTransfers" --ei tier 1 --ez merchant true --ei ward "$street" --ei probe "$freeze"
   for j in {1..45};do if adb logcat -d -s Dhara|grep FRAME_OK;then break;fi;sleep 1;done
   adb logcat -d -s Dhara|grep FRAME_OK
   adb shell input tap 756 418
   for j in {1..45};do if adb logcat -d -s Dhara|grep 'PAGE 2';then break;fi;sleep 1;done
   adb logcat -d -s Dhara|grep MERCHANT_ROOM
+  if [ "$localTransfers" = true ];then adb logcat -d -s Dhara | grep CELL_SLICE | tail -3;fi
   sleep 6
   adb logcat -d -s Dhara | grep 'PAGE ' | tail -1 | grep 'PAGE 2'
   adb exec-out screencap -p >out/$version-street-$street.png

@@ -42,13 +42,12 @@ jobs:
           bash build.sh
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 002dced42a828785bb81f8fbed01febd8fd37b46
+          ref: 12c339bc7c15d2113e81cbd604da8f9f93da4934
           persist-credentials: false
           path: out/baseline
       - name: Rebuild the pinned control for the continuous movement comparison
         run: |
           cd out/baseline
-          python3 "$GITHUB_WORKSPACE/control_trace.py"
           "$GITHUB_WORKSPACE/out/venv/bin/python" pack.py
           "$GITHUB_WORKSPACE/out/venv/bin/python" mobile.py
           python3 "$GITHUB_WORKSPACE/street.py"

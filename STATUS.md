@@ -30,3 +30,11 @@ Delivery held. Preserve the signed 0.11 fallback at 002dced and the LAN experime
 Run 52493139139 passed including 60 seeded matches, Android stairs, 80 alive at touchdown, alternate action, slot, vehicle, restart and incompatible upgrade with saved preference intact. The exact control artifact matches the signed 0.11 file. Never distribute this as an in-place update.
 
 The measured texture payload alone reached 238,202,492 bytes in the control. Counting all shared textures towards the previous 128 MiB guard disabled predicted loading. The revised trial counts incremental terrain geometry and per-cell masks, permits one speculative request at a time below 6 MiB and requires actual nonzero warm residency in the Android trace. One request can overshoot the soft limit. Recheck device heap pressure separately from virtualized PSS.
+
+## Phase 1 producer synchronization experiment
+
+Control 12c339b already includes the six-segment rail. Use its unmodified benchmark for this comparison. Its previous 723-row trace showed 24 resource-integration intervals over 8 ms, p99 36.302 ms, longest 69.663 ms. These include fence handling and scheduler time. They are not GPU execution times.
+
+Move completion checks to the producing GL context before queue publication. Handle timeout or failed synchronization without rendering incomplete storage. Test a forced local path on a remote district with bounded 128 KiB texture rows and 256 KiB cell-buffer transfers per call. The 2.2 ms budget is cooperative, not a driver latency guarantee. [Khronos client sync reference](https://github.com/KhronosGroup/OpenGL-Refpages/blob/main/es3.0/glClientWaitSync.xml).
+
+Signing continuity remains blocked. The 0.11 build generated a job-local test key and retained only the signed APK, checksum and evidence. No signing secret was referenced by the signing step. The original runner was a [fresh hosted VM](https://docs.github.com/en/actions/concepts/runners/github-hosted-runners). No matching authorized keystore was found in the project workspace. A clean install on a disposable AVD cannot demonstrate upgrade compatibility.

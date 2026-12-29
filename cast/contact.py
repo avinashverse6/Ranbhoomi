@@ -23,3 +23,12 @@ for name in ['travel','courier']:
    if sign<0 or clip=='Idle':continue
    if clip=='Run':assert abs(z[0]-z[8]-4.86*.2)<.08
    else:assert abs(z[0]-z[16]-1.23*.4)<.06
+ for cue in ("BowDraw","AltBowDraw"):
+  v=clips[cue]
+  for samples in (v,(v[1:]+v[:-1])*.5):
+   grip=samples[:,66]@np.array([-.5077314,.9932997,.27278182,1.])
+   guide=samples[:,75,:,3]-grip
+   drift=np.linalg.norm(grip-samples[:,79,:,3],axis=1)
+   alignment=np.sum(guide*samples[:,79,:,1],1)/np.linalg.norm(guide,axis=1)
+   print(name,cue,len(samples),"max anchor error",drift.max(),"min direction agreement",alignment.min())
+   assert drift.max()<.0001 and alignment.min()>.99

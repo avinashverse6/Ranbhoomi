@@ -268,6 +268,13 @@ def model(path):
     assert tri.max()<len(small) and np.isfinite(small).all()
     assert np.allclose(small[:,16:].sum(1),1) and np.max(small[:,12:16])<11
     far.append((len(tri),pack(kind,flag,len(small),tri.size)+string(tex)+box.tobytes()+small.tobytes()+tri.tobytes()))
+  if name=='travel' and flag==5:
+   free=v[:,:12].copy();free[:,1]-=.3675
+   bounds=np.array([free[:,:3].min(0),free[:,:3].max(0)],'<f')
+   loose.append(pack(kind,0,len(v),len(idx))+string(tex)+bounds.tobytes()+free.tobytes()+idx.astype('<I').tobytes())
+  if name in ('travel','courier') and flag==4 and np.any(v[:,12]==66):
+   contact=v[v[:,12]==66,:3].mean(0)
+   assert np.linalg.norm(contact-[-.5077314,.9932997,.27278182])<.0001
   # Keep the pickup and held object visually identical by sharing the same UV and mesh.
   if name=='travel' and 1<=flag<=4 and np.all(v[:,12]>=75):
    pickup=v[:,:12].copy()
@@ -330,6 +337,7 @@ def model(path):
       if human and bone in ('spine04','neck01'):
        # Torso offset propagates through both arms, fingers and item sockets.
        yaw=beat+(.085*np.sin(phase*2*np.pi) if run else 0)
+       if anim['name'] in ('ArcHold','BowDraw'):yaw-=.31
        tilt=.33*beat+(-.10 if run else 0)
        if bone=='neck01':yaw*=-.7;tilt*=-.72
        s,c=np.sin(yaw),np.cos(yaw);a,b=np.sin(tilt),np.cos(tilt)
@@ -365,6 +373,15 @@ def model(path):
       pose[ankle-3:ankle+1,1,3]+=adjust*np.array([.2,.46,.78,1])
      pose[:,1,3]+=lift-floor_y(pose)
      assert abs(floor_y(pose)-lift)<.001
+    if human and anim['name']=='BowDraw':
+     # Reconstruct the visual socket from the animated Cord ring and Arc.
+     assert nodes[extra[-1]]['name']=='AshFlight' and count==80
+     base=pose[66]@np.r_[contact,1.]
+     guide=pose[75,:,3]-base
+     assert np.linalg.norm(guide)>.07
+     axis=guide/np.linalg.norm(guide)
+     across=np.cross(axis,[0.,1.,0.]);across/=np.linalg.norm(across)
+     pose[79]=np.column_stack([across,axis,np.cross(across,axis),base])
     # Simulation already supplies vertical travel. Keep the lower shoe at
     # the animated local origin, including the compression and takeoff keys.
     if human and anim['name'] in ('JumpLand','Crouch','Equip','Guard','Interact','CrescentArc','ReedReach','BellRise','BowDraw','ArcHold'):
@@ -419,7 +436,10 @@ def model(path):
  (M/(name+'.mesh')).write_bytes(pack(count,len(clips),len(batches))+b''.join(clips)+b''.join(p[1] for p in sorted(batches,key=lambda p:p[0] in (1,5))))
 shadows=[[] for _ in range(4)]
 drops=[[] for _ in range(4)]
+loose=[]
 for f in A.glob('*.glb'):model(f)
+assert loose
+(M/'Ash.mesh').write_bytes(pack(0,0,len(loose))+b''.join(loose))
 print('Cell stream old, new, triangles',cell_bytes)
 for i,parts in enumerate(drops):
  assert parts

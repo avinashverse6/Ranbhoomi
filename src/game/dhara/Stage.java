@@ -554,6 +554,17 @@ final class Stage implements GLSurfaceView.Renderer {
  // Recompute only while drawing the hero. No previous-frame world offsets.
  final float[] bagPose=new float[16],rack=new float[16];
  boolean rackReady;
+ // Copy the last displayed attachment, including skin crossfade and recoil.
+ // The released presentation mesh is centred. Both share the same source UVs.
+ final float[] releasePose=new float[16];
+ long lastHeld;
+ void rememberArrow(){
+  Matrix.setIdentityM(bagPose,0);
+  for(int r=0;r<3;r++)for(int c=0;c<4;c++)bagPose[4*c+r]=previous[0][79*12+4*r+c];
+  Matrix.multiplyMM(releasePose,0,model,0,bagPose,0);
+  Matrix.translateM(releasePose,0,0,.3675f,0);
+  lastHeld=System.nanoTime();
+ }
  void rackPose(){
   float[] v=previous[0];
   Matrix.setIdentityM(bagPose,0);
@@ -589,12 +600,16 @@ final class Stage implements GLSurfaceView.Renderer {
     if(bow&&d.carry>0)Matrix.rotateM(model,0,180,0,1,0);
    }
    if(d.missile)Matrix.rotateM(model,0,-90+27*(1-2*d.phase),1,0,0);
+   if(d.localArrow&&d.phase<.4f&&lastHeld!=0&&System.nanoTime()-lastHeld<350000000L){
+    float t=d.phase/.4f;t=t*t*(3-2*t);
+    for(int i=0;i<16;i++)model[i]=releasePose[i]+(model[i]-releasePose[i])*t;
+   }
    if(d.index>=0&&d.flash>0){
     float pulse=(float)Math.sin(d.flash*Math.PI)*d.recoil;
     Matrix.rotateM(model,0,-10*pulse,1,0,.3f);
    }
    if(heroPass!=2&&m.bones!=0&&!(app.profile&&app.probe==7))animate(m,d);
-   if(d.index==0&&m.bones==80&&heroPass!=2)rackPose();
+   if(d.index==0&&m.bones==80&&heroPass!=2){rackPose();if(d.heldArrow)rememberArrow();}
   }
   for(Part p:m.parts){
    if(d==null&&(terrain!=(p.kind==2)||foliage!=(p.kind==1)||p.kind!=4&&outside(p.box)))continue;
@@ -664,7 +679,7 @@ final class Stage implements GLSurfaceView.Renderer {
   if(current==null)return;
   f=current;
   Trial run=app.trial;if(run!=null&&run.phase>0)run.frame(this);
-  if(current.source!=lastSource){lastSource=current.source;Arrays.fill(lastClip,null);}
+  if(current.source!=lastSource){lastSource=current.source;lastHeld=0;Arrays.fill(lastClip,null);}
   if(restarted){warm=frames=0;stamp=0;restarted=false;}
   long start=System.nanoTime();dt=Math.min(.15f,(start-prev)*1e-9f);prev=start;
   draws=triangles=0;active=null;

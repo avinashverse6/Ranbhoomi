@@ -14,15 +14,19 @@ final class Match {
  static final class Unit {
   float x,z,yaw,hp=100,energy=100,speed,delay,attack,jump,vy,hit,heal,think,tx,tz,stuck;
   float level;int path;Basin.Feature stair;
-  boolean toss;
+  boolean toss,bare,alternate;
+  void holster(){
+   if(riding||heal>0)return;
+   cancel();bare=!bare;delay=max(delay,.26f);
+  }
   Unit pending;
   float event,originX,originZ,originY,react,amount;
-  void cancel(){pending=null;toss=false;attack=event=0;}
+  void cancel(){pending=null;alternate=toss=false;attack=event=0;}
   float travelWindow(){return toss?.39f:.27f;}
-  boolean inFlight(){return (toss||weapon==3)&&event>0&&event<=travelWindow();}
-  boolean heldArrow(){return weapon==3&&attack>0&&event>travelWindow();}
-  float span(){return toss?.96f:duration[weapon];}
-  float recovery(){return toss?1.46f:cooldown[weapon];}
+  boolean inFlight(){return !bare&&(toss||weapon==3)&&event>0&&event<=travelWindow();}
+  boolean heldArrow(){return !bare&&weapon==3&&attack>0&&event>travelWindow();}
+  float span(){return bare?.52f:toss?.96f:duration[weapon];}
+  float recovery(){return bare?.61f:toss?1.46f:cooldown[weapon];}
   float shotX,shotZ;
   float motionTime,vx,vz,review,oldX,oldZ,detour,turn;
   int mount,weapon,other=-1,rank,otherRank,meds=1,kills,arrows=18,target=-1;
@@ -31,7 +35,7 @@ final class Match {
   float dist(float px,float pz){return length(px-x,pz-z);}
   void swap(){
    if(other<0)return;
-   cancel();int v=weapon;weapon=other;other=v;v=rank;rank=otherRank;otherRank=v;delay=max(delay,.24f);
+   cancel();bare=false;int v=weapon;weapon=other;other=v;v=rank;rank=otherRank;otherRank=v;delay=max(delay,.24f);
   }
   void remedy(){if(meds>0&&hp<100&&heal<=0)heal=1.75f;}
   void leap(){if(!low&&!riding&&energy>=15&&jump==0&&vy==0){vy=5;energy-=15;}}
@@ -78,11 +82,21 @@ final class Match {
    if(b.sample(x,z,true)>12)loot.add(clear(x+rng.nextInt(31)-15,z+rng.nextInt(31)-15,rng.nextInt(7),grade()));
   for(ArrayList<Basin.Feature> group:b.grid)for(Basin.Feature f:group)
    if(f.kind==6&&b.near(f.x,f.z)==group)loot.add(clear(f.x,f.z,rng.nextInt(7),2));
+  // Seed-independent outer pasture mounts. Avoid interiors and existing vehicles.
+  for(float[] town:Basin.sites)for(int j=0;j<5;j++){
+   float angle=j*1.256637f+town[1]*.013f;
+   float radius=85+28*(j%3);
+   Item horse=clear(town[0]+radius*sinf(angle),town[1]+radius*cosf(angle),7,0);
+   if(b.gallery(horse.x,horse.z)!=null||b.wet(horse.x,horse.z)||b.blocked(horse.x,horse.z,1.25f))continue;
+   boolean open=true;
+   for(Item i:loot)if(i.kind==7&&length(i.x-horse.x,i.z-horse.z)<34){open=false;break;}
+   if(open)loot.add(horse);
+  }
   for(Basin.Feature f:b.galleries){
    Item prize=new Item(f.X(0,2.55f),f.Z(0,2.55f),4,3);prize.level=3.2f;loot.add(prize);
   }
  }
- boolean relaxed,lostToCircle;
+ boolean relaxed,lostToCircle,comparison;
  int pickups;
  int flight;float pathX,pathZ,airTime,alt,fall,glideX,glideZ,routeYaw;
  float span,cruise;
@@ -217,7 +231,7 @@ final class Match {
   }else if(p.kind<4){
    if(a.other<0){a.other=a.weapon;a.otherRank=a.rank;}
    else {Item dropped=new Item(a.x,a.z,a.weapon,a.rank);dropped.level=a.level;loot.add(dropped);}
-   a.cancel();a.weapon=p.kind;a.rank=p.rank;a.delay=.24f;
+   a.cancel();a.bare=false;a.weapon=p.kind;a.rank=p.rank;a.delay=.24f;
   }else if(p.kind==4){if(a.meds>=4)return;a.meds++;}
   else if(p.kind==5){if(a.vest)return;a.vest=true;}
   else if(p.kind==8){if(a.shield>0)return;a.shield=30;}
@@ -256,12 +270,13 @@ final class Match {
   for(int i=first;i<loot.size();i++)loot.get(i).level=a.level;
  }
  void attack(Unit a){attack(a,false);}
- void attack(Unit a,boolean toss){
-  if(a.hp<=0||toss&&a.weapon!=1)return;
-  if(a.delay>0||a.heal>0||a.riding||a.weapon==3&&a.arrows<=0)return;
-  a.toss=toss;a.originX=a.x;a.originZ=a.z;a.originY=b.floor(a.x,a.z)+a.level;
-  int id=a.weapon;if(id==3)a.arrows--;
-  float dx=sinf(a.yaw),dz=cosf(a.yaw),best=toss?27:reach[id];
+ void attack(Unit a,boolean toss){perform(a,toss,false);}
+ void perform(Unit a,boolean toss,boolean alternate){
+  if(a.hp<=0||toss&&(a.weapon!=1||a.bare))return;
+  if(a.delay>0||a.heal>0||a.riding||!a.bare&&a.weapon==3&&a.arrows<=0)return;
+  a.alternate=alternate;a.toss=toss;a.originX=a.x;a.originZ=a.z;a.originY=b.floor(a.x,a.z)+a.level;
+  int id=a.bare?0:a.weapon;if(id==3)a.arrows--;
+  float dx=sinf(a.yaw),dz=cosf(a.yaw),best=a.bare?1.42f:toss?27:reach[id];
   Unit victim=null;
   for(Unit u:units)if(u!=a&&u.hp>0&&abs(u.level-a.level)<.75f){
    float d=a.dist(u.x,u.z);
@@ -279,11 +294,11 @@ final class Match {
   a.event-=dt;if(a.event>0)return;
   Unit v=a.pending;a.pending=null;
   if(v==null||v.hp<=0||abs(v.level-a.level)>.8f||!visible(a,v.x,v.z))return;
-  if(a.toss||a.weapon==3){
+  if(!a.bare&&(a.toss||a.weapon==3)){
    if(v.dist(a.shotX,a.shotZ)>2.25f)return;
-  }else if(a.dist(v.x,v.z)>reach[a.weapon]+.75f)return;
-  v.react=a.weapon==2?1.2f:a.toss?.95f:.72f;
-  hurt(v,(a.toss?31:power[a.weapon])*(1+.13f*a.rank)*(a==hero?1:.59f),a);
+  }else if(a.dist(v.x,v.z)>(a.bare?1.42f:reach[a.weapon])+.75f)return;
+  v.react=a.bare?.43f:a.weapon==2?1.2f:a.toss?.95f:.72f;
+  hurt(v,a.bare?12:(a.toss?31:power[a.weapon])*(1+.13f*a.rank)*(a==hero?1:.59f),a);
  }
  boolean fits(Unit a,float x,float z){
   if(a==hero)for(int i=1;i<units.length;i++){
@@ -314,7 +329,7 @@ final class Match {
   if(m>1){x/=m;z/=m;}
   boolean run=m>.12&&fast&&a.energy>1&&!a.low&&a.heal<=0&&!a.riding;
   a.energy=min(100,max(0,a.energy+dt*(run?-7:6)));
-  float v=(a.riding?(a.mount==1?6:a.mount==2?12:13):run?(a==hero?5.95f:6.75f):a.low?1.85f:(a==hero?3.74f:4.58f))*(b.wet(a.x,a.z)?.52f:1);
+  float v=(a.riding?(a.mount==1?6:a.mount==2?12:13):run?(a==hero&&!comparison?5.95f:6.75f):a.low?1.85f:(a==hero&&!comparison?3.74f:4.58f))*(b.wet(a.x,a.z)?.52f:1);
   if(a.riding&&m>.13f){
    float steer=(float)atan2(x,z)-a.yaw;
    float delta=(float)atan2(sin(steer),cos(steer));
@@ -325,7 +340,7 @@ final class Match {
    x=sinf(a.yaw)*min(1,m);z=cosf(a.yaw)*min(1,m);
   }
   if(a==hero){
-   float ease=1-(float)exp(-dt*(a.riding?7:m>.12?10:15));
+   float ease=1-(float)exp(-dt*(a.riding?7:comparison?(m>.12?13:20):m>.12?10:15));
    a.vx+=(x*v-a.vx)*ease;a.vz+=(z*v-a.vz)*ease;
    if(m<.01&&length(a.vx,a.vz)<.06f)a.vx=a.vz=0;
    v=max(.001f,length(a.vx,a.vz));x=a.vx/v;z=a.vz/v;

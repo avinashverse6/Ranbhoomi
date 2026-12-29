@@ -9,10 +9,11 @@ final class Rig {
  static final String[] parked={"ParkMare","ParkTusker","ParkRath"};
  static final String[] gear={"gear0","gear1","gear2","gear3","gear4","gear5","gear6","gear7","gear8"};
  static final String[] pickups={"pickup0","pickup1","pickup2","pickup3"};
+ static final String[] alternate={"AltCrescentArc","Cast","AltBellRise","AltBowDraw"};
  static final String[] action={"CrescentArc","ReedReach","BellRise","BowDraw"};
  static final float[] seats={1.618f,2.728f,1.006f};
  static class Draw {
-  boolean heldArrow,missile,walkLegs;float recoil;String name,clip;float x,y,z,yaw,scale,phase,flash,legs,sx,sz;int item,index;
+  int carry;boolean heldArrow,missile,walkLegs;float recoil;String name,clip;float x,y,z,yaw,scale,phase,flash,legs,sx,sz;int item,index;
   void animate(String name,float p,int equipped,int slot){clip=name;phase=p;item=equipped;index=slot;}
  }
  final Draw[] list=new Draw[512];int count,quality,tile,style;
@@ -21,7 +22,7 @@ final class Rig {
  float hx,hz,dx,dz,fov;
  Rig(){for(int i=0;i<list.length;i++)list[i]=new Draw();}
  Draw add(String name,float x,float y,float z,float yaw,float scale){
-  Draw p=list[count++];p.legs=-1;p.sx=p.sz=0;p.flash=0;p.heldArrow=false;p.missile=false;p.recoil=0;p.name=name;p.x=x;p.y=y;p.z=z;p.yaw=yaw;p.scale=scale;p.clip=null;p.item=-1;p.index=-1;return p;
+  Draw p=list[count++];p.carry=0;p.legs=-1;p.sx=p.sz=0;p.flash=0;p.heldArrow=false;p.missile=false;p.recoil=0;p.name=name;p.x=x;p.y=y;p.z=z;p.yaw=yaw;p.scale=scale;p.clip=null;p.item=-1;p.index=-1;return p;
  }
  boolean visible(float x,float z,float range){
   float a=x-hx,b=z-hz,r=a*a+b*b;
@@ -54,6 +55,7 @@ final class Rig {
   long last;Match old;
   final Districts districts;
   Motion(Main app){districts=new Districts(app.bytes("placements"));}
+  float actionRoom;
   void capture(Rig f,Match g,Hud hud,long now){
    float dt=min(.15f,(now-last)*1e-9f);last=now;
    Match.Unit h=g.hero;
@@ -63,7 +65,7 @@ final class Rig {
    f.dx=Match.sinf(g.yaw);f.dz=Match.cosf(g.yaw);
    if(g!=old){java.util.Arrays.fill(tracked,false);java.util.Arrays.fill(stride,0);java.util.Arrays.fill(running,false);java.util.Arrays.fill(far,false);java.util.Arrays.fill(near,false);old=g;lastTravel=0;ground=g.b.floor(h.x,h.z);arm=1;heading=g.yaw;zoom=clock=ridePhase=equip=0;item=h.weapon;}
    if(hud.page==Hud.PLAY||f.camp)clock+=dt;
-   if(item!=h.weapon){item=h.weapon;equip=.52f;}
+   if(item!=(h.bare?-1:h.weapon)){item=h.bare?-1:h.weapon;equip=.52f;}
    if(hud.page==Hud.PLAY){equip=max(0,equip-dt);if(h.riding)ridePhase+=dt*(h.speed>.2f?min(1.65f,h.speed*.16f):.45f);}
    if(g.flight!=0){
     boolean ship=g.flight==1;
@@ -133,7 +135,7 @@ final class Rig {
      face=f.camp?-.05f:u.riding?u.yaw:heading;
     }
     if(detailed){
-     String clip=f.camp?"Idle":u.riding?"Seated":u.attack>0?(u.toss?"Cast":action[u.weapon]):u.jump>.01?"JumpLand":u.low&&!moving?"Crouch":u.weapon==3&&!moving?"ArcHold":moving?(running[i]?"Run":"Walk"):"Idle";
+     String clip=f.camp?"Idle":u.riding?"Seated":u.attack>0?(u.bare?"FreeHands":u.toss?"Cast":u.alternate?alternate[u.weapon]:action[u.weapon]):u.jump>.01?"JumpLand":u.low&&!moving?"Crouch":!u.bare&&u.weapon==3?"ArcHold":moving?(running[i]?"Run":"Walk"):"Idle";
      float phase=u.attack>0?min(.998f,1-u.attack/u.span()):u.jump>0?min(.998f,(5-u.vy)/10):moving?stride[i]:clock*.5f;
      float height=y+u.jump+(u.riding?seats[u.mount]-.37f:0);
      if(u.riding)height+=min(1,u.speed*.25f)*(.017f*(float)sin(ridePhase*12.566f));
@@ -141,11 +143,19 @@ final class Rig {
       clip="Equip";phase=1-equip/.52f;
      }
      Draw p=f.add(i==0&&(f.camp||hud.quality==2)?"courier":"travel",u.x,height,u.z,face+3.141593f,1);
-     if(moving&&(u.attack>0||u.low||clip.equals("Equip")))p.legs=stride[i];
+     if(moving&&(u.attack>0||u.low||clip.equals("ArcHold")||clip.equals("Equip")))p.legs=stride[i];
      p.walkLegs=moving&&!running[i];
      if(u.low&&moving&&u.attack==0&&u.jump<=0){clip="Crouch";phase=.5f;}
      p.heldArrow=u.heldArrow();p.flash=u.hit*4;p.recoil=u.react;
-     p.animate(clip,phase,u.riding||u.toss&&u.attack>0&&u.event<.39f?-1:u.weapon,i);
+     if(i==0&&!f.camp&&!u.riding)for(int side=-1;side<=1;side+=2){
+      int id=side<0?u.other:u.bare?u.weapon:-1;
+      if(id<0)continue;
+      float sideX=side*.19f;
+      Draw back=f.add(id==0?"Sleeve":gear[id],u.x+sideX*Match.cosf(face)-.23f*Match.sinf(face),
+       height+(u.low?.62f:.95f)+(id==3?.25f:0),u.z-sideX*Match.sinf(face)-.23f*Match.cosf(face),face,1);
+      back.carry=side;
+     }
+     p.animate(clip,phase,u.bare||u.riding||u.toss&&u.attack>0&&u.event<.39f?-1:u.weapon,i);
      p.sx=p.sz=0;
      if(!u.riding&&u.jump<=0&&d<13){
       Basin.Feature room=g.b.gallery(u.x,u.z);
@@ -175,7 +185,7 @@ final class Rig {
     }
     if(i==0&&lag>0)for(int j=0;j<f.count;j++){
      Draw node=f.list[j];if(node.missile)continue;
-     node.x+=shiftX;node.z+=shiftZ;node.y+=shiftY+(node.clip==null?0:shiftJump);
+     node.x+=shiftX;node.z+=shiftZ;node.y+=shiftY+(node.clip==null&&node.carry==0?0:shiftJump);
     }
    }
    lastTravel=distanceNow;
@@ -215,9 +225,10 @@ final class Rig {
     return;
    }
    zoom+=((g.aim?1:0)-zoom)*(1-(float)exp(-dt*14));float field=h.riding?58:53;f.fov=field-(field-36)*zoom;
-   if(!h.riding)y-=.09f*(1-zoom);
-   float shoulder=h.riding?.46f:.40f+.12f*(1-zoom);
-   float dx=f.dx,dz=f.dz,length=h.riding?6.8f-zoom*1.9f:(h.attack>0||h.weapon==3?2.32f:1.95f)-zoom*.32f;
+   if(!h.riding)y-=(g.comparison?.47f:.09f)*(1-zoom);
+   float shoulder=h.riding?.46f:g.comparison?.46f+.20f*(1-zoom):.40f+.12f*(1-zoom);
+   actionRoom+=((h.attack>0||!h.bare&&h.weapon==3?1:0)-actionRoom)*(1-(float)exp(-dt*11));
+   float dx=f.dx,dz=f.dz,length=h.riding?6.8f-zoom*1.9f:g.comparison?2.87f-zoom*.92f:1.95f+.37f*actionRoom-zoom*.32f;
    float back=length*Match.cosf(g.pitch),ox=-dx*back+shoulder*dz,oz=-dz*back-shoulder*dx,oy=length*Match.sinf(g.pitch),k=0;
    Basin.Feature interior=g.b.gallery(h.x,h.z);
    for(int j=1;j<=24;j++){
@@ -226,7 +237,7 @@ final class Rig {
     k=t;
    }
    // When a stairwell collapses the boom, bring the lens over the pack.
-   float narrow=h.riding?0:max(0,1-min(k,arm)/.64f);
+   float narrow=h.riding?0:max(0,1-min(k,arm)/(g.comparison?.45f:.64f));
    y+=.89f*narrow;
    // Lift above the shoulders when a wall leaves less than a body width.
    if(!h.riding&&min(k,arm)*length<.95f){
@@ -239,7 +250,7 @@ final class Rig {
     y=min(y,ceiling);
     if(oy>0)oy=min(oy,(ceiling-y)/max(.02f,k));
    }
-   f.fov+=18*narrow;
+   f.fov+=g.comparison?13*narrow*(1-zoom):18*narrow;
    arm=k<arm?k:arm+(k-arm)*(1-(float)exp(-7*dt));
    float x=h.x+shiftX+arm*ox,z=h.z+shiftZ+arm*oz;
    Matrix.setLookAtM(f.view,0,x,y+arm*oy,-z,x+dx,y+arm*oy-(float)tan(g.pitch)-.28f*narrow*(1-zoom),-z-dz,0,1,0);

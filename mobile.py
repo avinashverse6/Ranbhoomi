@@ -362,6 +362,21 @@ def model(path):
     parked(name,groups,np.frombuffer(keys[0],'<f').reshape(count,3,4))
    if human and anim["name"] in ("Walk","Run"):keys=gait.support(keys,sole,anim["name"])
    clips.append(string(anim['name'])+pack(frames)+b''.join(keys))
+   if human and anim['name'] in ('CrescentArc','BellRise','BowDraw','ReedReach'):
+    # Secondary performance curves, preserving hand and socket transforms together.
+    source=anim['name']
+    take=np.frombuffer(b''.join(keys),'<f').reshape(frames,count,3,4).copy()
+    axis,span={'CrescentArc':(2,-.54),'BellRise':(0,.44),'BowDraw':(2,.22),'ReedReach':(2,.38)}[source]
+    for j,q in enumerate(take):
+     t=j/(frames-1)
+     angle=span*np.sin(np.pi*t)**2*np.cos((t-.4)*np.pi*2)
+     c,s=np.cos(angle),np.sin(angle)
+     r=np.eye(3);a,b=(axis+1)%3,(axis+2)%3
+     r[a,a]=r[b,b]=c;r[a,b]=-s;r[b,a]=s
+     pivot=np.array([0,1.,0])
+     q[14:,:,3]=(q[14:,:,3]-pivot)@r.T+pivot
+     q[14:,:,:3]=r@q[14:,:,:3]
+    clips.append(string('FreeHands' if source=='ReedReach' else 'Alt'+source)+pack(frames)+take.tobytes())
    if human and anim['name']=='ReedReach':
     # Original one-shot release variation, inheriting the hand socket hierarchy.
     take=np.frombuffer(b''.join(keys),'<f').reshape(frames,count,3,4).copy()

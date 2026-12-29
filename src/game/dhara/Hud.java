@@ -34,7 +34,7 @@ final class Hud extends View {
   if(item<0){label("Empty",x+64,505,15,0xffa3b7c0);return;}
   glyph(icons[item],x+21,506,21,ink);
   label(Match.names[item],x+80,497,16,PAPER);
-  label((selected?"ACTIVE":"SWAP")+(item==3?"  "+arrows:""),x+80,517,13,ink);
+  label((selected?"STOW":x<C?"DRAW":"SWAP")+(item==3?"  "+arrows:""),x+80,517,13,ink);
  }
  Canvas canvas;
  Hud(Main app){
@@ -82,6 +82,7 @@ final class Hud extends View {
    match.time=324.8f;match.hero.hp=5;
   }
   match.hero.weapon=app.previewItem();
+  match.comparison=app.profile&&app.getIntent().getBooleanExtra("pairedRoute",false);
   if(!app.profile||app.getIntent().getBooleanExtra("flight",false))match.board();
   if(app.profile&&(app.probe==12||app.probe==13)){
    match.hero.x=-136;match.hero.z=24;match.yaw=0;match.pitch=.13f;
@@ -354,11 +355,13 @@ final class Hud extends View {
   if(h.riding){
    if(button("Riding  /  Exit",C-99,481,198,49,false)){g.dismount();g.interpolate=false;return;}
   }else if(draw){
-   slot(h.weapon,C-131,true,h.arrows);slot(h.other,C+3,false,h.arrows);
+   slot(h.weapon,C-131,!h.bare,h.arrows);slot(h.other,C+3,false,h.arrows);
    if(g.time<swapUntil){
-    box(C-81,386,162,31,INK);label(Match.names[h.weapon]+" ready",C,401,16,GOLD);
+    box(C-81,386,162,31,INK);label(h.bare?"Free hands":Match.names[h.weapon]+" ready",C,401,16,GOLD);
    }
-  }else if(hit(C-131,481,262,49)){
+  }else if(hit(C-131,481,128,49)){
+   h.holster();if(app.profile)android.util.Log.i("Dhara","HOLSTER "+h.bare);g.fire=false;swapUntil=g.time+.8f;invalidate();return;
+  }else if(hit(C+3,481,128,49)){
    if(h.other>=0){
     h.swap();swapUntil=g.time+.8f;
     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
@@ -366,13 +369,21 @@ final class Hud extends View {
    }
    return;
   }
-  if(h.weapon==1&&!h.riding){
+  if(!h.riding&&!h.bare&&h.weapon!=1){
+   String style=h.weapon==3?"Echo":h.weapon==2?"Orbit":"Flourish";
+   if(control(h.weapon==3?"Fire":h.weapon==2?"Gada":"Strike",179,245,34,h.alternate&&h.attack>0)){
+    if(attack<0)g.perform(h,false,true);if(app.profile)android.util.Log.i("Dhara","SECONDARY "+h.weapon+" "+h.alternate);
+    return;
+   }
+   if(draw)label(style,left?179:W-179,289,13,PAPER);
+  }
+  if(h.weapon==1&&!h.riding&&!h.bare){
    if(control("Cast",179,245,34,h.toss&&h.attack>0)){
     if(attack<0){g.attack(h,true);android.util.Log.i("Dhara","CAST "+h.toss+" "+h.attack);}return;
    }
    if(draw)label("Throw",left?179:W-179,289,13,PAPER);
   }
-  if(control(h.riding?(h.mount==2?"Pulse":"Exit"):h.weapon==3?"Fire":h.weapon==1?"Thrust":h.weapon==2?"Gada":"Strike",78,352,46,attack>=0)){
+  if(control(h.riding?(h.mount==2?"Pulse":"Exit"):h.bare?"Strike":h.weapon==3?"Fire":h.weapon==1?"Thrust":h.weapon==2?"Gada":"Strike",78,352,46,attack>=0)){
    if(h.riding&&h.mount==2){
     boolean ok=g.resonate();if(ok)app.chime();
     if(app.profile)android.util.Log.i("Dhara","RESONANCE "+ok+" hits="+g.pulseHits);
@@ -420,7 +431,7 @@ final class Hud extends View {
   box(C-131,435,262,41,0xe3091820);
   label("HP "+(int)ceil(h.hp)+"     STA "+(int)ceil(h.energy)+(h.vest?"    VEST":"")+(h.shield>0?"    ◇ "+(int)ceil(h.shield):""),C,446,15,PAPER);
   box(C-124,457,2.48f*h.hp,8,h.hp<30?RED:MINT);box(C-124,468,2.48f*h.energy,5,GOLD);
-  if(h.heal>0||h.weapon==3&&h.arrows==0||h.riding){
+  if(h.heal>0||!h.bare&&h.weapon==3&&h.arrows==0||h.riding){
    box(C-113,392,226,28,INK);
    label(h.heal>0?"Healing":h.riding?(h.mount!=2?"Drag stick to drive":g.recharge>0?"Pulse   "+(int)ceil(g.recharge)+" s":h.energy<22?"Recovering":"Steer   /   Pulse"):"No arrows  /  Swap weapon",C,406,13,GOLD);
   }

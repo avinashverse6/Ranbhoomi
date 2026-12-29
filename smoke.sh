@@ -34,7 +34,7 @@ for version in control Dhara;do
  probe=0
  if [ "$version" = flat ];then probe=19;else timeout 160 adb install "out/$version.apk";fi
  adb logcat -c
- timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ei probe "$probe"
+ timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ez pairedRoute true --ei probe "$probe"
  for j in {1..45};do if adb logcat -d -s Dhara|grep FRAME_OK;then break;fi;sleep 1;done
  adb logcat -d -s Dhara|grep FRAME_OK
  adb shell input tap 756 418
@@ -58,7 +58,7 @@ for version in control Dhara;do
  # the launcher's normal site selector in both versions.
  adb shell pm clear game.dhara
  adb logcat -c
- timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ei probe "$probe"
+ timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ez pairedRoute true --ei probe "$probe"
  for j in {1..45};do if adb logcat -d -s Dhara|grep FRAME_OK;then break;fi;sleep 1;done
  adb logcat -d -s Dhara|grep FRAME_OK
  adb shell input tap 756 233
@@ -252,6 +252,16 @@ sleep .35
 adb exec-out screencap -p >out/slot.png
 adb shell input tap 550 506
 await_event 'SLOT_ACTIVE 3'
+adb shell input tap 410 504
+await_event 'HOLSTER true'
+sleep .6
+adb exec-out screencap -p >out/stowed.png
+adb shell input tap 410 504
+await_event 'HOLSTER false'
+sleep .7
+adb shell input tap 781 245
+await_event 'SECONDARY 3 true'
+adb exec-out screencap -p >out/alternate.png
 adb shell screenrecord --size 960x540 --bit-rate 4000000 --time-limit 12 /sdcard/traverse.mp4 >out/record.log 2>&1 &
 capture=$!
 adb shell input swipe 105 401 143 284 5200

@@ -183,6 +183,9 @@ for i in range(10):
 props=['wooden_crate_01','wooden_stool_02','small_wooden_table_01','brass_pot_01','wicker_basket_01','large_castle_door','barrel_03','ceramic_pot','wooden_ladder_02','rock_07']
 for i,shape in enumerate(shapes):
  m=Model();m.mesh(shape[:,:3]*[1,1,-1],[251,245,230],None,shape[:,3:],props[i]+'.jpg');m.save('prop'+str(i))
+def grove_family(x,z):
+ # Spatial groves break into mixed stands near their margins.
+ return (10,17,18)[int(np.floor(2.6*sin(x*.016)+1.8*cos(z*.012)+.46*sin(x+z)))%3]
 def foliage_models():
  with open(D/'Grove.bytes','rb') as f:
   def read():
@@ -209,6 +212,37 @@ def foliage_models():
   normals/=np.linalg.norm(normals,axis=1,keepdims=True)
   m.mesh(pts,shade[:,None]*[203,222,185],None,shape[:,3:],name,normals,True)
   m.save('prop'+str(number))
+  if number==10:
+   # Original regional silhouettes using the same licensed leaf UVs.
+   for family in (17,18):
+    tree=Model()
+    def shape_stand(src):
+     v=src.copy();x,y,z=v.T.copy()
+     branch=np.clip((y-.35)/2.0,0,1)
+     if family==17:
+      v[:,0]=x*(1+.32*branch)
+      v[:,2]=z*(1+.20*branch)
+      v[:,1]=y*.86-.055*branch*(x*x+z*z)
+     else:
+      v[:,0]=x*(1-.22*branch)+.08*y
+      v[:,2]=z*(1-.16*branch)
+      v[:,1]=1.17*y+.13*branch*np.sin(x*1.7)
+     return v
+    tree.mesh(shape_stand(trunk[:,:3]),[155,147,126] if family==17 else [192,175,144],None,trunk[:,3:],'wood_table_001.jpg')
+    tree.mesh(shape_stand(pts),shade[:,None]*([171,211,174] if family==17 else [224,234,175]),None,shape[:,3:],name,normals,True)
+    if family==17:
+     # Hanging aerial root bundles inside the trunk clearance.
+     veins=[];uvs=[]
+     for j in range(9):
+      t=2*pi*j/9
+      for side in range(5):
+       for level,k in [(0,0),(1,0),(1,1),(0,0),(1,1),(0,1)]:
+        ang=(side+k)*2*pi/5
+        radius=.23+.32*level
+        veins.append([radius*cos(t)+.027*cos(ang),.08+(1.75+.36*cos(j))*level,radius*sin(t)+.027*sin(ang)])
+        uvs.append([(side+k)/5,level])
+     tree.mesh(veins,[141,131,110],None,uvs,'wood_table_001.jpg')
+    tree.save('prop'+str(family))
 foliage_models()
 for variant in range(3):
  clump=np.load(f'cast/meadow{variant}.npz')
@@ -231,7 +265,7 @@ with (A/'placements').open('wb') as out:
   for k,x,z,y,w,d,a,h in tile:
    if k in (0,2):
     floor=grid['height'][round((z+1000)/4),round((x+1000)/4)]*.01
-    out.write(packed('B5f',10 if k==0 else 11,x,floor-.07,z,a,h/4.28 if k==0 else 2.84))
+    out.write(packed('B5f',grove_family(x,z) if k==0 else 11,x,floor-.07,z,a,h/4.28 if k==0 else 2.84))
 ground=grid['height']*.01
 gy,gx=np.gradient(ground,4)
 slope=np.hypot(gy,gx)
@@ -340,7 +374,9 @@ def cell(i):
    if k not in kinds:continue
    y=ground[round((z+1000)/4),round((x+1000)/4)]-.14
    if k==0:
-    w*=.79+.18*sin(a*9+x);h*=.90+.13*cos(z)
+    species=grove_family(x,z)
+    w*=(.79+.18*sin(a*9+x))*{10:1,17:1.26,18:.81}[species]
+    h*=(.90+.13*cos(z))*{10:1,17:.84,18:1.17}[species]
    for ang in ([a,a+pi/3,a+2*pi/3] if k==0 else [a,a+pi/2]):
     for side,top in outline[tex]:
      pts.append([x+side*w*cos(ang),y+(h+.24)*top,-z+side*w*sin(ang)])
@@ -374,6 +410,9 @@ def cell(i):
    h=(1-a-b)*ground[r,c]+a*ground[r,c+sign]+b*ground[r+sign,c]
    if h<.2:continue
    ang=rng.uniform(0,pi);w=rng.uniform(.55,1.25)
+   meadow=.5+.25*sin(.083*X+.027*Z)+.25*cos(.069*Z-.014*X)
+   if meadow<.16:continue
+   w*=.56+.86*meadow
    if _!=2:
     plants.extend(packed('B5f',12+int(abs(X+Z))%3,X,h-.012,Z,ang,2.75*w))
     continue
@@ -489,6 +528,19 @@ def equipment(id):
  else:m.mesh(points,colors,indices)
  m.save('gear'+str(id))
 for i in range(8):equipment(i)
+# Original closed travel case. Same local origin as the carried loot mesh.
+def sleeve():
+ m=Model()
+ verts=[];rgb=[];idx=[]
+ for y,w,c in [(-.13,.021,[69,45,32]),(.07,.022,[92,65,46]),(.08,.058,[183,142,77]),(.12,.058,[173,128,63]),(.13,.043,[82,51,30]),(.64,.032,[103,66,43]),(.65,.034,[193,147,84]),(.71,.015,[140,96,47]),(.72,0,[142,93,44])]:
+  k=len(verts)
+  for j in range(10):
+   t=j*pi/5
+   verts.append([w*cos(t)+max(0,y-.32)**2*.47,y,.68*w*sin(t)]);rgb.append(c)
+   if k:
+    a=k+j;b=k+(j+1)%10;idx.extend([a-10,a,b,b,b-10,a-10])
+ m.mesh(verts,rgb,idx);m.save('Sleeve')
+sleeve()
 import arrival
 arrival.build(Model)
 # A tapered amber streak marks the visual event until impact.

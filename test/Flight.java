@@ -9,6 +9,12 @@ public class Flight {
  }
  public static void main(String[] args)throws Exception{
   Basin b=new Basin(Files.readAllBytes(Paths.get("assets/basin")));
+  Match range=new Match(b,71,0,79);
+  int horses=0;
+  for(Match.Item item:range.loot)if(item.kind==7&&item.rank==0){
+   horses++;assert !b.blocked(item.x,item.z,1.25f)&&!b.wet(item.x,item.z);
+  }
+  assert horses>=30;System.out.println("Clear pasture horses "+horses);
   for(int site=0;site<9;site++)for(int exit:new int[]{10,1080,2200}){
    Match m=new Match(b,71+site*7121,site,79);m.board();
    for(int n=0;n<4200&&m.flight!=0;n++){
@@ -37,6 +43,16 @@ public class Flight {
   m.contact(m.hero,1);assert m.units[1].hp==100;
   m=fight(b,6,1);m.hero.yaw=0;m.units[1].z=m.hero.z+60;
   m.attack(m.hero,true);assert m.hero.pending==null;
+  for(int id=0;id<4;id++){
+   m=fight(b,1,id);Match.Unit h=m.hero;h.other=(id+1)%4;
+   h.arrows=0;h.holster();h.delay=0;m.attack(h);
+   assert h.bare&&h.pending!=null&&!h.heldArrow()&&!h.inFlight();
+   m.contact(h,1);assert m.units[1].hp==88&&h.weapon==id&&h.arrows==0;
+   h.holster();h.delay=0;h.arrows=2;m.perform(h,id==1,id!=1);
+   assert h.pending!=null&&h.attack>0&&h.arrows==(id==3?1:2);
+   h.holster();m.contact(h,1);assert m.units[1].hp==88;
+   h.swap();assert !h.bare&&h.weapon==(id+1)%4&&h.other==id;
+  }
   for(int group:new int[]{1,3,6,9}){
    m=new Match(b,71,0,79);m.hero.leap();float apex=0;m.moveZ=1;
    for(int frame=0;frame<180;frame+=group)for(int i=0;i<group;i++){

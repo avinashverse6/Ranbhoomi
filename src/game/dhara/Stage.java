@@ -143,6 +143,7 @@ final class Stage implements GLSurfaceView.Renderer {
  static final class Part {int vao,kind,flag,count,vbo,ibo,vertexOffset,indexOffset;float[] box=new float[6];String texture;ByteBuffer vertices,indices;}
  static final class Mesh {
   int[] boundaries;
+  long dispatched,reading,loaded,decoded,staging,textureNs,fenceNs;
   long prepared,requested,payload,maskBytes;boolean staged,compact;int token;String name;int bones,part,vertexBuffer,indexBuffer;ByteBuffer vertexData,indexData;Part[] parts;final HashMap<String,Clip> clips=new HashMap<>();
   final HashSet<String> masks=new HashSet<>();final LinkedHashMap<String,Transfer> images=new LinkedHashMap<>();
  }
@@ -189,7 +190,9 @@ final class Stage implements GLSurfaceView.Renderer {
    m.images.put(SurveyCover.KEY,SurveyCover.encode(app.basin));
    for(String key:scans)m.images.put(key,pixels(key,false));m.parts=new Part[0];return m;
   }
+  if(app.profile)m.reading=System.nanoTime();
   ByteBuffer b=ByteBuffer.wrap(app.bytes(n+".mesh")).order(ByteOrder.LITTLE_ENDIAN);
+  if(app.profile)m.loaded=System.nanoTime();
   m.bones=b.getInt();int clips=b.getInt();m.parts=new Part[b.getInt()];
   for(int i=0;i<clips;i++){
    String key=string(b).replace(n+"_","");Clip c=new Clip();c.frames=b.getInt();c.keys=new float[c.frames*m.bones*12];
@@ -211,7 +214,11 @@ final class Stage implements GLSurfaceView.Renderer {
     p.vertices=chunk(b,size*(m.bones>0?80:48));p.indices=chunk(b,p.count*4);
    }
    if(p.kind==2)m.masks.add(p.texture);
-   if(p.kind==2||!known.contains(p.texture)&&!m.images.containsKey(p.texture))m.images.put(p.texture,pixels(p.texture,p.kind==2));
+   if(p.kind==2||!known.contains(p.texture)&&!m.images.containsKey(p.texture)){
+    long stamp=app.profile?System.nanoTime():0;
+    m.images.put(p.texture,pixels(p.texture,p.kind==2));
+    if(app.profile)m.textureNs+=System.nanoTime()-stamp;
+   }
   }
   if(b.hasRemaining())throw new IllegalStateException(n);
   if(n.equals("Continuity")){
@@ -233,6 +240,7 @@ final class Stage implements GLSurfaceView.Renderer {
    }
    m.vertexData.flip();m.indexData.flip();
   }
+  if(app.profile)m.decoded=System.nanoTime();
   return m;
  }
  Mesh want(String name){
@@ -248,9 +256,10 @@ final class Stage implements GLSurfaceView.Renderer {
      boolean reserved=false;
      try{
       if(stopped||token!=generation)return;
+      long dispatch=app.profile?System.nanoTime():0;
       slots.acquire();reserved=true;
       if(stopped||token!=generation)return;
-      Mesh value=read(name);
+      Mesh value=read(name);value.dispatched=dispatch;
       if(stopped||token!=generation)return;
       io.execute(()->{
        try{publish(value,worker,true,token,requested);}
@@ -271,6 +280,7 @@ final class Stage implements GLSurfaceView.Renderer {
  void publish(Mesh value,TransferContext worker,boolean async,int token,long requested){
   try{
    if(token!=generation||stopped)return;
+   if(app.profile)value.staging=System.nanoTime();
    value.token=token;value.requested=requested;
    if(async&&!localOnly&&worker.bind())stageBuffers(value);
    if(app.profile)value.prepared=System.nanoTime();
@@ -338,6 +348,7 @@ final class Stage implements GLSurfaceView.Renderer {
   for(Part p:m.parts)p.vertices=p.indices=null;
   for(Transfer t:m.images.values())if(t.id!=0)t.bytes=null;
   m.staged=true;
+  if(app.profile)m.fenceNs=System.nanoTime()-beforeWait;
   if(app.profile)Log.i("Dhara","WORKER "+m.name+" us="+(System.nanoTime()-start)/1000+" bytes="+bytes+" fenceUs="+(System.nanoTime()-beforeWait)/1000);
  }
  void transferFailure(Mesh m,int err){
@@ -424,7 +435,11 @@ final class Stage implements GLSurfaceView.Renderer {
    if(budget(start))return false;
   }
   if(app.profile&&m.compact&&m.prepared!=0)
+  {
+   long dispatch=m.dispatched==0?m.reading:m.dispatched;
+   Log.i("Dhara","CELL_SPLIT "+m.name+" "+(dispatch-m.requested)/1000+" "+(m.reading-dispatch)/1000+" "+(m.loaded-m.reading)/1000+" "+m.textureNs/1000+" "+(m.decoded-m.loaded-m.textureNs)/1000+" "+(m.staging-m.decoded)/1000+" "+(m.prepared-m.staging-m.fenceNs)/1000+" "+m.fenceNs/1000);
    Log.i("Dhara","CELL_WAIT "+m.name+" readyUs="+(m.prepared-m.requested)/1000+" queueToUseUs="+(System.nanoTime()-m.prepared)/1000);
+  }
   if(m.compact)maxChunk=Math.max(maxChunk,System.nanoTime()-m.requested);
   residentGeometry+=m.payload;
   meshes.put(m.name,m);loading.remove(m.name);return true;

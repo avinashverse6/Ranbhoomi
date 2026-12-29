@@ -482,6 +482,13 @@ done
 # Disposable emulator only. The exact signed fallback is verified separately
 # from the rebuilt instrumented control. Never replace a signing key.
 if [ -f out/delivered/Dhara.apk ] && [ "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1 ];then
+ # Isolate the upgrade probe from accumulated video and GLES session state.
+ adb shell am force-stop game.dhara
+ timeout 12 adb emu kill
+ wait "$avd_pid" || true
+ boot_avd
+ sleep 15
+ adb shell pm path game.dhara | grep package:
  echo "160c02b3f40e73739c46e07bb70d03fd8a1605605078a5334855612ddc8a6d0e  out/delivered/Dhara.apk" | sha256sum -c -
  signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
  for package in out/delivered/Dhara.apk out/Dhara.apk;do

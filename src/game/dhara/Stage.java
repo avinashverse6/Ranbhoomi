@@ -185,6 +185,7 @@ final class Stage implements GLSurfaceView.Renderer {
    m.images.put(n,pixels(n,false));m.parts=new Part[0];return m;
   }
   if(n.equals("ground")){
+   m.images.put(SurveyCover.KEY,SurveyCover.encode(app.basin));
    for(String key:scans)m.images.put(key,pixels(key,false));m.parts=new Part[0];return m;
   }
   ByteBuffer b=ByteBuffer.wrap(app.bytes(n+".mesh")).order(ByteOrder.LITTLE_ENDIAN);
@@ -430,6 +431,7 @@ final class Stage implements GLSurfaceView.Renderer {
   }
  }
  public void onSurfaceCreated(GL10 gl,EGLConfig cfg){
+  survey=new SurveyCover(this);coverTest=app.profile&&app.getIntent().getBooleanExtra("coverTest",false);
   river=new Program(false,false,false,false,RIVER);optics=new Optics(this);reflected=null;
   if(stopped)return;
   TransferContext old=transfer;
@@ -667,6 +669,7 @@ final class Stage implements GLSurfaceView.Renderer {
  }
  final Residency ring=new Residency();
  volatile long trimUntil;
+ SurveyCover survey;boolean coverTest;
  int previousTile=-1,missingFrames;
  long residentTextures,residentGeometry,maxChunk;
  long stamp,prev,peak;int frames,warm;
@@ -738,9 +741,21 @@ final class Stage implements GLSurfaceView.Renderer {
    for(String bot:Rig.bots)ok&=want(bot)!=null;
    for(String bot:Rig.farBots)ok&=want(bot)!=null;
   }
-  int size=0;
+  int size=0;survey.count=ring.count=0;
   for(int i=Math.max(0,x-1);i<=Math.min(19,x+1);i++)for(int j=Math.max(0,z-1);j<=Math.min(19,z+1);j++){
-   Mesh m=want(Residency.ids[i+j*20]);if(m!=null)region[size++]=m;else ok=false;
+   int tile=i+j*20;
+   Mesh m=meshes.get(Residency.ids[tile]);
+   if(coverTest&&ready==f.source&&!f.camp&&tile==f.tile){
+    survey.gaps[survey.count++]=tile;ok=false;
+   }else if(m!=null)region[size++]=m;
+   else{
+    ok=false;survey.gaps[survey.count++]=tile;
+    if(!loading.contains(Residency.ids[tile]))
+     ring.request(tile,f.hx+f.velocityX*.65f,f.hz+f.velocityZ*.65f,f.dx,f.dz);
+   }
+  }
+  for(int i=0;i<ring.count;i++){
+   want(Residency.ids[ring.order[i]]);
   }
   for(int i=0;i<f.count;i++)if(want(f.list[i].name)==null&&f.list[i].clip!=null)ok=false;
   // Warm only a mounted variant already within interaction approach range.
@@ -764,6 +779,7 @@ final class Stage implements GLSurfaceView.Renderer {
    if(candidate!=null)want(candidate);
   }
   if(!meshes.containsKey("ground")||ready==null&&!ok)return;
+  if(run!=null)run.beginScene(this,survey.count);
   boolean fx=optics.prepare(f.surfaces&&!f.camp&&System.nanoTime()>=trimUntil?f.fx:0);
   for(int i=0;i<scans.length;i++){glActiveTexture(GL_TEXTURE1+i);glBindTexture(GL_TEXTURE_2D,images.get(scans[i]).id);}
   if(f.surfaces&&images.containsKey("fortSurface")){glActiveTexture(GL_TEXTURE6);glBindTexture(GL_TEXTURE_2D,images.get("fortSurface").id);}
@@ -829,6 +845,7 @@ final class Stage implements GLSurfaceView.Renderer {
   if(probe!=5)for(int i=0;i<size;i++)draw(region[i],null,false);
   long terrainStart=app.profile?System.nanoTime():0;
   if(probe!=4)for(int i=0;i<size;i++)draw(region[i],null,false,true);
+  if(probe!=4&&survey.count!=0)survey.draw(this,f);
   if(app.profile)landNs+=System.nanoTime()-terrainStart;
   if(probe!=5)for(int i=0;i<size;i++)draw(region[i],null,true);
   // Opaque solids can reject expensive terrain fragments early. Fill only
@@ -875,6 +892,7 @@ final class Stage implements GLSurfaceView.Renderer {
    staticNs+=objects-scenery;actorsNs+=System.nanoTime()-objects;
    cpuNs+=android.os.Debug.threadCpuTimeNanos()-cpu;batches+=draws;faces+=triangles;
   }
+  if(run!=null)run.endScene();
   if(run!=null)run.record(android.os.Debug.threadCpuTimeNanos()-cpu,System.nanoTime()-start,afterUpload-start,draws,triangles,shown,rejected,residentTextures,residentGeometry,maxChunk);
   submitNs+=System.nanoTime()-start;
   if(ok){
@@ -892,7 +910,7 @@ final class Stage implements GLSurfaceView.Renderer {
    if(app.profile)Log.i("Dhara","SAMPLE drawHz="+fps+" renderUsAvg="+submitNs/1000/Math.max(1,frames)+" batches="+draws+" tris="+triangles+" peakUploadUs="+peak/1000+" simulationUs="+simMicros+" textures="+images.size()+" reuse="+cacheValid);
    if(app.profile){
     long us=frames*1000L;
-    Log.i("Dhara","COST frames="+frames+" glCpuUs="+cpuNs/us+" sceneryUs="+staticNs/us+" terrainSubsetUs="+landNs/us+" objectsUs="+actorsNs/us+" uploadUs="+streamNs/us+" texBytes="+textureBytes+" totalBytes="+bytes+" draws="+batches/frames+" tris="+faces/frames+" rigUsTotal="+rigUs+" hudUsTotal="+hudUs+" savedCalls="+saved+" farDraws="+farCount+" warmCells="+extraCells+" warmBytes="+speculative+" partialRegionFrames="+missingFrames);missingFrames=0;
+    Log.i("Dhara","COST frames="+frames+" glCpuUs="+cpuNs/us+" sceneryUs="+staticNs/us+" terrainSubsetUs="+landNs/us+" objectsUs="+actorsNs/us+" uploadUs="+streamNs/us+" texBytes="+textureBytes+" totalBytes="+bytes+" draws="+batches/frames+" tris="+faces/frames+" rigUsTotal="+rigUs+" hudUsTotal="+hudUs+" savedCalls="+saved+" farDraws="+farCount+" warmCells="+extraCells+" warmBytes="+speculative+" partialRegionFrames="+missingFrames+" coverFrames="+survey.frames+" nearCover="+survey.close+" coverCells="+survey.submitted);missingFrames=survey.frames=survey.close=survey.submitted=0;
     saved=farCount=0;
     staticNs=landNs=actorsNs=cpuNs=streamNs=bytes=textureBytes=batches=faces=rigUs=hudUs=0;
    }

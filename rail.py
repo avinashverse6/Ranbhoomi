@@ -26,3 +26,6 @@ def percentile(data):
 for p,name in enumerate(['Town','Orchard','Field','Pass','River','Crowd'],1):
  rows_p=[r for r in rows if r[0]==p]
  print('Pipeline',name,'submit wall ms',percentile([r[4] for r in rows_p]),'callback to present ms',percentile([r[2]-r[1] for r in rows_p if r[2]>r[1]]),'gap with residency',percentile([b[2]-a[2] for a,b in zip(rows_p,rows_p[1:]) if b[12] and b[2]>a[2]>0]),'other',percentile([b[2]-a[2] for a,b in zip(rows_p,rows_p[1:]) if not b[12] and b[2]>a[2]>0]))
+ if len(rows_p[0])>=15:
+  elapsed=[r[13] for r in rows_p if r[13]]
+  print('Coverage',name,'frames',len(rows_p),'incomplete',sum(r[14]>0 for r in rows_p),'GPU samples',len(elapsed),'scene ms',percentile(elapsed) if elapsed else 'unavailable')

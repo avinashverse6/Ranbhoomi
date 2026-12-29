@@ -118,12 +118,12 @@ def pack_cell(part):
 # Resident continuity mesh. All surviving faces retain their original atlas.
 shells=[]
 def shell(tile,material,k,tex,v,idx):
- if material=='Architecture' and k==0:
+ if (material=='Architecture' and k==0) or (material=='FortFace' and k==9):
   faces=idx.reshape(-1,3)
   xyz=v[faces,:3]
   # Retain structural faces, not trim or small hardware.
   area=np.linalg.norm(np.cross(xyz[:,1]-xyz[:,0],xyz[:,2]-xyz[:,0]),axis=1)
-  faces=faces[area>.68]
+  if k!=9:faces=faces[area>.68]
   if not len(faces):return
   v=v[faces.ravel()]
   ids=np.arange(len(v),dtype='<I')
@@ -472,7 +472,7 @@ for f in A.glob('*.glb'):model(f)
 body=b''.join(b for _,b in sorted(shells,key=lambda p:p[0]))
 print("Continuity mesh",len(shells),len(body))
 assert shells and len(body)<12000000
-assert {struct.unpack_from("<I",part)[0] for tile,part in shells}=={0,1}
+assert {struct.unpack_from("<I",part)[0] for tile,part in shells}=={0,1,9}
 assert all(struct.unpack_from("<I",part,4)[0]==tile+1 for tile,part in shells)
 (M/'Continuity.mesh').write_bytes(pack(0,0,len(shells))+body)
 assert loose

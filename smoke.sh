@@ -359,6 +359,13 @@ await_event 'PAGE 2'
 adb exec-out screencap -p >out/reset.png
 out/venv/bin/python pixels.py out/reset.png
 
+# Separate indoor screen recording from profiling and benchmark activity.
+adb shell am force-stop game.dhara
+timeout 12 adb emu kill
+wait "$avd_pid" || true
+boot_avd
+sleep 15
+adb shell pm path game.dhara | grep package:
 # Exercise the same meshes in the lobby and in the live match.
 for mode in gada loft slowloft merchant;do
  adb shell am force-stop game.dhara

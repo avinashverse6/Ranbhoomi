@@ -173,3 +173,34 @@ An XZ bounds test exempts any proxy intersecting the 47 m near band. The same fo
 Paired 442bb6e → trial, software Android only. Movement 16.129 → 14.531 Hz, histogram p50/95/99 58/130/200 → 58/200/200 ms. Maximum sampled PSS 92,679 → 92,720 KiB. Chunk p95 703.832 → 658.348 ms but p99 746.955 → 788.796 ms (maxima of 48 and 45 frame samples). Orchard last incomplete 0.964 → 0.956 s. No reliable improvement. Do not compare absolute speeds across runners.
 
 Across 80 individual numeric tile requests logged in Dhara-rail.txt including startup, median request to ready was 258.895 ms and ready to integration 14.535 ms. Slowest combined request split 881.521 / 20.446 ms. Ready includes executor and slot waits, decoding, staging and any fence wait. It is not a GPU duration. Next split those stages and measure obsolete speculative requests after relocation before changing concurrency or upload budgets. Keep the earlier material, animation, signing and physical acceptance gates.
+
+## Cell preparation diagnostic 2f6877f — no runtime policy change
+
+[Run 52629727331](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52629727331), preview 18191474960. Full CI **failed** after the rail and 60 seeded matches passed. Android screenrecord PID 2047 crashed in stagefright MPEG4Writer (exit 139). No successful end-to-end verdict. Retain 442bb6e.
+
+Repeat on Dhara-rail.txt from smoke.sh. CELL_SPLIT has tile number then eight wall-clock durations in microseconds. Only numeric IDs. Geometry is baked offline. Mesh time includes runtime parsing and direct buffer packing after subtracting texture IO/decode/copy. Queue time includes scheduling delay. Staging includes bind and logging, fence includes wait and completion housekeeping. These are elapsed times, not GPU counters.
+
+| Stage | Median ms | Share of summed request latency |
+|---|---:|---:|
+| Executor dispatch |83.895|58.1%|
+| Permit and dispatch handoff |0.009|7.4%|
+| Read packed asset |1.610|1.3%|
+| Texture read/decode/copy |6.531|4.5%|
+| Parse and pack |0.160|0.2%|
+| Transfer executor queue |5.946|10.4%|
+| Bind and stage |43.185|14.3%|
+| Fence completion |3.907|3.9%|
+
+Median sum 238.345 ms across 80 requests versus previous unpartitioned 258.895 ms. Different runs, no speed claim. Medians do not add. For 71 records with nonzero fence, median total 220.138 ms and dispatch still leads at 45.8% of summed latency. The other nine include startup on the shared IO path.
+
+~~~python
+import re, statistics
+s = open("Dhara-rail.txt").read()
+rows = [list(map(int, x.split())) for x in re.findall(r"CELL_SPLIT \d+ ([0-9 ]+)", s)]
+assert rows and all(len(r)==8 and min(r)>=0 for r in rows)
+for column in zip(*rows):
+    print(statistics.median(column)/1000, sum(column)/sum(map(sum, rows)))
+print(statistics.median(map(sum, rows))/1000)
+~~~
+
+Next isolate head-of-line blocking in the single decoder waiting on two permits held through transfer. Instrument demand versus speculative queue age and obsolete work at dispatch. Test current-cell priority with bounded staging and generation-safe cancellation before increasing worker count. Changing concurrency without that evidence risks more retained native memory and slower presentation. Restore recorder validation in a fresh emulator. No signing or delivery changes.

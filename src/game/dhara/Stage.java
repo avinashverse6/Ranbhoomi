@@ -142,6 +142,7 @@ final class Stage implements GLSurfaceView.Renderer {
  int uploadBytes;
  static final class Part {int vao,kind,flag,count,vbo,ibo,vertexOffset,indexOffset;float[] box=new float[6];String texture;ByteBuffer vertices,indices;}
  static final class Mesh {
+  int[] boundaries;
   long requested,payload,maskBytes;boolean staged,compact;int token;String name;int bones,part,vertexBuffer,indexBuffer;ByteBuffer vertexData,indexData;Part[] parts;final HashMap<String,Clip> clips=new HashMap<>();
   final HashSet<String> masks=new HashSet<>();final LinkedHashMap<String,Transfer> images=new LinkedHashMap<>();
  }
@@ -196,7 +197,7 @@ final class Stage implements GLSurfaceView.Renderer {
   }
   // Pack the cell on the I/O worker. Preserve local indices, align each
   // vertex range to its stride and keep independent culling per part.
-  boolean cell=m.compact=Character.isDigit(n.charAt(0));
+  boolean cell=m.compact=Character.isDigit(n.charAt(0))||n.equals("Continuity");
   int vertexBytes=0,indexBytes=0;
   for(int i=0;i<m.parts.length;i++){
    Part p=m.parts[i]=new Part();p.kind=b.getInt();p.flag=b.getInt();int size=b.getInt();p.count=b.getInt();p.texture=string(b);for(int j=0;j<6;j++)p.box[j]=b.getFloat();
@@ -213,6 +214,15 @@ final class Stage implements GLSurfaceView.Renderer {
    if(p.kind==2||!known.contains(p.texture)&&!m.images.containsKey(p.texture))m.images.put(p.texture,pixels(p.texture,p.kind==2));
   }
   if(b.hasRemaining())throw new IllegalStateException(n);
+  if(n.equals("Continuity")){
+   m.boundaries=new int[401];
+   int j=0;
+   for(int tile=0;tile<400;tile++){
+    while(j<m.parts.length&&m.parts[j].flag==tile+1)j++;
+    m.boundaries[tile+1]=j;
+   }
+   if(j!=m.parts.length)throw new IllegalStateException("Unsorted district ranges");
+  }
   if(cell&&m.parts.length>0){
    m.vertexData=ByteBuffer.allocateDirect(vertexBytes).order(ByteOrder.nativeOrder());
    m.indexData=ByteBuffer.allocateDirect(indexBytes).order(ByteOrder.nativeOrder());
@@ -613,7 +623,10 @@ final class Stage implements GLSurfaceView.Renderer {
    if(heroPass!=2&&m.bones!=0&&!(app.profile&&app.probe==7))animate(m,d);
    if(d.index==0&&m.bones==80&&heroPass!=2){rackPose();if(d.heldArrow)rememberArrow();}
   }
-  for(Part p:m.parts){
+  int firstPart=m.boundaries==null?0:m.boundaries[gapTile];
+  int lastPart=m.boundaries==null?m.parts.length:m.boundaries[gapTile+1];
+  for(int pi=firstPart;pi<lastPart;pi++){
+   Part p=m.parts[pi];
    if(d==null&&(terrain!=(p.kind==2)||foliage!=(p.kind==1)||p.kind!=4&&outside(p.box)))continue;
    if(d!=null&&p.flag!=0&&(p.flag==5?!d.heldArrow:d.item!=p.flag-1))continue;
    if(heroPass==1&&p.kind!=0||heroPass==2&&p.kind==0)continue;
@@ -669,6 +682,7 @@ final class Stage implements GLSurfaceView.Renderer {
  }
  final Residency ring=new Residency();
  volatile long trimUntil;
+ int gapTile;
  SurveyCover survey;boolean coverTest;
  int previousTile=-1,missingFrames;
  long residentTextures,residentGeometry,maxChunk;
@@ -741,6 +755,7 @@ final class Stage implements GLSurfaceView.Renderer {
    for(String bot:Rig.bots)ok&=want(bot)!=null;
    for(String bot:Rig.farBots)ok&=want(bot)!=null;
   }
+  Mesh continuity=want("Continuity");ok&=continuity!=null;
   int size=0;survey.count=ring.count=0;
   for(int i=Math.max(0,x-1);i<=Math.min(19,x+1);i++)for(int j=Math.max(0,z-1);j<=Math.min(19,z+1);j++){
    int tile=i+j*20;
@@ -843,11 +858,18 @@ final class Stage implements GLSurfaceView.Renderer {
    Mesh tmp=region[0];region[0]=region[i];region[i]=tmp;break;
   }
   if(probe!=5)for(int i=0;i<size;i++)draw(region[i],null,false);
+  // Only absent tiles use structural faces and crown proxies. Never layer both.
+  if(probe!=5&&continuity!=null)for(int i=0;i<survey.count;i++){
+   gapTile=survey.gaps[i];draw(continuity,null,false);
+  }
   long terrainStart=app.profile?System.nanoTime():0;
   if(probe!=4)for(int i=0;i<size;i++)draw(region[i],null,false,true);
   if(probe!=4&&survey.count!=0)survey.draw(this,f);
   if(app.profile)landNs+=System.nanoTime()-terrainStart;
   if(probe!=5)for(int i=0;i<size;i++)draw(region[i],null,true);
+  if(probe!=5&&continuity!=null)for(int i=0;i<survey.count;i++){
+   gapTile=survey.gaps[i];draw(continuity,null,true);
+  }
   // Opaque solids can reject expensive terrain fragments early. Fill only
   // uncovered depth with sky, then restore world transforms for actors.
   Mesh sky=meshes.get("dawn");

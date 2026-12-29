@@ -80,6 +80,8 @@ class Model:
   pbr=dict(metallicFactor=0,roughnessFactor=.88)
   mat=dict(doubleSided=True,pbrMetallicRoughness=pbr)
   if tex=="wall.jpg":mat["name"]="FortFace"
+  if tex=="Canopy.png":mat["name"]="CrownCard"
+  if tex in ("sandstone_blocks_05.jpg","red_sandstone_wall.jpg","plastered_wall_03_Diffuse.jpg","clay_roof_tiles_02.jpg","wood_shutter.jpg"):mat["name"]="Architecture"
   if tex:
    if isinstance(tex,bytes):
     a=self.add('images',dict(bufferView=self.buffer(tex),mimeType='image/png'));tex='atlas.png'

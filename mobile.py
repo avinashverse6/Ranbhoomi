@@ -115,6 +115,36 @@ def pack_cell(part):
  assert np.abs(out[:,24:30].view('<i2')/32767.-u[:,9:12]).max()<=.000016
  cell_bytes[0]+=48*n+4*count;cell_bytes[1]+=32*len(u)+2*count;cell_bytes[2]+=count//3
  return pack(kind,flag,len(u),count)+part[16:start]+out.tobytes()+new.astype('<u2').tobytes()
+# Resident continuity mesh. All surviving faces retain their original atlas.
+shells=[]
+def shell(tile,material,k,tex,v,idx):
+ if material=='Architecture' and k==0:
+  faces=idx.reshape(-1,3)
+  xyz=v[faces,:3]
+  # Retain structural faces, not trim or small hardware.
+  area=np.linalg.norm(np.cross(xyz[:,1]-xyz[:,0],xyz[:,2]-xyz[:,0]),axis=1)
+  faces=faces[area>.68]
+  if not len(faces):return
+  v=v[faces.ravel()]
+  ids=np.arange(len(v),dtype='<I')
+ elif material=='CrownCard' and k==1:
+  # Restore a single textured quad per clipped card along its exact axes.
+  q=v[idx].reshape(-1,24,12)
+  v=q[:,[0,1,20,22]].copy()
+  for j in [0,2]:
+   left=v[:,j].copy();right=v[:,j+1].copy()
+   line=(right[:,:3]-left[:,:3])/(right[:,3]-left[:,3])[:,None]
+   for t in [0,1]:
+    v[:,j+t,:3]=left[:,:3]+(t-left[:,3])[:,None]*line
+    v[:,j+t,3]=t
+  ids=(np.arange(len(v))[:,None]*4+[0,1,2,1,3,2]).astype('<I').ravel()
+  v=v.reshape(-1,12)
+ else:return
+ assert np.isfinite(v).all() and 0<=int(tile)<400
+ bounds=np.array([v[:,:3].min(0),v[:,:3].max(0)],'<f')
+ part=pack(k,int(tile)+1,len(v),len(ids))+string(tex)+bounds.tobytes()+v.tobytes()+ids.tobytes()
+ shells.append((int(tile),pack_cell(part)))
+
 def model(path):
  name=path.stem
  if name in ['Court','Guard','Ranger','gear7']:return
@@ -188,6 +218,7 @@ def model(path):
     else:parts+=[np.tile([len(joints)+extra.index(ni),0,0,0,1,0,0,0],(size,1))]
    v=np.column_stack(parts).astype('<f')
    assert np.isfinite(v).all() and idx.max()<size and len(idx)%3==0,(name,node.get("name"),size,idx.shape)
+   if name.isdigit():shell(name,mat.get("name"),kind,tex,v,idx)
    batches.append((kind,flag,tex,v,idx));total+=len(idx)//3
  if name=='Aura':
   # Soft additive falloff in a small annulus around the pulse. No screen copy.
@@ -438,6 +469,12 @@ shadows=[[] for _ in range(4)]
 drops=[[] for _ in range(4)]
 loose=[]
 for f in A.glob('*.glb'):model(f)
+body=b''.join(b for _,b in sorted(shells,key=lambda p:p[0]))
+print("Continuity mesh",len(shells),len(body))
+assert shells and len(body)<12000000
+assert {struct.unpack_from("<I",part)[0] for tile,part in shells}=={0,1}
+assert all(struct.unpack_from("<I",part,4)[0]==tile+1 for tile,part in shells)
+(M/'Continuity.mesh').write_bytes(pack(0,0,len(shells))+body)
 assert loose
 (M/'Ash.mesh').write_bytes(pack(0,0,len(loose))+b''.join(loose))
 print('Cell stream old, new, triangles',cell_bytes)

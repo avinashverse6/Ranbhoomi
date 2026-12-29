@@ -24,3 +24,9 @@ Delivery held. Preserve the signed 0.11 fallback at 002dced and the LAN experime
 - 2554eaf collected all six segment summaries but the host received only part of the raw per-frame log. Its texture accounting also read dimensions after mip upload. Discard those payload counts. Preserve original byte capacities at decode and verify raw row count against the private report.
 - Warm neighbours now consider velocity and look direction independently per axis, up to a 4x4 envelope at corners. Trim events suspend extra residency. The regular draw grid stays 3x3. A working set guard limits speculation only. No hard process memory limit is inferred.
 - Tree and bush reserves preserve the former nearest-list guarantee. The policy replay counts exclusions per sample within 20 m: Dyers 209 to 61, Orchard 21 to zero. These are candidate-list measures, not proof of visible pop-in removal.
+
+### Control and regression evidence
+
+Run 52493139139 passed including 60 seeded matches, Android stairs, 80 alive at touchdown, alternate action, slot, vehicle, restart and incompatible upgrade with saved preference intact. The exact control artifact matches the signed 0.11 file. Never distribute this as an in-place update.
+
+The measured texture payload alone reached 238,202,492 bytes in the control. Counting all shared textures towards the previous 128 MiB guard disabled predicted loading. The revised trial counts incremental terrain geometry and per-cell masks, permits one speculative request at a time below 6 MiB and requires actual nonzero warm residency in the Android trace. One request can overshoot the soft limit. Recheck device heap pressure separately from virtualized PSS.

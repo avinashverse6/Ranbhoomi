@@ -66,7 +66,7 @@ final class Rig {
    f.velocityZ=g.flight==1?cruise*Match.cosf(g.routeYaw):g.flight==2?g.glideZ:h.vz;
    f.tile=Districts.cell(h.x,h.z);
    f.dx=Match.sinf(g.yaw);f.dz=Match.cosf(g.yaw);
-   if(g!=old){java.util.Arrays.fill(tracked,false);java.util.Arrays.fill(stride,0);java.util.Arrays.fill(running,false);java.util.Arrays.fill(far,false);java.util.Arrays.fill(near,false);old=g;lastTravel=0;ground=g.b.floor(h.x,h.z);arm=1;heading=g.yaw;zoom=clock=ridePhase=equip=0;item=h.weapon;}
+   if(g!=old){actionRoom=0;java.util.Arrays.fill(tracked,false);java.util.Arrays.fill(stride,0);java.util.Arrays.fill(running,false);java.util.Arrays.fill(far,false);java.util.Arrays.fill(near,false);old=g;lastTravel=0;ground=g.b.floor(h.x,h.z);arm=1;heading=g.yaw;zoom=clock=ridePhase=equip=0;item=h.weapon;}
    if(hud.page==Hud.PLAY||f.camp)clock+=dt;
    if(item!=(h.bare?-1:h.weapon)){item=h.bare?-1:h.weapon;equip=.52f;}
    if(hud.page==Hud.PLAY){equip=max(0,equip-dt);if(h.riding)ridePhase+=dt*(h.speed>.2f?min(1.65f,h.speed*.16f):.45f);}
@@ -153,9 +153,9 @@ final class Rig {
      if(i==0&&!f.camp&&!u.riding)for(int side=-1;side<=1;side+=2){
       int id=side<0?u.other:u.bare?u.weapon:-1;
       if(id<0)continue;
-      float sideX=side*.19f;
-      Draw back=f.add(id==0?"Sleeve":gear[id],u.x+sideX*Match.cosf(face)-.23f*Match.sinf(face),
-       height+(u.low?.62f:.95f)+(id==3?.25f:0),u.z-sideX*Match.sinf(face)-.23f*Match.cosf(face),face,1);
+      float sideX=side*.255f;
+      Draw back=f.add(id==0?"Sleeve":gear[id],u.x+sideX*Match.cosf(face)-.295f*Match.sinf(face),
+       height+(u.low?.62f:.95f)+(id==3?.25f:0),u.z-sideX*Match.sinf(face)-.295f*Match.cosf(face),face,1);
       back.carry=side;
      }
      p.animate(clip,phase,u.bare||u.riding||u.toss&&u.attack>0&&u.event<.39f?-1:u.weapon,i);
@@ -228,10 +228,10 @@ final class Rig {
     return;
    }
    zoom+=((g.aim?1:0)-zoom)*(1-(float)exp(-dt*14));float field=h.riding?58:53;f.fov=field-(field-36)*zoom;
-   if(!h.riding)y-=(g.comparison?.47f:.09f)*(1-zoom);
+   if(!h.riding)y-=(g.comparison?.47f:-.025f)*(1-zoom);
    float shoulder=h.riding?.46f:g.comparison?.46f+.20f*(1-zoom):.40f+.12f*(1-zoom);
    actionRoom+=((h.attack>0||!h.bare&&h.weapon==3?1:0)-actionRoom)*(1-(float)exp(-dt*11));
-   float dx=f.dx,dz=f.dz,length=h.riding?6.8f-zoom*1.9f:g.comparison?2.87f-zoom*.92f:1.95f+.37f*actionRoom-zoom*.32f;
+   float dx=f.dx,dz=f.dz,length=h.riding?6.8f-zoom*1.9f:g.comparison?2.87f-zoom*.92f:1.58f+.58f*actionRoom-zoom*.17f;
    float back=length*Match.cosf(g.pitch),ox=-dx*back+shoulder*dz,oz=-dz*back-shoulder*dx,oy=length*Match.sinf(g.pitch),k=0;
    Basin.Feature interior=g.b.gallery(h.x,h.z);
    for(int j=1;j<=24;j++){

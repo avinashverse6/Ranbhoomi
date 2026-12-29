@@ -124,7 +124,7 @@ final class Stage implements GLSurfaceView.Renderer {
  int uploadBytes;
  static final class Part {int vao,kind,flag,count,vbo,ibo,vertexOffset,indexOffset;float[] box=new float[6];String texture;ByteBuffer vertices,indices;}
  static final class Mesh {
-  long requested,payload,fence,waitingSince;int polls;boolean staged,compact;int token;String name;int bones,part,vertexBuffer,indexBuffer;ByteBuffer vertexData,indexData;Part[] parts;final HashMap<String,Clip> clips=new HashMap<>();
+  long requested,payload,maskBytes,fence,waitingSince;int polls;boolean staged,compact;int token;String name;int bones,part,vertexBuffer,indexBuffer;ByteBuffer vertexData,indexData;Part[] parts;final HashMap<String,Clip> clips=new HashMap<>();
   final HashSet<String> masks=new HashSet<>();final LinkedHashMap<String,Transfer> images=new LinkedHashMap<>();
  }
  final Map<String,Image> images=new HashMap<>();
@@ -331,7 +331,7 @@ final class Stage implements GLSurfaceView.Renderer {
    if(m.staged&&p.vbo!=0){/* private prop buffers */}else if(p.vertices==null){p.vbo=m.vertexBuffer;p.ibo=m.indexBuffer;}else{
    uploadBytes+=p.vertices.remaining()+p.indices.remaining();
    p.vbo=buffer(GL_ARRAY_BUFFER,p.vertices);p.ibo=buffer(GL_ELEMENT_ARRAY_BUFFER,p.indices);p.vertices=p.indices=null;}
-   Image t=images.get(p.texture);t.refs++;
+   Image t=images.get(p.texture);t.refs++;if(p.kind==2)m.maskBytes+=t.payload;
    if(p.kind==4){glBindTexture(GL_TEXTURE_2D,t.id);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);}
    if(p.kind==2&&!m.staged){
     glBindTexture(GL_TEXTURE_2D,t.id);
@@ -610,7 +610,9 @@ final class Stage implements GLSurfaceView.Renderer {
   if(app.profile){streamNs+=afterUpload-start;bytes+=uploadBytes;}
   int x=f.tile%20,z=f.tile/20;
   // Up to seven warm neighbours only on a diagonal approach. Draw remains 3x3.
-  if(residentGeometry+residentTextures>128L*1024*1024)trimUntil=System.nanoTime()+30000000000L;
+  // Shared world textures are already paid for. Count only *extra* cells
+  // against the speculative pool, not the atlas or the required draw grid.
+  long speculative=0;int extraCells=0;
   ring.move(f.tile,f.hx,f.hz,f.velocityX,f.velocityZ,f.dx,f.dz,
     f.camp||System.nanoTime()<trimUntil);
   int ex=ring.ex,ez=ring.ez;
@@ -624,6 +626,9 @@ final class Stage implements GLSurfaceView.Renderer {
    Mesh m=it.next();if(!Character.isDigit(m.name.charAt(0)))continue;
    int id=Integer.parseInt(m.name);
    if(id%20<xmin||id%20>xmax||id/20<zmin||id/20>zmax){drop(m);it.remove();}
+   else if(Math.abs(id%20-x)>1||Math.abs(id/20-z)>1){
+    speculative+=m.payload+m.maskBytes;extraCells++;
+   }
   }
   boolean ok=want("ground")!=null;if(f.surfaces)ok&=want("fortSurface")!=null;ok&=want("dawn")!=null;
   ok&=want(Residency.ids[f.tile])!=null;
@@ -652,7 +657,7 @@ final class Stage implements GLSurfaceView.Renderer {
     if(d.name.equals(Rig.parked[k]))want(Rig.rides[k]);
   }
   if(app.profile&&ready==f.source&&size<9&&x>0&&x<19&&z>0&&z<19)missingFrames++;
-  if(ok&&loading.size()<3&&(ex!=0||ez!=0)){
+  if(ok&&loading.isEmpty()&&speculative<6L*1024*1024&&(ex!=0||ez!=0)){
    // At most one new speculative request per frame, closest predicted cell first.
    float px=f.hx+f.velocityX*.8f+f.dx*8,pz=f.hz+f.velocityZ*.8f+f.dz*8;
    float best=Float.MAX_VALUE;String candidate=null;
@@ -754,7 +759,7 @@ final class Stage implements GLSurfaceView.Renderer {
    if(app.profile)Log.i("Dhara","SAMPLE drawHz="+fps+" renderUsAvg="+submitNs/1000/Math.max(1,frames)+" batches="+draws+" tris="+triangles+" peakUploadUs="+peak/1000+" simulationUs="+simMicros+" textures="+images.size()+" reuse="+cacheValid);
    if(app.profile){
     long us=frames*1000L;
-    Log.i("Dhara","COST frames="+frames+" glCpuUs="+cpuNs/us+" sceneryUs="+staticNs/us+" terrainSubsetUs="+landNs/us+" objectsUs="+actorsNs/us+" uploadUs="+streamNs/us+" texBytes="+textureBytes+" totalBytes="+bytes+" draws="+batches/frames+" tris="+faces/frames+" rigUsTotal="+rigUs+" hudUsTotal="+hudUs+" savedCalls="+saved+" farDraws="+farCount+" partialRegionFrames="+missingFrames);missingFrames=0;
+    Log.i("Dhara","COST frames="+frames+" glCpuUs="+cpuNs/us+" sceneryUs="+staticNs/us+" terrainSubsetUs="+landNs/us+" objectsUs="+actorsNs/us+" uploadUs="+streamNs/us+" texBytes="+textureBytes+" totalBytes="+bytes+" draws="+batches/frames+" tris="+faces/frames+" rigUsTotal="+rigUs+" hudUsTotal="+hudUs+" savedCalls="+saved+" farDraws="+farCount+" warmCells="+extraCells+" warmBytes="+speculative+" partialRegionFrames="+missingFrames);missingFrames=0;
     saved=farCount=0;
     staticNs=landNs=actorsNs=cpuNs=streamNs=bytes=textureBytes=batches=faces=rigUs=hudUs=0;
    }

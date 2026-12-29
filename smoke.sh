@@ -67,6 +67,10 @@ for version in control Dhara;do
  kill "$tracepid" || true
  wait "$tracepid" || true
  grep TRIAL_FILE_OK out/$version-rail.txt
+ if [ "$version" = Dhara ];then
+  grep -E 'warmCells=[1-7] ' out/$version-rail.txt | tail -2
+  grep -qE 'warmCells=[1-7] ' out/$version-rail.txt
+ fi
  python3 rail.py out/$version-rail.txt
  adb shell am force-stop game.dhara
  # Repeat with the same menu selections at Orchards. These taps are on

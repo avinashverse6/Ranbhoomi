@@ -37,7 +37,7 @@ final class Districts {
     continue;
    }
    boolean grass=d.name.equals("prop12")||d.name.equals("prop13")||d.name.equals("prop14");
-   boolean guaranteed=!grass&&prior-->0;
+   boolean guaranteed=!grass&&(prior-- > 0);
    if(grass){
     if(d.distance>169+q*120||plants<=0)continue;
     plants--;

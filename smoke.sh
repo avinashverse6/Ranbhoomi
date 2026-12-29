@@ -59,9 +59,13 @@ for version in control Dhara;do
  adb logcat -c
  adb shell am start -W -n game.dhara/.Main --ez profile true
  for j in {1..45};do if adb logcat -d -s Dhara|grep FRAME_OK;then break;fi;sleep 1;done
+ adb logcat -s Dhara >out/$version-rail.txt &
+ tracepid=$!
  adb shell input tap 104 485
  for j in {1..90};do if adb logcat -d -s Dhara|grep TRIAL_DONE;then break;fi;sleep 1;done
- adb logcat -d -s Dhara >out/$version-rail.txt
+ sleep 1
+ kill "$tracepid" || true
+ wait "$tracepid" || true
  grep TRIAL_FILE_OK out/$version-rail.txt
  python3 rail.py out/$version-rail.txt
  adb shell am force-stop game.dhara
@@ -419,3 +423,33 @@ for ride in 0 1 2;do
  await_event MOVE_OK
  adb exec-out screencap -p >out/ride-$ride.png
 done
+
+# Disposable emulator only. The exact signed fallback is verified separately
+# from the rebuilt instrumented control. Never replace a signing key.
+if [ -f out/delivered/Dhara.apk ] && [ "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1 ];then
+ echo "160c02b3f40e73739c46e07bb70d03fd8a1605605078a5334855612ddc8a6d0e  out/delivered/Dhara.apk" | sha256sum -c -
+ signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+ for package in out/delivered/Dhara.apk out/Dhara.apk;do
+   "$signer" verify --print-certs "$package" | grep 'certificate SHA-256'
+ done
+ adb uninstall game.dhara
+ adb install out/delivered/Dhara.apk
+ adb logcat -c
+ adb shell am start -W -n game.dhara/.Main
+ await_event FRAME_OK
+ adb shell input tap 104 373
+ await_event 'GENTLE true'
+ sleep 1
+ adb shell am force-stop game.dhara
+ if adb install -r out/Dhara.apk >out/update.txt 2>&1;then
+   echo 'Upgrade accepted'
+ else
+   grep 'INSTALL_FAILED_UPDATE_INCOMPATIBLE' out/update.txt
+ fi
+ adb logcat -c
+ adb shell am start -W -n game.dhara/.Main
+ await_event FRAME_OK
+ adb shell input tap 104 373
+ await_event 'GENTLE false'
+ echo 'Saved preference survived the upgrade attempt'
+fi

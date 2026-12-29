@@ -1,6 +1,9 @@
 """Report raw trial rows, never substitute callbacks for display timestamps."""
 import sys,math
-rows=[list(map(int,line.split('RAIL ')[1].strip().split(','))) for line in open(sys.argv[1]) if 'RAIL ' in line]
+rows=[list(map(int,line.split('RAIL ')[1].strip().split(','))) for log in open(sys.argv[1]) for line in log.split(';') if 'RAIL ' in line]
+import re
+expected=int(re.search(r'TRIAL_FILE_OK (\d+)',open(sys.argv[1]).read())[1])
+assert len(rows)==expected,(len(rows),expected)
 for p,region in enumerate(['Town','Orchard','Field','Pass','River','Crowd'],1):
  r=[a for a in rows if a[0]==p]
  assert len(r)>3,(p,len(r))

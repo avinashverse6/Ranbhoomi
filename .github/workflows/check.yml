@@ -7,6 +7,7 @@ on:
     branches: [development/offline-polish]
 permissions:
   contents: read
+  actions: read
 jobs:
   render:
     runs-on: ubuntu-24.04
@@ -24,10 +25,11 @@ jobs:
           out/venv/bin/python mobile.py
           out/venv/bin/python cast/contact.py
           out/venv/bin/python check.py
-          javac -d out/tests src/game/dhara/{Match,Basin}.java test/*.java
+          javac -d out/tests src/game/dhara/{Match,Basin,Residency}.java test/*.java
           java -ea -cp out/tests game.dhara.Survey
           java -ea -cp out/tests game.dhara.Gallery
           java -ea -cp out/tests game.dhara.Threshold
+          java -ea -cp out/tests game.dhara.Warm
           java -ea -cp out/tests game.dhara.Motion
           java -ea -cp out/tests game.dhara.Pace
           java -ea -cp out/tests game.dhara.Loadout
@@ -53,6 +55,15 @@ jobs:
           "$GITHUB_WORKSPACE/out/venv/bin/python" "$GITHUB_WORKSPACE/footprobe.py"
           bash build.sh
           cp out/Dhara.apk ../control.apk
+      - name: Recover exact signed control when still retained
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh run download 52393569751 -R "$GITHUB_REPOSITORY" -n Dhara-universal-QA -D out/delivered; then
+            echo "160c02b3f40e73739c46e07bb70d03fd8a1605605078a5334855612ddc8a6d0e  out/delivered/Dhara.apk" | sha256sum -c -
+          else
+            echo "Signed control unavailable. Skip upgrade test."
+          fi
       - run: bash smoke.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()

@@ -19,7 +19,7 @@ final class Rig {
  final Draw[] list=new Draw[512];int count,quality,tile,style;
  Match source;boolean camp,surfaces;
  final float[] view=new float[16];
- float hx,hz,dx,dz,fov;
+ float hx,hz,dx,dz,fov,velocityX,velocityZ;
  Rig(){for(int i=0;i<list.length;i++)list[i]=new Draw();}
  Draw add(String name,float x,float y,float z,float yaw,float scale){
   Draw p=list[count++];p.carry=0;p.legs=-1;p.sx=p.sz=0;p.flash=0;p.heldArrow=false;p.missile=false;p.recoil=0;p.name=name;p.x=x;p.y=y;p.z=z;p.yaw=yaw;p.scale=scale;p.clip=null;p.item=-1;p.index=-1;return p;
@@ -61,6 +61,9 @@ final class Rig {
    Match.Unit h=g.hero;
    f.style=hud.style;f.source=g;f.count=0;f.hx=h.x;f.hz=h.z;f.quality=hud.quality;f.surfaces=f.quality==2&&(hud.app.profile?hud.app.probe>=15:hud.surfaces);
    f.camp=hud.page==Hud.CAMP||hud.page==Hud.SETTINGS;
+   float cruise=g.flight==1?2*g.span/Match.TRIP:0;
+   f.velocityX=g.flight==1?cruise*Match.sinf(g.routeYaw):g.flight==2?g.glideX:h.vx;
+   f.velocityZ=g.flight==1?cruise*Match.cosf(g.routeYaw):g.flight==2?g.glideZ:h.vz;
    f.tile=Districts.cell(h.x,h.z);
    f.dx=Match.sinf(g.yaw);f.dz=Match.cosf(g.yaw);
    if(g!=old){java.util.Arrays.fill(tracked,false);java.util.Arrays.fill(stride,0);java.util.Arrays.fill(running,false);java.util.Arrays.fill(far,false);java.util.Arrays.fill(near,false);old=g;lastTravel=0;ground=g.b.floor(h.x,h.z);arm=1;heading=g.yaw;zoom=clock=ridePhase=equip=0;item=h.weapon;}

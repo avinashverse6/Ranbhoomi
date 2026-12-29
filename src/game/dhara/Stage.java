@@ -119,7 +119,7 @@ final class Stage implements GLSurfaceView.Renderer {
  static final String[] scans={"grass_ground","brown_mud_03","grass_path_2","rocky_terrain_02","ganges_river_pebbles"};
  static final class Clip {int frames;float[] keys;}
  static final class Image {int id,refs;long payload;}
- static final class Transfer {ByteBuffer bytes;int w,h,id,row,level,levels;}
+ static final class Transfer {int payload;ByteBuffer bytes;int w,h,id,row,level,levels;}
  Mesh pending;
  int uploadBytes;
  static final class Part {int vao,kind,flag,count,vbo,ibo,vertexOffset,indexOffset;float[] box=new float[6];String texture;ByteBuffer vertices,indices;}
@@ -142,7 +142,7 @@ final class Stage implements GLSurfaceView.Renderer {
    Bitmap b=BitmapFactory.decodeByteArray(raw,0,raw.length);
    t.w=b.getWidth();t.h=b.getHeight();t.levels=1;
    t.bytes=ByteBuffer.allocateDirect(t.w*t.h*4);
-   b.copyPixelsToBuffer(t.bytes);t.bytes.flip();b.recycle();
+   b.copyPixelsToBuffer(t.bytes);t.bytes.flip();b.recycle();t.payload=t.bytes.capacity();
    return t;
   }
   try(java.io.DataInputStream in=new java.io.DataInputStream(app.getAssets().open(key))){
@@ -158,7 +158,7 @@ final class Stage implements GLSurfaceView.Renderer {
     in.readFully(block,0,count);t.bytes.put(block,0,count);
    }
    if(in.read()!=-1)throw new IllegalStateException(key);
-   t.bytes.flip();return t;
+   t.bytes.flip();t.payload=t.bytes.capacity();return t;
   }catch(java.io.IOException e){throw new IllegalStateException(key,e);}
  }
  Mesh read(String n){
@@ -315,7 +315,7 @@ final class Stage implements GLSurfaceView.Renderer {
     if(budget(start))return false;
    }
    Image image=new Image();image.id=t.id;
-   for(int l=0;l<t.levels;l++)image.payload+=4L*Math.max(1,t.w>>l)*Math.max(1,t.h>>l);
+   image.payload=t.payload;
    residentTextures+=image.payload;images.put(key,image);known.add(key);it.remove();
   }
   if(m.vertexData!=null){
@@ -550,7 +550,9 @@ final class Stage implements GLSurfaceView.Renderer {
   Matrix.rotateM(placements,k,-d.yaw*57.29578f,0,1,0);
   Matrix.scaleM(placements,k,d.scale,d.scale,d.scale);
  }
- int previousTile=-1,stripX,stripZ,missingFrames;
+ final Residency ring=new Residency();
+ volatile long trimUntil;
+ int previousTile=-1,missingFrames;
  long residentTextures,residentGeometry,maxChunk;
  long stamp,prev,peak;int frames,warm;
  final Mesh[] region=new Mesh[9];
@@ -607,18 +609,13 @@ final class Stage implements GLSurfaceView.Renderer {
   peak=Math.max(peak,afterUpload-start);
   if(app.profile){streamNs+=afterUpload-start;bytes+=uploadBytes;}
   int x=f.tile%20,z=f.tile/20;
-  // One extra strip near the closest edge. Keep a strict 12-cell maximum.
-  float east=f.hx+1000-x*100,north=f.hz+1000-z*100;
-  int ex=0,ez=0;
-  // Hysteresis prevents repeated eviction of the warm strip at a corner.
-  if(previousTile==f.tile&&Math.max(stripX*(east-50),stripZ*(north-50))>18){
-   ex=stripX;ez=stripZ;
-  }else if(Math.abs(east-50)>Math.abs(north-50)){
-   ex=east<24?-1:east>76?1:0;
-  }else ez=north<24?-1:north>76?1:0;
-  stripX=ex;stripZ=ez;
+  // Up to seven warm neighbours only on a diagonal approach. Draw remains 3x3.
+  if(residentGeometry+residentTextures>128L*1024*1024)trimUntil=System.nanoTime()+30000000000L;
+  ring.move(f.tile,f.hx,f.hz,f.velocityX,f.velocityZ,f.dx,f.dz,
+    f.camp||System.nanoTime()<trimUntil);
+  int ex=ring.ex,ez=ring.ez;
   if(previousTile!=f.tile){
-   if(previousTile!=-1)Log.i("Dhara","CELL_CHANGE cached="+meshes.containsKey(Integer.toString(f.tile)));
+   if(previousTile!=-1)Log.i("Dhara","CELL_CHANGE cached="+meshes.containsKey(Residency.ids[f.tile]));
    previousTile=f.tile;
   }
   int xmin=Math.max(0,x-1+Math.min(ex,0)),xmax=Math.min(19,x+1+Math.max(ex,0));
@@ -629,7 +626,7 @@ final class Stage implements GLSurfaceView.Renderer {
    if(id%20<xmin||id%20>xmax||id/20<zmin||id/20>zmax){drop(m);it.remove();}
   }
   boolean ok=want("ground")!=null;if(f.surfaces)ok&=want("fortSurface")!=null;ok&=want("dawn")!=null;
-  ok&=want(Integer.toString(f.tile))!=null;
+  ok&=want(Residency.ids[f.tile])!=null;
   String body=f.camp||f.quality==2?"courier":"travel";ok&=want(body)!=null;
   // Even High uses the travel mesh for nearby opponents. Stage it,
   // together with distant skins, before starting the first encounter.
@@ -644,7 +641,7 @@ final class Stage implements GLSurfaceView.Renderer {
   }
   int size=0;
   for(int i=Math.max(0,x-1);i<=Math.min(19,x+1);i++)for(int j=Math.max(0,z-1);j<=Math.min(19,z+1);j++){
-   Mesh m=want(Integer.toString(i+j*20));if(m!=null)region[size++]=m;else ok=false;
+   Mesh m=want(Residency.ids[i+j*20]);if(m!=null)region[size++]=m;else ok=false;
   }
   for(int i=0;i<f.count;i++)if(want(f.list[i].name)==null&&f.list[i].clip!=null)ok=false;
   // Warm only a mounted variant already within interaction approach range.
@@ -654,10 +651,18 @@ final class Stage implements GLSurfaceView.Renderer {
    for(int k=0;k<Rig.rides.length;k++)
     if(d.name.equals(Rig.parked[k]))want(Rig.rides[k]);
   }
-  if(app.profile&&size<9&&x>0&&x<19&&z>0&&z<19)missingFrames++;
+  if(app.profile&&ready==f.source&&size<9&&x>0&&x<19&&z>0&&z<19)missingFrames++;
   if(ok&&loading.size()<3&&(ex!=0||ez!=0)){
-   prefetch:for(int j=zmin;j<=zmax;j++)for(int i=xmin;i<=xmax;i++)
-    if(want(Integer.toString(i+20*j))==null)break prefetch;
+   // At most one new speculative request per frame, closest predicted cell first.
+   float px=f.hx+f.velocityX*.8f+f.dx*8,pz=f.hz+f.velocityZ*.8f+f.dz*8;
+   float best=Float.MAX_VALUE;String candidate=null;
+   for(int j=zmin;j<=zmax;j++)for(int i=xmin;i<=xmax;i++){
+    String id=Residency.ids[i+20*j];
+    if(meshes.containsKey(id)||loading.contains(id))continue;
+    float a=i*100-950-px,b=j*100-950-pz,distance=a*a+b*b;
+    if(distance<best){best=distance;candidate=id;}
+   }
+   if(candidate!=null)want(candidate);
   }
   if(!meshes.containsKey("ground")||ready==null&&!ok)return;
   for(int i=0;i<scans.length;i++){glActiveTexture(GL_TEXTURE1+i);glBindTexture(GL_TEXTURE_2D,images.get(scans[i]).id);}
@@ -685,7 +690,7 @@ final class Stage implements GLSurfaceView.Renderer {
   if(!cacheValid){
   Matrix.multiplyMM(vp,0,projection,0,f.view,0);planes();
   // Submit the current tile first to reject occluded fragments in neighbours.
-  for(int i=1;i<size;i++)if(region[i].name.equals(Integer.toString(f.tile))){
+  for(int i=1;i<size;i++)if(region[i].name.equals(Residency.ids[f.tile])){
    Mesh tmp=region[0];region[0]=region[i];region[i]=tmp;break;
   }
   if(probe!=5)for(int i=0;i<size;i++)draw(region[i],null,false);

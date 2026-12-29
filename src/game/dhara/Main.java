@@ -29,6 +29,10 @@ public final class Main extends Activity implements Choreographer.FrameCallback 
    return out.toByteArray();
   }catch(IOException e){throw new IllegalStateException(path,e);}
  }
+ @Override public void onTrimMemory(int level){
+  super.onTrimMemory(level);
+  if(stage!=null&&level>=TRIM_MEMORY_RUNNING_LOW)stage.trimUntil=System.nanoTime()+30000000000L;
+ }
  protected void onCreate(Bundle state){
   super.onCreate(state);
   profile=android.os.Build.SUPPORTED_ABIS[0].equals("x86_64")&&getIntent().getBooleanExtra("profile",false);

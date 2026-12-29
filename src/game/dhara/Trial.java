@@ -80,10 +80,15 @@ final class Trial {
    }
    String title=summary;
    if(app.profile){
+    StringBuilder line=new StringBuilder(3000);
     for(int i=0;i<n;i++){
-     StringBuilder line=new StringBuilder("RAIL ").append(route[i]).append(',').append(callback[i]).append(',').append(present[i]);
+     line.append("RAIL ").append(route[i]).append(',').append(callback[i]).append(',').append(present[i]);
      for(int j=0;j<10;j++)line.append(',').append(samples[10*i+j]);
-     android.util.Log.i("Dhara",line.toString());
+     line.append(';');
+     if(line.length()>2500||i==n-1){
+      android.util.Log.i("Dhara",line.toString());line.setLength(0);
+      android.os.SystemClock.sleep(16);
+     }
     }
    }
    // Keep one private offline record. Never back it up or upload it.

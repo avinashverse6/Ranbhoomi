@@ -17,3 +17,10 @@ Delivery held. Preserve the signed 0.11 fallback at 002dced and the LAN experime
 3. Validate gait, ground contacts, camera and controls in normal and low cadence replays.
 4. Review landing coverage, action variants, gear overlap, full match, mounts and environmental interaction. Fort, river and boat work remains open.
 5. Keep LAN isolated until offline acceptance. No assumptions about signing continuity. Compare the delivered package certificate before any upgrade trial. Never modify a private signing key.
+
+## Phase 1 trial
+
+- 4a37418 passed 52485964992, including the stow, draw and alternate input sequence. Post-orchard PSS rose from 57,178 to 64,844 KiB. The old and current signature fingerprints differ. An incompatible install must keep the prior app and data intact.
+- 2554eaf collected all six segment summaries but the host received only part of the raw per-frame log. Its texture accounting also read dimensions after mip upload. Discard those payload counts. Preserve original byte capacities at decode and verify raw row count against the private report.
+- Warm neighbours now consider velocity and look direction independently per axis, up to a 4x4 envelope at corners. Trim events suspend extra residency. The regular draw grid stays 3x3. A working set guard limits speculation only. No hard process memory limit is inferred.
+- Tree and bush reserves preserve the former nearest-list guarantee. The policy replay counts exclusions per sample within 20 m: Dyers 209 to 61, Orchard 21 to zero. These are candidate-list measures, not proof of visible pop-in removal.

@@ -129,3 +129,24 @@ Only the opt-in benchmark attempts [EXT_disjoint_timer_query](https://registry.k
 Every incomplete region on this rail occurred within 1.07 s of a discontinuous relocation. No proof of sustained ordinary traversal holes is available from this route. No valid GPU samples. Separate moving histogram 15.299 → 15.268 Hz. PSS maxima sampled during the rail 78,422 → 87,527 KiB. Chunk p99 757.40 → 991.96 ms. The terrain cover is a continuity tradeoff with additional cold cost. No frame rate gain claimed.
 
 The simulation now indexes the large loot list by 32 × 32 buckets with lazy extension and relocation invalidation. Stable tie ordering preserves original seeded outcomes. Compare 12,000 reference queries and growth / moved items in Buckets. This is an item index only. Rival targeting retains distance-scaled updates and the bounded participant array. Host simulation time is separate from rendering performance.
+
+## Internal acceptance at 442bb6e (no delivery)
+
+[Run 52605828725](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52605828725) passed, including the separate disposable emulator upgrade probe. Same game code as 84edc95, whose emulator restarted during the last upgrade check. Preview artifact 18182836793 includes action-3.mp4, coverTest, street pairs and ride-3. The virtual arrow is visible leaving the animated socket. Nearby rival silhouettes can still overlap the effect. The cover test has ground but misses entrance geometry until streamed. The skiff reads small. These are actual Android software captures.
+
+Matched 17b control → checkpoint, six-second segments, Android x86_64 software rendering, times in ms. Low 1% uses inverse mean worst percentile interval.
+
+| Area | Hz | Low 1% Hz | p50 | p95 | p99 | >50 count |
+|---|---|---|---|---|---|---|
+| Town |16.83→17.45|6.27→5.66|52.62→51.58|141.56→128.95|159.46→162.88|53→55|
+| Orchard |16.37→15.93|4.85→3.94|57.43→59.09|137.89→133.77|206.02→253.50|60→64|
+| Field |26.21→26.16|10.60→11.31|34.96→35.81|77.92→77.06|94.29→87.59|34→38|
+| Pass |18.22→17.53|6.55→7.39|51.47→54.27|121→118.75|151.91→132.73|59→64|
+| River |30.92→31.76|10.90→12.75|29.76→29.53|61.05→63.65|73.35→74.50|28→33|
+| Crowd |31.03→30.60|11.36→11.17|30.74→30.83|57.22→58.50|80.59→82.86|31→41|
+
+Sampled max PSS 107392→92117 KiB, chunk p99 1037→657 ms, integration p99 0.096→0.155 ms (zero over 8 ms). Last incomplete at 0.977 s after relocation. Separate moving histogram 15.671→14.91 Hz, p95 138→146 ms. Previous paired moving run 16.877→17.328 Hz, p95 118→130. No reliable throughput gain. Preserve earlier control. Next isolate orchard cold visibility using the recorded timings and test on physical GPU before accepting performance.
+
+Verified 12,000 spatial lookup comparisons, 60 seeded 80-person outcomes (25 wins, 35 losses, 1783 bot eliminations), Android traversal, rides, interaction and restart. Original delivered certificate 2f959ea37a6bdc7dc15f4bd3bbc031e8570c2188beedda233fc9af570f8228b8 differs from f5968c2f64f0e72ed6099397974f1f9b4e24382c67ef5f173b274049870d3be1. Android rejected replacement and retained the preference. Original runner key unavailable. Block distribution pending authorized signing plan. No device data change.
+
+Open gates include physical sustained pacing and 30-minute stability, ARM memory pressure, remaining building pop-in, tree LOD transitions, compressed texture variants, full material coverage, foot contacts and carried gear clearance through all stances. LAN remains separate until offline acceptance.

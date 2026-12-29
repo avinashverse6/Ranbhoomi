@@ -43,7 +43,7 @@ public class Survey {
   Match coast=new Match(b,71,0,5);
   coast.moveZ=1;coast.tick(1f/60);assert coast.hero.speed>0&&coast.hero.speed<2;
   for(int i=0;i<40;i++)coast.tick(1f/60);
-  assert coast.hero.speed>4;coast.moveZ=0;coast.tick(1f/60);assert coast.hero.speed>1;
+  assert Math.abs(coast.hero.speed-3.74f)<.03f;coast.moveZ=0;coast.tick(1f/60);assert coast.hero.speed>1;
   for(int i=0;i<25;i++)coast.tick(1f/60);
   assert coast.hero.speed<.1;
   for(int[] bridge:Basin.bridges)for(int dx=-55;dx<=55;dx++){

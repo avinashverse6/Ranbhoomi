@@ -79,7 +79,7 @@ final class Rig {
     }
     float reach=ship?14.5f:8;
     f.fov=61;
-    Matrix.setLookAtM(f.view,0,h.x-f.dx*reach+(ship?4*f.dz:0),y+(ship?6:7.8f),-h.z+f.dz*reach+(ship?4*f.dx:0),h.x,y+(ship?.5f:2.4f),-h.z,0,1,0);
+    Matrix.setLookAtM(f.view,0,h.x-f.dx*reach+(ship?4*f.dz:0),y+(ship?10:8.9f),-h.z+f.dz*reach+(ship?4*f.dx:0),h.x,y+(ship?-3f:1.4f),-h.z,0,1,0);
     ground=g.b.floor(h.x,h.z);arm=1;return;
    }
    float lag=f.camp?0:g.lag(),shiftX=(g.prevX-h.x)*lag,shiftZ=(g.prevZ-h.z)*lag;
@@ -215,9 +215,9 @@ final class Rig {
     return;
    }
    zoom+=((g.aim?1:0)-zoom)*(1-(float)exp(-dt*14));float field=h.riding?58:53;f.fov=field-(field-36)*zoom;
-   if(!h.riding)y-=.47f*(1-zoom);
-   float shoulder=h.riding?.46f:.46f+.20f*(1-zoom);
-   float dx=f.dx,dz=f.dz,length=h.riding?6.8f-zoom*1.9f:2.87f-zoom*.92f;
+   if(!h.riding)y-=.09f*(1-zoom);
+   float shoulder=h.riding?.46f:.40f+.12f*(1-zoom);
+   float dx=f.dx,dz=f.dz,length=h.riding?6.8f-zoom*1.9f:(h.attack>0||h.weapon==3?2.32f:1.95f)-zoom*.32f;
    float back=length*Match.cosf(g.pitch),ox=-dx*back+shoulder*dz,oz=-dz*back-shoulder*dx,oy=length*Match.sinf(g.pitch),k=0;
    Basin.Feature interior=g.b.gallery(h.x,h.z);
    for(int j=1;j<=24;j++){
@@ -226,7 +226,7 @@ final class Rig {
     k=t;
    }
    // When a stairwell collapses the boom, bring the lens over the pack.
-   float narrow=h.riding?0:max(0,1-min(k,arm)/.45f);
+   float narrow=h.riding?0:max(0,1-min(k,arm)/.64f);
    y+=.89f*narrow;
    // Lift above the shoulders when a wall leaves less than a body width.
    if(!h.riding&&min(k,arm)*length<.95f){
@@ -239,7 +239,7 @@ final class Rig {
     y=min(y,ceiling);
     if(oy>0)oy=min(oy,(ceiling-y)/max(.02f,k));
    }
-   f.fov+=13*narrow*(1-zoom);
+   f.fov+=18*narrow;
    arm=k<arm?k:arm+(k-arm)*(1-(float)exp(-7*dt));
    float x=h.x+shiftX+arm*ox,z=h.z+shiftZ+arm*oz;
    Matrix.setLookAtM(f.view,0,x,y+arm*oy,-z,x+dx,y+arm*oy-(float)tan(g.pitch)-.28f*narrow*(1-zoom),-z-dz,0,1,0);

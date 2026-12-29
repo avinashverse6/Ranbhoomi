@@ -76,7 +76,7 @@ final class Hud extends View {
  void camp(){app.game=new Match(app.basin,3,0,5);enter(CAMP);}
  int roundNumber;
  void start(){
-  swapUntil=0;save();app.game=new Match(app.basin,app.profile?71:new Random().nextInt(),site,sizes[count]);enter(LOAD);
+  swapUntil=0;save();app.game=new Match(app.basin,app.profile?71:new Random().nextInt(),app.profile?site:0,sizes[count]);enter(LOAD);
   Match match=app.game;match.relaxed=relaxed;
   if(app.profile&&app.getIntent().getBooleanExtra("finishScene",false)){
    match.time=324.8f;match.hero.hp=5;
@@ -222,7 +222,7 @@ final class Hud extends View {
    }
   }
   if(g.flight!=0){
-   float dx=56*Match.sinf(g.routeYaw),dz=56*Match.cosf(g.routeYaw);
+   float dx=g.span*Match.sinf(g.routeYaw),dz=g.span*Match.cosf(g.routeYaw);
    line(u+(g.pathX-dx)*unit,v-(g.pathZ-dz)*unit,u+(g.pathX+dx)*unit,v-(g.pathZ+dz)*unit,3,GOLD);
    dot(u+g.pathX*unit,v-g.pathZ*unit,5,MINT);
   }
@@ -260,13 +260,13 @@ final class Hud extends View {
     label("Wins "+wins+"    Matches "+played+"    Best "+best,x+149,480,14,MINT);
    }
    if(button("Palette    /    "+cast[style],x,158,298,46,false)){style=(style+1)%3;save();invalidate();}
-   if(button("Start    /    "+Basin.names[site],x,212,298,46,false)){site=(site+1)%9;save();invalidate();}
+   if(app.profile&&button("Start    /    "+Basin.names[site],x,212,298,46,false)){site=(site+1)%9;save();invalidate();}
    if(button((sizes[count]+1)+" participants",x,266,298,46,false)){count=(count+1)%sizes.length;save();invalidate();}
    if(button("Controls & display",x,320,298,46,false))enter(SETTINGS);
    if(button("ENTER VALLEY",x,388,298,62,true))start();
    return;
   }
-  if(page==LOAD){if(draw){canvas.drawColor(INK);label("Entering "+Basin.names[site],C,267,24,GOLD);}return;}
+  if(page==LOAD){if(draw){canvas.drawColor(INK);label("Entering Dhara Valley",C,267,24,GOLD);}return;}
   if(page==MAP){
    if(draw){canvas.drawColor(INK);map(C-228,25,456,true);label("Tap to mark     /     Gold rides    ·    White caches    ·    Green refuge",C,506,15,PAPER);}
    else if(hit(C-228,25,456,456)){
@@ -301,7 +301,7 @@ final class Hud extends View {
     if(draw){
      label("Place  "+(g.won()?1:g.alive+1)+" / "+g.units.length+"     ·     "+(g.won()?"Valley secured":g.lostToCircle?"Outside the refuge":"Rival encounter"),C,120,21,PAPER);
      label(record+" eliminations      "+g.pickups+" pickups      "+(int)g.time+" s survived",C,162,17,MINT);
-     label(Basin.names[site]+(g.relaxed?"    /    Gentle":"    /    Standard"),C,201,16,GOLD);
+     label("Dhara Valley"+(g.relaxed?"    /    Gentle":"    /    Standard"),C,201,16,GOLD);
     }
     if(row("Play again",2,true))start();
     if(row("Return to camp",3,false))camp();
@@ -335,8 +335,8 @@ final class Hud extends View {
    if(draw){
     map(12,12,124,false);
     box(C-145,18,290,62,INK);
-    label(g.flight==1?"PUSHPAK   /   "+Basin.names[site]:"GLIDE   /   "+(int)Math.ceil(g.alt)+" m",C,36,17,PAPER);
-    label(g.flight==1?"Auto exit in "+(int)Math.ceil(11.2-g.airTime)+" s":"Steer to a clear landing",C,61,14,MINT);
+    label(g.flight==1?"PUSHPAK   /   Free drop":"GLIDE   /   "+(int)Math.ceil(g.alt)+" m",C,36,17,PAPER);
+    label(g.flight==1?"Auto exit in "+(int)Math.ceil(Match.TRIP-g.airTime)+" s":"Steer to a clear landing",C,61,14,MINT);
    }
    if(g.flight==1&&button("JUMP",left?35:W-203,347,168,72,true)){
     g.exitFerry();android.util.Log.i("Dhara","CANOPY");return;

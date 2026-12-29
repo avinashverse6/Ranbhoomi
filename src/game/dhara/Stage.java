@@ -543,7 +543,7 @@ final class Stage implements GLSurfaceView.Renderer {
   Matrix.rotateM(placements,k,-d.yaw*57.29578f,0,1,0);
   Matrix.scaleM(placements,k,d.scale,d.scale,d.scale);
  }
- int previousTile=-1;
+ int previousTile=-1,stripX,stripZ,missingFrames;
  long stamp,prev,peak;int frames,warm;
  final Mesh[] region=new Mesh[9];
  public void onDrawFrame(GL10 unused){
@@ -601,9 +601,13 @@ final class Stage implements GLSurfaceView.Renderer {
   // One extra strip near the closest edge. Keep a strict 12-cell maximum.
   float east=f.hx+1000-x*100,north=f.hz+1000-z*100;
   int ex=0,ez=0;
-  if(Math.abs(east-50)>Math.abs(north-50)){
-   ex=east<12?-1:east>88?1:0;
-  }else ez=north<12?-1:north>88?1:0;
+  // Hysteresis prevents repeated eviction of the warm strip at a corner.
+  if(previousTile==f.tile&&Math.max(stripX*(east-50),stripZ*(north-50))>18){
+   ex=stripX;ez=stripZ;
+  }else if(Math.abs(east-50)>Math.abs(north-50)){
+   ex=east<24?-1:east>76?1:0;
+  }else ez=north<24?-1:north>76?1:0;
+  stripX=ex;stripZ=ez;
   if(previousTile!=f.tile){
    if(previousTile!=-1)Log.i("Dhara","CELL_CHANGE cached="+meshes.containsKey(Integer.toString(f.tile)));
    previousTile=f.tile;
@@ -641,7 +645,8 @@ final class Stage implements GLSurfaceView.Renderer {
    for(int k=0;k<Rig.rides.length;k++)
     if(d.name.equals(Rig.parked[k]))want(Rig.rides[k]);
   }
-  if(ok&&loading.isEmpty()&&(ex!=0||ez!=0)){
+  if(app.profile&&size<9&&x>0&&x<19&&z>0&&z<19)missingFrames++;
+  if(ok&&loading.size()<3&&(ex!=0||ez!=0)){
    prefetch:for(int j=zmin;j<=zmax;j++)for(int i=xmin;i<=xmax;i++)
     if(want(Integer.toString(i+20*j))==null)break prefetch;
   }
@@ -700,7 +705,7 @@ final class Stage implements GLSurfaceView.Renderer {
    if(groupedAt[i]||hidden(d))continue;
    if(d.name.startsWith("Far"))farCount++;
    copies=1;
-   if((f.quality==2||probe==11)&&m!=null&&d.name.startsWith("prop")){
+   if((f.quality>=1||probe==11)&&m!=null&&d.name.startsWith("prop")){
     for(int j=i+1;j<f.count&&copies<24;j++){
      Rig.Draw other=f.list[j];
      if(!groupedAt[j]&&other.name.equals(d.name)&&!hidden(other)){
@@ -734,7 +739,7 @@ final class Stage implements GLSurfaceView.Renderer {
    if(app.profile)Log.i("Dhara","SAMPLE drawHz="+fps+" renderUsAvg="+submitNs/1000/Math.max(1,frames)+" batches="+draws+" tris="+triangles+" peakUploadUs="+peak/1000+" simulationUs="+simMicros+" textures="+images.size()+" reuse="+cacheValid);
    if(app.profile){
     long us=frames*1000L;
-    Log.i("Dhara","COST frames="+frames+" glCpuUs="+cpuNs/us+" sceneryUs="+staticNs/us+" terrainSubsetUs="+landNs/us+" objectsUs="+actorsNs/us+" uploadUs="+streamNs/us+" texBytes="+textureBytes+" totalBytes="+bytes+" draws="+batches/frames+" tris="+faces/frames+" rigUsTotal="+rigUs+" hudUsTotal="+hudUs+" savedCalls="+saved+" farDraws="+farCount);
+    Log.i("Dhara","COST frames="+frames+" glCpuUs="+cpuNs/us+" sceneryUs="+staticNs/us+" terrainSubsetUs="+landNs/us+" objectsUs="+actorsNs/us+" uploadUs="+streamNs/us+" texBytes="+textureBytes+" totalBytes="+bytes+" draws="+batches/frames+" tris="+faces/frames+" rigUsTotal="+rigUs+" hudUsTotal="+hudUs+" savedCalls="+saved+" farDraws="+farCount+" partialRegionFrames="+missingFrames);missingFrames=0;
     saved=farCount=0;
     staticNs=landNs=actorsNs=cpuNs=streamNs=bytes=textureBytes=batches=faces=rigUs=hudUs=0;
    }

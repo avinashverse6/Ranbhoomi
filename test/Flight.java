@@ -9,14 +9,14 @@ public class Flight {
  }
  public static void main(String[] args)throws Exception{
   Basin b=new Basin(Files.readAllBytes(Paths.get("assets/basin")));
-  for(int site=0;site<9;site++)for(int exit:new int[]{10,330,690}){
-   Match m=new Match(b,71,site,79);m.board();
-   for(int n=0;n<1300&&m.flight!=0;n++){
+  for(int site=0;site<9;site++)for(int exit:new int[]{10,1080,2200}){
+   Match m=new Match(b,71+site*7121,site,79);m.board();
+   for(int n=0;n<4200&&m.flight!=0;n++){
     if(n==exit)m.exitFerry();
-    float oldX=m.hero.x,oldZ=m.hero.z;
+    boolean ship=m.flight==1;float oldX=m.hero.x,oldZ=m.hero.z;
     if(m.flight==2)m.moveX=.55f;
     m.tick(1f/60);
-    assert m.hero.dist(oldX,oldZ)<.22f:"landing snap";
+    assert m.hero.dist(oldX,oldZ)<(ship?.90f:.28f):"landing snap";
     assert Float.isFinite(m.hero.x)&&m.alt>=0;
    }
    assert m.landing(m.hero.x,m.hero.z):site+" "+exit;

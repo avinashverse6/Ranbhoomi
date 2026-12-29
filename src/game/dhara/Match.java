@@ -85,9 +85,15 @@ final class Match {
  boolean relaxed,lostToCircle;
  int pickups;
  int flight;float pathX,pathZ,airTime,alt,fall,glideX,glideZ,routeYaw;
+ float span,cruise;
+ static final float TRIP=36;
  void board(){
-  pathX=hero.x;pathZ=hero.z;routeYaw=yaw;alt=28;flight=1;
-  hero.x=pathX-56*sinf(routeYaw);hero.z=pathZ-56*cosf(routeYaw);
+  routeYaw=yaw=(float)((seed&65535)*Math.PI/32768);
+  span=940;
+  while(span>660&&Math.min(b.sample(span*sinf(yaw),span*cosf(yaw),true),
+      b.sample(-span*sinf(yaw),-span*cosf(yaw),true))<25)span-=5;
+  flight=1;hero.x=-span*sinf(yaw);hero.z=-span*cosf(yaw);
+  cruise=b.floor(hero.x,hero.z)+34;alt=34;
  }
  void exitFerry(){
   if(flight!=1)return;
@@ -105,24 +111,32 @@ final class Match {
  void fly(float dt){
   airTime+=dt;
   if(flight==1){
-   float step=min(56,airTime*10-56);
+   float step=span*(2*min(1,airTime/TRIP)-1);
    hero.x=pathX+step*sinf(routeYaw);hero.z=pathZ+step*cosf(routeYaw);
-   if(step>=56)exitFerry();return;
+   float floor=b.floor(hero.x,hero.z);
+   float ahead=b.floor(hero.x+32*sinf(routeYaw),hero.z+32*cosf(routeYaw));
+   cruise+=min(1,dt*2)*(34+(floor+ahead)*.5f-cruise);
+   alt=max(17,cruise-floor);
+   if(airTime>=TRIP)exitFerry();return;
   }
   float alpha=min(1,dt*3);
-  glideX+=alpha*(8*(moveX*cosf(yaw)+moveZ*sinf(yaw))-glideX);
-  glideZ+=alpha*(8*(moveZ*cosf(yaw)-moveX*sinf(yaw))-glideZ);
+  glideX+=alpha*(15*(moveX*cosf(yaw)+moveZ*sinf(yaw))-glideX);
+  glideZ+=alpha*(15*(moveZ*cosf(yaw)-moveX*sinf(yaw))-glideZ);
   float x=hero.x+glideX*dt,z=hero.z+glideZ*dt;
-  if(!approach&&abs(x)<970&&abs(z)<970){hero.x=x;hero.z=z;}
-  fall=min(5.4f,fall+dt*6);
-  if(!approach&&alt<6){
+  if(!approach&&abs(x)<970&&abs(z)<970&&b.sample(x,z,true)>8){
+   alt=max(10,alt+b.floor(hero.x,hero.z)-b.floor(x,z));hero.x=x;hero.z=z;}
+  fall=min(alt<3?2.8f:6.5f,fall+dt*8);
+  if(!approach&&alt<11){
    // Commit to a clear touchdown without moving the player to the search result.
    for(int i=0;i<=1800;i++){
     float r=i==0?0:.18f*(1+i/12),a=i*2.4f;
     float u=hero.x+r*cosf(a),v=hero.z+r*sinf(a);
     if(landing(u,v)){landX=u;landZ=v;approach=true;break;}
    }
-   if(!approach){landX=pathX;landZ=pathZ;approach=landing(landX,landZ);}
+   if(!approach){for(int j=1;j<=200;j++){
+     float t=1-j*.005f;
+     if(landing(hero.x*t,hero.z*t)){landX=hero.x*t;landZ=hero.z*t;approach=true;break;}
+    }}
   }
   if(approach){
    float gap=hero.dist(landX,landZ),blend=min(1,dt*11/max(.001f,gap));
@@ -300,7 +314,7 @@ final class Match {
   if(m>1){x/=m;z/=m;}
   boolean run=m>.12&&fast&&a.energy>1&&!a.low&&a.heal<=0&&!a.riding;
   a.energy=min(100,max(0,a.energy+dt*(run?-7:6)));
-  float v=(a.riding?(a.mount==1?6:a.mount==2?12:13):run?6.75f:a.low?1.85f:4.58f)*(b.wet(a.x,a.z)?.52f:1);
+  float v=(a.riding?(a.mount==1?6:a.mount==2?12:13):run?(a==hero?5.95f:6.75f):a.low?1.85f:(a==hero?3.74f:4.58f))*(b.wet(a.x,a.z)?.52f:1);
   if(a.riding&&m>.13f){
    float steer=(float)atan2(x,z)-a.yaw;
    float delta=(float)atan2(sin(steer),cos(steer));
@@ -311,7 +325,7 @@ final class Match {
    x=sinf(a.yaw)*min(1,m);z=cosf(a.yaw)*min(1,m);
   }
   if(a==hero){
-   float ease=1-(float)exp(-dt*(a.riding?7:m>.12?13:20));
+   float ease=1-(float)exp(-dt*(a.riding?7:m>.12?10:15));
    a.vx+=(x*v-a.vx)*ease;a.vz+=(z*v-a.vz)*ease;
    if(m<.01&&length(a.vx,a.vz)<.06f)a.vx=a.vz=0;
    v=max(.001f,length(a.vx,a.vz));x=a.vx/v;z=a.vz/v;

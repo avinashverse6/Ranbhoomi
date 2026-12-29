@@ -1,6 +1,8 @@
 #!/bin/bash
 trap 'adb logcat -d -s Dhara AndroidRuntime | tail -45' ERR
 set -eu
+# Only target the disposable test emulator launched by this job.
+export ANDROID_SERIAL=emulator-5554
 export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
 export ANDROID_USER_HOME="$HOME/.android" ANDROID_AVD_HOME="$HOME/.android/avd" ANDROID_EMULATOR_HOME="$HOME/.android"
 mkdir -p "$ANDROID_AVD_HOME"
@@ -13,13 +15,14 @@ fi
 "$ANDROID_HOME/emulator/emulator" -list-avds | grep dhara
 sudo chown "$(id -u)" /dev/kvm
 boot_avd(){
-"$ANDROID_HOME/emulator/emulator" -avd dhara -no-window -gpu swangle -no-audio -no-snapshot -no-boot-anim -cores 2 -memory 3072 >>out/boot.log 2>&1 &
+"$ANDROID_HOME/emulator/emulator" -avd dhara -port 5554 -no-window -gpu swangle -no-audio -no-snapshot -no-boot-anim -cores 2 -memory 3072 >>out/boot.log 2>&1 &
 avd_pid=$!
 trap 'tail -35 out/boot.log; timeout 10 adb logcat -d -s Dhara AndroidRuntime Filament DEBUG | tail -140; timeout 10 adb emu kill' EXIT
 adb start-server
 for i in {1..50}; do if adb devices | grep -q emulator;then break;fi; sleep 1;done
 timeout 45 adb wait-for-device
 for i in {1..100};do [ "$(timeout 5 adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break;sleep 2;done
+test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
 timeout 10 adb shell input keyevent 82
 adb shell wm size 540x960
 
@@ -329,18 +332,29 @@ adb shell input tap 798 455
 await_event 'LOW_POSE false'
 adb shell dumpsys SurfaceFlinger --timestats -dump | grep -Ei "SurfaceView|averageFPS|totalFrames|droppedFrames" | head -40 || true
 adb shell dumpsys SurfaceFlinger --timestats -disable >/dev/null || true
-wait "$capture" || cat out/record.log
-adb pull /sdcard/traverse.mp4 out/traverse.mp4 || true
 adb exec-out screencap -p >out/after.png
 out/venv/bin/python pixels.py out/after.png
+# Pause before waiting on the recorder. A seeded rival may end a live match
+# while the encoder drains. Check map/restart from a fresh round if needed.
+if adb logcat -d -s Dhara |grep -q 'PAGE 6';then
+ adb logcat -c
+ adb shell input tap 480 269
+ await_event 'MATCH_LOAD round=2 alive=80 time=0.0 hp=100.0 item=0 kills=0'
+ await_event 'PAGE 2'
+ nextRound=3
+else
+ nextRound=2
+fi
 adb shell input tap 56 62
 await_event 'PAGE 4'
+wait "$capture" || cat out/record.log
+adb pull /sdcard/traverse.mp4 out/traverse.mp4 || true
 adb shell input tap 498 233
 adb shell input tap 907 41
 await_event 'PAGE 3'
 adb logcat -c
 adb shell input tap 480 210
-await_event 'MATCH_LOAD round=2 alive=80 time=0.0 hp=100.0 item=0 kills=0'
+await_event "MATCH_LOAD round=$nextRound alive=80 time=0.0 hp=100.0 item=0 kills=0"
 await_event 'PAGE 2'
 adb exec-out screencap -p >out/reset.png
 out/venv/bin/python pixels.py out/reset.png

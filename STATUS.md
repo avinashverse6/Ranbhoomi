@@ -110,3 +110,22 @@ The old animated prop pointed across the body. Rebuild its visual socket from th
 Pinned control 17b6852. Use the surveyed 501 × 501 height grid to cover unready cells, without holding a second detailed world. Compact RGBA8 payload 1,004,004 bytes. The vertex shader recreates the same triangle indices and signed centimetre height samples, with a simplified shore and path blend. Only missing cells intersecting conservative bounds submit this mesh. The coverTest capture deliberately withholds one resident cell on the emulator to expose what is missing. Buildings and foliage can still appear later. Count near cover submissions separately from incomplete regions. Prioritize actual missing neighbours by predicted location, instead of west-to-east iteration.
 
 Only the opt-in benchmark attempts [EXT_disjoint_timer_query](https://registry.khronos.org/OpenGL/extensions/EXT/EXT_disjoint_timer_query.txt). Check elapsed counter bits, poll a 12-entry ring asynchronously, reject outstanding intervals on disjoint status, keep zero for unknown samples. Timing covers scene commands, excluding the upload stage and Android compositor. Compare EGL display gaps independently. No raw GPU counters are implied by software renderer measurements.
+
+[17b6852 Android control](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52589255268) failed during the map tap. The captured frame showed a valid defeat at 36 seconds. An extra wait for the 21-second recording let a rival finish the match. Open the map before draining the recorder. If the match has already ended, use the visible Play again action and assert its clean round state before testing map, pause and the subsequent restart. Restrict ADB to the disposable emulator serial and verify its emulator property on every boot. Do not use this harness on a physical device.
+
+## Coverage observations and simulation grid
+
+[Android run 52590335035](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52590335035) passed, including two tiers of baked prop contacts, drop, layout changes, stairs, four rides, restart and rejected update with the saved setting intact. The action movie shows the prop leaving the hand. Its thin silhouette can still overlap a very close rival. A forced missing cell now shows textured terrain instead of sky, but its buildings remain absent until resident.
+
+| Software EGL, 17b6852 → c86584f | Mean Hz | p95 gap ms | Incomplete frames / total | Last incomplete s |
+|---|---:|---:|---:|---:|
+| Town | 17.02 → 16.85 | 138.07 → 142.62 | 0 / 100 | — |
+| Orchard | 16.07 → 16.01 | 139.48 → 139.67 | 16 / 95 | 1.07 |
+| Field | 26.18 → 26.10 | 72.78 → 75.59 | 10 / 156 | .37 |
+| Pass | 18.11 → 17.37 | 112.10 → 117.62 | 13 / 104 | .81 |
+| River | 31.27 → 30.91 | 64.57 → 61.48 | 11 / 184 | .44 |
+| Crowd | 29.73 → 30.30 | 60.51 → 65.55 | 8 / 180 | .37 |
+
+Every incomplete region on this rail occurred within 1.07 s of a discontinuous relocation. No proof of sustained ordinary traversal holes is available from this route. No valid GPU samples. Separate moving histogram 15.299 → 15.268 Hz. PSS maxima sampled during the rail 78,422 → 87,527 KiB. Chunk p99 757.40 → 991.96 ms. The terrain cover is a continuity tradeoff with additional cold cost. No frame rate gain claimed.
+
+The simulation now indexes the large loot list by 32 × 32 buckets with lazy extension and relocation invalidation. Stable tie ordering preserves original seeded outcomes. Compare 12,000 reference queries and growth / moved items in Buckets. This is an item index only. Rival targeting retains distance-scaled updates and the bounded participant array. Host simulation time is separate from rendering performance.

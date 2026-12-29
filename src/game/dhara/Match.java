@@ -1,6 +1,7 @@
 package game.dhara;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Random;
 import static java.lang.Math.*;
 
@@ -60,6 +61,22 @@ final class Match {
  final Basin b;
  final Random rng;
  final ArrayList<Item> loot=new ArrayList<>();
+ // One-based links leave zero as the empty sentinel. The loot list only
+ // appends. Relocated vehicles and the landing cache invalidate the index.
+ final int[] heads=new int[32*32];
+ int[] links=new int[1280];
+ int indexed;
+ static int bucket(float x){return max(0,min(31,(int)((x+1000)*.016f)));}
+ void relocate(Item p,float x,float z){
+  p.x=x;p.z=z;indexed=0;Arrays.fill(heads,0);
+ }
+ void syncLoot(){
+  if(loot.size()>links.length)links=Arrays.copyOf(links,max(loot.size(),links.length*2));
+  while(indexed<loot.size()){
+   Item p=loot.get(indexed);int cell=bucket(p.x)+32*bucket(p.z);
+   links[indexed]=heads[cell];heads[cell]=++indexed;
+  }
+ }
  final Unit[] units;final Unit hero;
  int alive,seed;float cx,cz,radius=1600,time,accum;
  float pingX,pingZ,ping;
@@ -178,7 +195,7 @@ final class Match {
   if(alt<=.001f&&approach&&hero.dist(landX,landZ)<.01f){
    hero.x=landX;hero.z=landZ;alt=0;
    flight=0;hero.yaw=yaw;moveX=moveZ=0;
-   loot.get(0).x=hero.x;loot.get(0).z=hero.z;
+   relocate(loot.get(0),hero.x,hero.z);
    for(int k=0;k<3;k++)loot.add(clear(hero.x+3*k-3,hero.z+3,k,1));
   }
  }
@@ -222,14 +239,16 @@ final class Match {
   return n;
  }
  Item nearest(Unit a,float limit){
-  Item best=null;
-  for(int i=0;i<loot.size();i++){
-   Item p=loot.get(i);
-   if(!useful(a,p))continue;
-   float d=a.dist(p.x,p.z);
-   if(d<limit&&visible(a,p.x,p.z)){best=p;limit=d;}
-  }
-  return best;
+  syncLoot();int winner=-1;
+  int x0=bucket(a.x-limit),x1=bucket(a.x+limit),z0=bucket(a.z-limit),z1=bucket(a.z+limit);
+  for(int z=z0;z<=z1;z++)for(int x=x0;x<=x1;x++)
+   for(int i=heads[z*32+x]-1;i>=0;i=links[i]-1){
+    Item p=loot.get(i);
+    if(!useful(a,p))continue;
+    float d=a.dist(p.x,p.z);
+    if((d<limit||d==limit&&i<winner)&&visible(a,p.x,p.z)){winner=i;limit=d;}
+   }
+  return winner<0?null:loot.get(winner);
  }
  boolean afloat(float x,float z,float angle){
   for(int j=-1;j<=1;j++){
@@ -247,7 +266,7 @@ final class Match {
     float dir=hero.yaw+(1+j/2*.14f)*(j%2==0?1:-1);
     float x=hero.x+1.87f*sinf(dir),z=hero.z+1.87f*cosf(dir);
     if(b.blocked(x,z,.42f)||b.bridge(x,z)||b.floor(x,z)>.56f||!visible(hero,x,z))continue;
-    cart.x=hero.x;cart.z=hero.z;cart.heading=hero.yaw;cart.live=true;
+    relocate(cart,hero.x,hero.z);cart.heading=hero.yaw;cart.live=true;
     cart=null;hero.riding=false;hero.x=x;hero.z=z;hero.vx=hero.vz=hero.speed=0;
     interpolate=false;return;
    }
@@ -258,7 +277,7 @@ final class Match {
    float a=i*.524f+hero.yaw,x=hero.x+2.45f*cosf(a),z=hero.z+2.45f*sinf(a);
    if(!b.blocked(x,z,1.3f)&&!b.wet(x,z)){exit.x=x;exit.z=z;break;}
   }
-  cart.x=exit.x;cart.z=exit.z;cart.live=true;cart=null;hero.riding=false;
+  relocate(cart,exit.x,exit.z);cart.live=true;cart=null;hero.riding=false;
  }
  void take(Unit a,Item p){
   if(p==null||abs(p.level-a.level)>.55f||!p.live||a.dist(p.x,p.z)>2.8||!visible(a,p.x,p.z)||a.riding)return;

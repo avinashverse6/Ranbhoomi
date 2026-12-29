@@ -29,3 +29,7 @@ for p,name in enumerate(['Town','Orchard','Field','Pass','River','Crowd'],1):
  if len(rows_p[0])>=15:
   elapsed=[r[13] for r in rows_p if r[13]]
   print('Coverage',name,'frames',len(rows_p),'incomplete',sum(r[14]>0 for r in rows_p),'GPU samples',len(elapsed),'scene ms',percentile(elapsed) if elapsed else 'unavailable')
+  start=rows_p[0][1]
+  late=[r for r in rows_p if r[14] and r[1]-start>=1500000000]
+  last=max(((r[1]-start)*1e-9 for r in rows_p if r[14]),default=0.)
+  print('Cold window',name,'last incomplete seconds',round(last,3),'incomplete after 1.5s',len(late))

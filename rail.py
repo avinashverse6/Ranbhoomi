@@ -21,3 +21,8 @@ uploads=sorted(r[5] for r in rows)
 chunks=sorted(r[12] for r in rows if r[12])
 for name,v in [('integration',uploads),('chunk',chunks)]:
  if v:print(name,len(v),'p50 p95 p99 max ms',*[round(v[math.ceil(len(v)*q)-1]/1e6,3) for q in [.5,.95,.99,1]],'over 8ms',sum(t>8000000 for t in v))
+def percentile(data):
+ return [round(sorted(data)[math.ceil(len(data)*f)-1]/1e6,2) for f in (.5,.95,.99)] if data else []
+for p,name in enumerate(['Town','Orchard','Field','Pass','River','Crowd'],1):
+ rows_p=[r for r in rows if r[0]==p]
+ print('Pipeline',name,'submit wall ms',percentile([r[4] for r in rows_p]),'callback to present ms',percentile([r[2]-r[1] for r in rows_p if r[2]>r[1]]),'gap with residency',percentile([b[2]-a[2] for a,b in zip(rows_p,rows_p[1:]) if b[12] and b[2]>a[2]>0]),'other',percentile([b[2]-a[2] for a,b in zip(rows_p,rows_p[1:]) if not b[12] and b[2]>a[2]>0]))

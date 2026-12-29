@@ -57,3 +57,9 @@ Run [52508870064](https://github.com/avinashverse6/Ranbhoomi/actions/runs/525088
 Resource integration p99 fell from 57.581 to 0.170 ms, with 27/730 versus 0/726 intervals above 8 ms. Chunk p95 fell from 787.849 to 666.694 ms across 55 versus 49 frames reporting a residency event. Those rows are per-frame maxima and cannot count all individual chunks. Highest sampled rail PSS rose from 76,635 to 86,551 KiB. Town texture and geometry peaks stayed at 246,154,192 and 17,615,874 bytes. Forced local uploads, three and seven warm cells, landing with 80 alive, stairs, actions, rides, restart, 60 matches and package checks passed. The disposable AVD rejected the cross-certificate update and retained the setting.
 
 **Decision:** keep 12c339b as presentation fallback. The transfer experiment solves one measured stall source but fails the whole-frame acceptance gate. Next correlate producer bursts, full render wall time and EGL timestamps at town/forest transitions. Check pacing of speculative work separately from mandatory residency. GPU timer coverage, 30-minute physical soak, compressed texture comparison, six graphics gates, animation/gear contact, watercraft and later LAN verification remain open. No release.
+
+## Whole-frame investigation
+
+In 52508870064, town mean GL-thread CPU fell from 7.72 to 6.77 ms at similar draw counts while p95 presentation gaps rose from 134 to 154 ms. CPU upload time alone cannot explain presentation. Separate submission wall time, callback-to-display delay and gaps with and without a new resident cell. These are overlapping latency measures, not isolated GPU time.
+
+Trial against 64513a9 uses front-to-back [Android geometry guidance](https://developer.android.com/games/optimize/geometry). Submit the opaque player parts first only on moving views, preserving the transparent pass and stationary background cache. Specialize opaque skin materials without alpha discard. Keep both camera paths and all resolution presets.

@@ -118,7 +118,8 @@ final class Stage implements GLSurfaceView.Renderer {
   }
   int loc(String n){return glGetUniformLocation(id,n);}
  }
- Program opaque,basic,actor,land,active,grouped,earth,water,halo,stone;
+ int heroPass;
+ Program skinSolid,opaque,basic,actor,land,active,grouped,earth,water,halo,stone;
  static final String[] scans={"grass_ground","brown_mud_03","grass_path_2","rocky_terrain_02","ganges_river_pebbles"};
  static final class Clip {int frames;float[] keys;}
  static final class Image {int id,refs;long payload;}
@@ -424,7 +425,7 @@ final class Stage implements GLSurfaceView.Renderer {
   earth=water=stone=null;
   halo=new Program(false,false,false,false,HALO);
   grouped=new Program(false,false,false,true);
-  opaque=new Program(false,false,true);basic=new Program(false,false);actor=new Program(true,false);land=new Program(false,true);
+  opaque=new Program(false,false,true);basic=new Program(false,false);actor=new Program(true,false);skinSolid=new Program(true,false,true);land=new Program(false,true);
   int[] id=new int[1];glGenBuffers(1,id,0);palette=id[0];glBindBuffer(GL_UNIFORM_BUFFER,palette);glBufferData(GL_UNIFORM_BUFFER,3840,null,GL_DYNAMIC_DRAW);glBindBufferBase(GL_UNIFORM_BUFFER,0,palette);
   glEnable(GL_DEPTH_TEST);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
   glClearColor(.76f,.82f,.86f,1);
@@ -556,13 +557,14 @@ final class Stage implements GLSurfaceView.Renderer {
     float pulse=(float)Math.sin(d.flash*Math.PI)*d.recoil;
     Matrix.rotateM(model,0,-10*pulse,1,0,.3f);
    }
-   if(m.bones!=0&&!(app.profile&&app.probe==7))animate(m,d);
+   if(heroPass!=2&&m.bones!=0&&!(app.profile&&app.probe==7))animate(m,d);
   }
   for(Part p:m.parts){
    if(d==null&&(terrain!=(p.kind==2)||foliage!=(p.kind==1)||p.kind!=4&&outside(p.box)))continue;
    if(d!=null&&p.flag!=0&&(p.flag==5?!d.heldArrow:d.item!=p.flag-1))continue;
+   if(heroPass==1&&p.kind!=0||heroPass==2&&p.kind==0)continue;
    boolean premium=current.surfaces;
-   Program use=p.kind==9?(premium&&images.containsKey("fortSurface")?stone:opaque):p.kind==8?halo:p.kind==7&&premium&&app.probe!=16?water:p.kind==2&&premium?earth:copies>1?grouped:m.bones>0?actor:p.kind==2?land:p.kind==0?opaque:basic;
+   Program use=p.kind==9?(premium&&images.containsKey("fortSurface")?stone:opaque):p.kind==8?halo:p.kind==7&&premium&&app.probe!=16?water:p.kind==2&&premium?earth:copies>1?grouped:m.bones>0?(p.kind==0?skinSolid:actor):p.kind==2?land:p.kind==0?opaque:basic;
    if(use!=active){
     glUseProgram(use.id);active=use;glUniformMatrix4fv(use.projection,1,false,vp,0);
     if(use.eye>=0)glUniform3fv(use.eye,1,inverseCamera,12);
@@ -728,9 +730,23 @@ final class Stage implements GLSurfaceView.Renderer {
   int probe=app.profile&&!f.camp?app.probe:0;
   if(probe>=3&&probe<19){cacheValid=false;record=false;}
   if(record){glBindFramebuffer(GL_FRAMEBUFFER,backdrop);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);}
+  int early=-1;
   long scenery=app.profile?System.nanoTime():0;
   if(!cacheValid){
   Matrix.multiplyMM(vp,0,projection,0,f.view,0);planes();
+  // Reuse the unchanged player palette across the static scene. The actor
+  // covers much of the new lens. Reject hidden terrain before texture sampling.
+  if(!record&&!f.camp&&probe!=1&&probe!=8){
+   for(int i=0;i<f.count;i++){
+    Rig.Draw person=f.list[i];
+    if(person.index!=0||person.clip==null)continue;
+    Mesh mesh=meshes.get(person.name);
+    if(mesh!=null&&mesh.bones>0){
+     heroPass=1;draw(mesh,person,false);heroPass=0;early=i;
+    }
+    break;
+   }
+  }
   // Submit the current tile first to reject occluded fragments in neighbours.
   for(int i=1;i<size;i++)if(region[i].name.equals(Residency.ids[f.tile])){
    Mesh tmp=region[0];region[0]=region[i];region[i]=tmp;break;
@@ -756,6 +772,11 @@ final class Stage implements GLSurfaceView.Renderer {
   if(cacheValid){glBindVertexArray(0);restore();}
   long objects=app.profile?System.nanoTime():0;
   Arrays.fill(groupedAt,0,f.count,false);
+  if(early>=0){
+   Rig.Draw person=f.list[early];
+   heroPass=2;draw(meshes.get(person.name),person,false);heroPass=0;
+   groupedAt[early]=true;shown++;
+  }
   for(int i=0;i<f.count;i++){
    Rig.Draw d=f.list[i];Mesh m=meshes.get(d.name);
    if(groupedAt[i])continue;if(hidden(d)){rejected++;continue;}

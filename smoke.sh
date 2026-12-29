@@ -415,7 +415,7 @@ for item in 1 2 3 0;do
  wait "$capture"
  adb pull /sdcard/item.mp4 "out/action-$item.mp4"
 done
-for ride in 0 1 2;do
+for ride in 0 1 2 3;do
  adb shell am force-stop game.dhara
  adb logcat -c
  timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ei mount "$ride"

@@ -41,7 +41,7 @@ final class Match {
   void leap(){if(!low&&!riding&&energy>=15&&jump==0&&vy==0){vy=5;energy-=15;}}
  }
  static final class Item {
-  float x,z,level;int kind,rank;boolean live=true;
+  float x,z,level,heading;int kind,rank;boolean live=true;
   Item(float x,float z,int k,int rank){this.x=x;this.z=z;kind=k;this.rank=rank;}
  }
  static float length(float x,float z){return (float)sqrt(x*x+z*z);}
@@ -92,6 +92,13 @@ final class Match {
    for(Item i:loot)if(i.kind==7&&length(i.x-horse.x,i.z-horse.z)<34){open=false;break;}
    if(open)loot.add(horse);
   }
+  // Find the first navigable water near each bank without advancing match RNG.
+  for(int z:new int[]{-700,-580,-430,-310,-210,-50,80,210,330,470,550,650})
+   for(int side:new int[]{-1,1})for(int j=240;j>=-240;j-=2){
+    float x=side*j;
+    if(!afloat(x,z,0)||!afloat(x,z+4,0)||!afloat(x,z-4,0))continue;
+    loot.add(new Item(x,z,7,3));break;
+   }
   for(Basin.Feature f:b.galleries){
    Item prize=new Item(f.X(0,2.55f),f.Z(0,2.55f),4,3);prize.level=3.2f;loot.add(prize);
   }
@@ -214,8 +221,28 @@ final class Match {
   }
   return best;
  }
+ boolean afloat(float x,float z,float angle){
+  for(int j=-1;j<=1;j++){
+   float u=x+j*1.42f*sinf(angle),v=z+j*1.42f*cosf(angle);
+   if(!b.wet(u,v)||b.sample(u,v,false)>-.29f||b.blocked(u,v,.79f))return false;
+   if(!b.wet(u+.69f*cosf(angle),v-.69f*sinf(angle))||
+      !b.wet(u-.69f*cosf(angle),v+.69f*sinf(angle)))return false;
+  }
+  return true;
+ }
  void dismount(){
   if(cart==null)return;
+  if(hero.mount==3){
+   for(int j=0;j<12;j++){
+    float dir=hero.yaw+(1+j/2*.14f)*(j%2==0?1:-1);
+    float x=hero.x+1.87f*sinf(dir),z=hero.z+1.87f*cosf(dir);
+    if(b.blocked(x,z,.42f)||b.bridge(x,z)||b.floor(x,z)>.56f||!visible(hero,x,z))continue;
+    cart.x=hero.x;cart.z=hero.z;cart.heading=hero.yaw;cart.live=true;
+    cart=null;hero.riding=false;hero.x=x;hero.z=z;hero.vx=hero.vz=hero.speed=0;
+    interpolate=false;return;
+   }
+   return;
+  }
   Item exit=clear(hero.x,hero.z,7,0);
   for(int i=0;i<12;i++){
    float a=i*.524f+hero.yaw,x=hero.x+2.45f*cosf(a),z=hero.z+2.45f*sinf(a);
@@ -236,7 +263,11 @@ final class Match {
   else if(p.kind==5){if(a.vest)return;a.vest=true;}
   else if(p.kind==8){if(a.shield>0)return;a.shield=30;}
   else if(p.kind==6){if(a.arrows>=48)return;a.arrows=min(48,a.arrows+12);}
-  else {if(a!=hero||b.blocked(p.x,p.z,1.21f)||b.wet(p.x,p.z))return;
+  else {if(a!=hero)return;
+   if(p.rank==3){
+    if(!afloat(p.x,p.z,p.heading))return;
+    a.yaw=yaw=p.heading;
+   }else if(b.blocked(p.x,p.z,1.21f)||b.wet(p.x,p.z))return;
    a.x=p.x;a.z=p.z;a.attack=a.vx=a.vz=0;a.mount=p.rank;a.cancel();a.riding=true;a.low=false;a.jump=a.vy=0;cart=p;}
   if(a==hero&&p.kind!=7)pickups++;
   p.live=false;
@@ -307,6 +338,7 @@ final class Match {
    if(abs(other.x-x)<r&&abs(other.z-z)<r&&other.dist(x,z)<r&&other.dist(x,z)<other.dist(a.x,a.z))return false;
   }
   if(a!=hero&&hero.dist(x,z)<.71f&&hero.dist(x,z)<hero.dist(a.x,a.z))return false;
+  if(a.riding&&a.mount==3)return afloat(x,z,a.yaw);
   float pad=a.riding?(a.mount==1?1.2f:.95f):.38f;
   if(!b.floorStep(a.x,a.z,a.level,x,z,pad))return false;
   if(b.blocked(x,z,pad)||a.riding&&b.wet(x,z))return false;
@@ -329,18 +361,19 @@ final class Match {
   if(m>1){x/=m;z/=m;}
   boolean run=m>.12&&fast&&a.energy>1&&!a.low&&a.heal<=0&&!a.riding;
   a.energy=min(100,max(0,a.energy+dt*(run?-7:6)));
-  float v=(a.riding?(a.mount==1?6:a.mount==2?12:13):run?(a==hero&&!comparison?5.95f:6.75f):a.low?1.85f:(a==hero&&!comparison?3.74f:4.58f))*(b.wet(a.x,a.z)?.52f:1);
+  boolean boat=a.riding&&a.mount==3;
+  float v=boat?8.5f:(a.riding?(a.mount==1?6:a.mount==2?12:13):run?(a==hero&&!comparison?5.95f:6.75f):a.low?1.85f:(a==hero&&!comparison?3.74f:4.58f))*(b.wet(a.x,a.z)?.52f:1);
   if(a.riding&&m>.13f){
    float steer=(float)atan2(x,z)-a.yaw;
    float delta=(float)atan2(sin(steer),cos(steer));
    float oldYaw=a.yaw;
-   a.yaw+=max(-dt*3.8f,min(dt*3.8f,delta));
+   float turn=dt*(boat?1.63f:3.8f);a.yaw+=max(-turn,min(turn,delta));
    if(!fits(a,a.x,a.z))a.yaw=oldYaw;
    v*=.3f+.7f*max(0,cosf(delta));
    x=sinf(a.yaw)*min(1,m);z=cosf(a.yaw)*min(1,m);
   }
   if(a==hero){
-   float ease=1-(float)exp(-dt*(a.riding?7:comparison?(m>.12?13:20):m>.12?10:15));
+   float ease=1-(float)exp(-dt*(boat?2.2f:a.riding?7:comparison?(m>.12?13:20):m>.12?10:15));
    a.vx+=(x*v-a.vx)*ease;a.vz+=(z*v-a.vz)*ease;
    if(m<.01&&length(a.vx,a.vz)<.06f)a.vx=a.vz=0;
    v=max(.001f,length(a.vx,a.vz));x=a.vx/v;z=a.vz/v;

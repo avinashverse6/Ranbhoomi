@@ -11,7 +11,7 @@ public class Round {
    assert local>=3:site+" near "+local;
    Match pace=new Match(b,71,site,79);for(int tick=0;tick<23*60;tick++)pace.tick(1f/60);System.out.println("Site "+site+" alive at 23s "+pace.alive);assert pace.alive>=40;
    for(Match.Unit a:g.units)assert !b.blocked(a.x,a.z,.38f)&&!b.wet(a.x,a.z);
-   for(Match.Item p:g.loot)assert !b.blocked(p.x,p.z,.38f)&&!b.wet(p.x,p.z);
+   for(Match.Item p:g.loot)assert !b.blocked(p.x,p.z,.38f)&&b.wet(p.x,p.z)==(p.kind==7&&p.rank==3);
    Match.Unit h=g.hero;g.take(h,g.nearest(h,2.78f));assert h.weapon==3&&h.other==0;
    h.swap();assert h.weapon==0&&h.other==3;
    h.hp=30;h.remedy();h.leap();g.tick(.02f);assert h.jump>0;

@@ -11,9 +11,9 @@ final class Rig {
  static final String[] pickups={"pickup0","pickup1","pickup2","pickup3"};
  static final String[] alternate={"AltCrescentArc","Cast","AltBellRise","AltBowDraw"};
  static final String[] action={"CrescentArc","ReedReach","BellRise","BowDraw"};
- static final float[] seats={1.618f,2.728f,1.006f};
+ static final float[] seats={1.618f,2.728f,1.006f,.76f};
  static class Draw {
-  int carry;boolean heldArrow,missile,walkLegs;float recoil;String name,clip;float x,y,z,yaw,scale,phase,flash,legs,sx,sz;int item,index;
+  float roll;int carry;boolean heldArrow,missile,walkLegs;float recoil;String name,clip;float x,y,z,yaw,scale,phase,flash,legs,sx,sz;int item,index;
   void animate(String name,float p,int equipped,int slot){clip=name;phase=p;item=equipped;index=slot;}
  }
  final Draw[] list=new Draw[512];int count,quality,tile,style;
@@ -22,13 +22,19 @@ final class Rig {
  float hx,hz,dx,dz,fov,velocityX,velocityZ;
  Rig(){for(int i=0;i<list.length;i++)list[i]=new Draw();}
  Draw add(String name,float x,float y,float z,float yaw,float scale){
-  Draw p=list[count++];p.carry=0;p.legs=-1;p.sx=p.sz=0;p.flash=0;p.heldArrow=false;p.missile=false;p.recoil=0;p.name=name;p.x=x;p.y=y;p.z=z;p.yaw=yaw;p.scale=scale;p.clip=null;p.item=-1;p.index=-1;return p;
+  Draw p=list[count++];p.roll=0;p.carry=0;p.legs=-1;p.sx=p.sz=0;p.flash=0;p.heldArrow=false;p.missile=false;p.recoil=0;p.name=name;p.x=x;p.y=y;p.z=z;p.yaw=yaw;p.scale=scale;p.clip=null;p.item=-1;p.index=-1;return p;
  }
  boolean visible(float x,float z,float range){
   float a=x-hx,b=z-hz,r=a*a+b*b;
   return r<range*range&&(r<100||a*dx+b*dz+7>.39f*sqrt(r));
  }
+ static float bob(float x,float z,float t){return .045f*Match.sinf(t*2.08f+x*.15f+z*.18f);}
  void ride(int k,float x,float y,float z,float yaw,float speed,float clock){
+  if(k==3){
+   Draw hull=add("Skiff",x,bob(x,z,clock),z,yaw,1);
+   hull.roll=1.7f*Match.sinf(1.45f*clock+x*.13f);
+   return;
+  }
   float ahead=k==2?2.8f:0;
   if(k==2)add("Suncrest",x+ahead*Match.sinf(yaw),y,z+ahead*Match.cosf(yaw),yaw+3.141593f,1);
   String clip=speed<.2f?"Rest":k!=1&&speed>7?"Trot":"Walk";
@@ -96,6 +102,7 @@ final class Rig {
     float y=g.b.floor(u.x,u.z)+u.level;
     if(d<22&&!u.riding)f.add("gear8",u.x,y+.045f,u.z,u.yaw,u.riding?2.2f:1);
     if(u.riding){
+     if(u.mount==3)y=bob(u.x,u.z,clock);
      f.ride(u.mount,u.x,y-(u.mount==1&&u.speed>.2f?.03f:0),u.z,u.yaw,u.speed,clock);
      f.list[f.count-1].phase=ridePhase;
     }
@@ -209,7 +216,7 @@ final class Rig {
     int budget=26;
     for(Match.Item it:g.loot)if(it.live&&f.visible(it.x,it.z,it.kind==7?38:22)){
      float floor=g.b.floor(it.x,it.z)+it.level;
-     if(it.kind==7){f.ride(it.rank,it.x,floor,it.z,1.1f,-1,clock);continue;}
+     if(it.kind==7){f.ride(it.rank,it.x,floor,it.z,it.rank==3?it.heading:1.1f,-1,clock);continue;}
      if(h.dist(it.x,it.z)<.62f||budget<=0)continue;
      if(it.kind==8)f.add("Ward",it.x,floor,it.z,it.x+it.z,1);
      else if(it.kind<4&&h.dist(it.x,it.z)<12)f.add(pickups[it.kind],it.x,floor+.025f,it.z,it.x+it.z,1);
@@ -217,7 +224,7 @@ final class Rig {
      budget--;
     }
    }
-   float floor=g.b.floor(h.x,h.z)+h.level+shiftY;ground+=(floor-ground)*(1-(float)exp(-dt*16));
+   float floor=h.riding&&h.mount==3?0:g.b.floor(h.x,h.z)+h.level+shiftY;ground+=(floor-ground)*(1-(float)exp(-dt*16));
    eye+=((h.low?1.12f:h.riding?seats[h.mount]+.7f:1.4f)-eye)*(1-(float)exp(-dt*10));
    float y=max(floor-.16f,ground)+h.jump+shiftJump+eye;
    if(f.camp){

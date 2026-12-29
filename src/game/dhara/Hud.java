@@ -22,7 +22,7 @@ final class Hud extends View {
  boolean relaxed;
  final Match.Item[] choices=new Match.Item[3];
  String pickup(Match.Item p,Match.Unit h){
-  if(p.kind==7)return p.rank==0?"Ride horse":p.rank==1?"Ride elephant":"Drive chariot";
+  if(p.kind==7)return p.rank==0?"Ride horse":p.rank==1?"Ride elephant":p.rank==3?"Board skiff":"Drive chariot";
   String verb=p.kind==h.weapon||p.kind==h.other?"Upgrade ":p.kind<4&&h.other>=0?"Replace with ":"Take ";
   return verb+Match.names[p.kind]+(p.kind<4?" / "+ranks[p.rank]:"");
  }
@@ -433,7 +433,7 @@ final class Hud extends View {
   box(C-124,457,2.48f*h.hp,8,h.hp<30?RED:MINT);box(C-124,468,2.48f*h.energy,5,GOLD);
   if(h.heal>0||!h.bare&&h.weapon==3&&h.arrows==0||h.riding){
    box(C-113,392,226,28,INK);
-   label(h.heal>0?"Healing":h.riding?(h.mount!=2?"Drag stick to drive":g.recharge>0?"Pulse   "+(int)ceil(g.recharge)+" s":h.energy<22?"Recovering":"Steer   /   Pulse"):"No arrows  /  Swap weapon",C,406,13,GOLD);
+   label(h.heal>0?"Healing":h.riding?(h.mount==3?"Steer  /  Exit to wade":h.mount!=2?"Drag stick to drive":g.recharge>0?"Pulse   "+(int)ceil(g.recharge)+" s":h.energy<22?"Recovering":"Steer   /   Pulse"):"No arrows  /  Swap weapon",C,406,13,GOLD);
   }
   if(g.fire||h.delay>0){
    box(C-38,288,76,4,INK);box(C-38,288,76*(1-min(1,h.delay/h.recovery())),4,GOLD);

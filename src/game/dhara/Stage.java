@@ -551,6 +551,7 @@ final class Stage implements GLSurfaceView.Renderer {
   if(d!=null){
    Matrix.translateM(model,0,d.x,d.y,-d.z);Matrix.rotateM(model,0,-d.yaw*57.29578f,0,1,0);Matrix.scaleM(model,0,d.scale,d.scale,d.scale);
    if(d.name.equals("shade")){model[1]=d.sx;model[9]=d.sz;}
+   if(d.roll!=0)Matrix.rotateM(model,0,d.roll,0,0,1);
    if(d.carry!=0)Matrix.rotateM(model,0,22*d.carry,0,0,1);
    if(d.missile)Matrix.rotateM(model,0,-90+27*(1-2*d.phase),1,0,0);
    if(d.index>=0&&d.flash>0){

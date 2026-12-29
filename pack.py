@@ -664,3 +664,37 @@ def suncrest():
   quad(tip(i,-.03,.032),tip(i+1,-.03,.032),tip(i+1,-.74,.003),tip(i,-.74,.003),(255,196,76))
  save('Glint',None)
 suncrest()
+
+def skiff():
+ # Double-ended valley ferry with a flared prow, inset gunwales and slatted deck.
+ m=Model();points=[];uv=[];tint=[]
+ def strip(a,b,c,d,col):
+  span=np.linalg.norm(np.subtract(a,d))
+  for i,v in enumerate((a,b,c,a,c,d)):
+   points.append(v);tint.append(col)
+   uv.append((span*(i in (2,4,5)),.19*(i in (1,2,4))))
+ def section(t,u,h):
+  line=max(0,1-abs(t)**2.75)
+  return (.73*u*(.07+.93*line**.73),h+.23*t*t+.17*max(0,-t)**5,2.04*t)
+ dark=(97,70,46);wood=(241,208,158);gold=(255,199,108);blue=(85,149,152)
+ profile=[(0,-.31),(.61,-.15),(.91,.10),(1,.29),(1,.37),(.93,.37),(.88,.10),(.5,.055),(0,.055)]
+ for side in (-1,1):
+  for j in range(24):
+   a=j/12-1;b=(j+1)/12-1
+   for k,col in enumerate((dark,wood,blue,gold,wood,dark,wood,wood)):
+    u,h=profile[k];v,l=profile[k+1]
+    strip(section(a,u*side,h),section(a,v*side,l),section(b,v*side,l),section(b,u*side,h),col)
+   for k in (0,1,2):
+    h=.085+k*.065
+    strip(section(a,.96*side,h),section(a,.99*side,h+.01),section(b,.99*side,h+.01),section(b,.96*side,h),dark)
+ for j in range(-9,10):
+  z=j*.094
+  strip(section(z,-.83,.108),section(z,.83,.108),section(z+.09,.83,.108),section(z+.09,-.83,.108),wood if j%2 else (208,172,128))
+ for z in (-.62,0,.6):
+  for k in range(3):
+   a=z-.06+.04*k;b=a+.038
+   strip(section(a,-.96,.39),section(a,.96,.39),section(b,.96,.39),section(b,-.96,.39),gold if k==1 else wood)
+   for s in (-.73,.73):
+    strip(section(a,s,.11),section(a,s,.39),section(b,s,.39),section(b,s,.11),dark)
+ m.mesh(points,tint,None,uv,'wood_table_001.jpg');m.save('Skiff')
+skiff()

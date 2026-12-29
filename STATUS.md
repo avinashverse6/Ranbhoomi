@@ -150,3 +150,16 @@ Sampled max PSS 107392→92117 KiB, chunk p99 1037→657 ms, integration p99 0.0
 Verified 12,000 spatial lookup comparisons, 60 seeded 80-person outcomes (25 wins, 35 losses, 1783 bot eliminations), Android traversal, rides, interaction and restart. Original delivered certificate 2f959ea37a6bdc7dc15f4bd3bbc031e8570c2188beedda233fc9af570f8228b8 differs from f5968c2f64f0e72ed6099397974f1f9b4e24382c67ef5f173b274049870d3be1. Android rejected replacement and retained the preference. Original runner key unavailable. Block distribution pending authorized signing plan. No device data change.
 
 Open gates include physical sustained pacing and 30-minute stability, ARM memory pressure, remaining building pop-in, tree LOD transitions, compressed texture variants, full material coverage, foot contacts and carried gear clearance through all stances. LAN remains separate until offline acceptance.
+
+## Missing-cell continuity trial 4fe1fb7 — internal only
+
+[Android run 52618050813](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52618050813) passed. Control is now the exact 442bb6e checkpoint. Preserve it as preferred fallback. The loader previously had terrain elevation only when a tile was absent. Reuse its missing tile list and resident atlases for original architectural faces, fort masonry and 3 textured quads per crown. 496 indexed ranges occupy 5,969,650 bytes on disk, shaded only for absent cells. No collision changes. This bridges the wait without speeding decode.
+
+Compare 442bb6e artifact 18182836793 coverTest.png with 18188905454 coverTest.png and redraw.png. At the same forced gap the previously invisible stone wall is present. Trim, banners, small props and detailed ground still change on arrival. The first draft skipped the separate fort material. The indoor recording was isolated after a prior AVD restart. The final run passed 60 seeded matches (25 wins, 35 losses), controls, traversal, rides and restart. The emulator retained the preference after rejecting the mismatched signature. No upgrade route yet.
+
+Same-run Android software diagnostics, control → trial
+
+- Moving SurfaceFlinger histogram 10.772 → 11.332 Hz, p50/95/99 bins 86/142/200 → 86/146/250 ms.
+- Town presented 12.26 → 13.12 Hz, p95 185.20 → 153.43 ms. Orchard 11.79 → 11.79 Hz, p95 187.62 → 147.50 ms.
+- Sampled maximum PSS 85,254 → 83,292 KiB. Integration p99 0.079 → 0.146 ms, one >8 ms in each. Chunk p99 1,022 → 1,243 ms over 50/51 events, effectively the maximum. Last incomplete orchard cell 1.247 → 1.531 s after the cut.
+- Do not accept as a speed improvement. Check whether cold fallback draws delay worker progress on physical GPU. Next compare narrower visibility ranges for proxy parts and instrument queue vs transfer waits. No proof that every crown transition is seamless. Full material coverage, motion overlap, phone pacing, soak and signing remain open. LAN isolated.

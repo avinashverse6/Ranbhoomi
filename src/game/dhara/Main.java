@@ -67,7 +67,7 @@ public final class Main extends Activity implements Choreographer.FrameCallback 
   if(trial!=null&&hud.page==Hud.PLAY){
    game.accum+=dt;
    while(game.accum>=1f/60){trial.tick(game);game.accum-=1f/60;}
-   if(game.time>=19)trial.finish(true);
+   if(game.time>=36)trial.finish(true);
   }else if(hud.page==Hud.PLAY){
    float before=game.feedback,level=game.hero.level;int prior=game.flight;
    steps=game.advance(elapsed,profile&&probe>=3&&probe<19);

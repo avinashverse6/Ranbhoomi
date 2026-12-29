@@ -10,7 +10,7 @@ permissions:
 jobs:
   render:
     runs-on: ubuntu-24.04
-    timeout-minutes: 32
+    timeout-minutes: 38
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -46,6 +46,7 @@ jobs:
       - name: Rebuild the pinned control for the continuous movement comparison
         run: |
           cd out/baseline
+          python3 "$GITHUB_WORKSPACE/control_trace.py"
           "$GITHUB_WORKSPACE/out/venv/bin/python" pack.py
           "$GITHUB_WORKSPACE/out/venv/bin/python" mobile.py
           python3 "$GITHUB_WORKSPACE/street.py"

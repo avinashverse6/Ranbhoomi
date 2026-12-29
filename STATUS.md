@@ -1,0 +1,19 @@
+# Internal offline acceptance
+
+Delivery held. Preserve the signed 0.11 fallback at 002dced and the LAN experiment separately.
+
+## Phase 0
+
+- 863c332 emulator run 52484930052 passed. Landing with 80 alive, upstairs, match and restart exercised. Compared with pinned 0.11, the stair capture now includes the head. The outdoor camera still shows much of the legs. The aerial horizon remains too foggy. The changed camera and pace confound throughput comparison.
+- On that run SwANGLE district histogram p95 moved from 150 to 122 ms, orchard from 114 to 122 ms. Post-route PSS was 61,060 versus 64,129 KiB. The opt-in EGL timestamp benchmark reported 17.43 displays/s moving and 33.20 in the crowd scene. Physical performance unknown.
+- visibility.py replays the 0.11 near list on surveyed placements. At a synthetic oscillating corner, 13 candidate strip changes became zero. In 41 town samples, 209 near candidates within 20 m were excluded. Neither is a count of missing GPU frames. Recheck after budget separation.
+- The paired rail is an isolated camera diagnostic through the in-app benchmark. Six segments of six seconds each include relocation transients. The benchmark does not simulate a whole match. Compare present gaps separately from GL callbacks. Average the worst 1% of intervals before inversion. Strict p95 below 33 ms is more demanding than a 30 Hz schedule. Sample PSS once per segment to avoid per-frame binder work. Texture and geometry counters measure resident payload, excluding driver overhead, pending transfers, render targets and native heap. GPU queries and physical soak pending.
+- Profile intents are emulator-only. The opt-in benchmark and report UI are available independently. Sources include [Android frame pacing](https://developer.android.com/games/sdk/frame-pacing), [EGL timestamps](https://registry.khronos.org/EGL/extensions/ANDROID/EGL_ANDROID_get_frame_timestamps.txt), [Android sharing](https://developer.android.com/training/sharing/send).
+
+## Next gates
+
+1. Measure per-category visibility, directional warm cells, memory pressure and context recovery. Check near overlays, distant cards and staged upload deadlines without reducing resolution.
+2. Apply the six feature gates in QUALITY.md and retain only measured, compatible effects.
+3. Validate gait, ground contacts, camera and controls in normal and low cadence replays.
+4. Review landing coverage, action variants, gear overlap, full match, mounts and environmental interaction. Fort, river and boat work remains open.
+5. Keep LAN isolated until offline acceptance. No assumptions about signing continuity. Compare the delivered package certificate before any upgrade trial. Never modify a private signing key.

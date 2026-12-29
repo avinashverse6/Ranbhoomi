@@ -118,13 +118,13 @@ final class Stage implements GLSurfaceView.Renderer {
  Program opaque,basic,actor,land,active,grouped,earth,water,halo,stone;
  static final String[] scans={"grass_ground","brown_mud_03","grass_path_2","rocky_terrain_02","ganges_river_pebbles"};
  static final class Clip {int frames;float[] keys;}
- static final class Image {int id,refs;}
+ static final class Image {int id,refs;long payload;}
  static final class Transfer {ByteBuffer bytes;int w,h,id,row,level,levels;}
  Mesh pending;
  int uploadBytes;
  static final class Part {int vao,kind,flag,count,vbo,ibo,vertexOffset,indexOffset;float[] box=new float[6];String texture;ByteBuffer vertices,indices;}
  static final class Mesh {
-  long fence,waitingSince;int polls;boolean staged,compact;int token;String name;int bones,part,vertexBuffer,indexBuffer;ByteBuffer vertexData,indexData;Part[] parts;final HashMap<String,Clip> clips=new HashMap<>();
+  long requested,payload,fence,waitingSince;int polls;boolean staged,compact;int token;String name;int bones,part,vertexBuffer,indexBuffer;ByteBuffer vertexData,indexData;Part[] parts;final HashMap<String,Clip> clips=new HashMap<>();
   final HashSet<String> masks=new HashSet<>();final LinkedHashMap<String,Transfer> images=new LinkedHashMap<>();
  }
  final Map<String,Image> images=new HashMap<>();
@@ -181,6 +181,7 @@ final class Stage implements GLSurfaceView.Renderer {
   int vertexBytes=0,indexBytes=0;
   for(int i=0;i<m.parts.length;i++){
    Part p=m.parts[i]=new Part();p.kind=b.getInt();p.flag=b.getInt();int size=b.getInt();p.count=b.getInt();p.texture=string(b);for(int j=0;j<6;j++)p.box[j]=b.getFloat();
+   m.payload+=(long)size*(cell?32:m.bones>0?80:48)+(long)p.count*(cell?2:4);
    if(cell){
     if(m.bones!=0)throw new IllegalStateException(n);
     p.vertexOffset=b.position();b.position(b.position()+size*32);
@@ -208,14 +209,14 @@ final class Stage implements GLSurfaceView.Renderer {
  Mesh want(String name){
   Mesh m=meshes.get(name);if(m!=null)return m;
   if(loading.size()<10&&loading.add(name)){
-   int token=generation;
+   int token=generation;long requested=System.nanoTime();
    TransferContext worker=transfer;
    // A pickup or ride entering the view can block the same queue as terrain.
    // Keep startup on the existing path. No speculative global loading.
    boolean async=!localOnly&&ready!=null&&!name.equals("ground")&&!name.equals("dawn");
    io.execute(()->{
     try{if(token!=generation)return;Mesh value=read(name);
-     value.token=token;
+     value.token=token;value.requested=requested;
      if(token==generation&&async&&!localOnly&&worker.bind())stageBuffers(value);
      if(token==generation)queued.put(value);
     }catch(InterruptedException ignored){Thread.currentThread().interrupt();}
@@ -313,7 +314,9 @@ final class Stage implements GLSurfaceView.Renderer {
     if(t.row==t.h){t.w=Math.max(1,t.w/2);t.h=Math.max(1,t.h/2);t.level++;t.row=0;}
     if(budget(start))return false;
    }
-   Image image=new Image();image.id=t.id;images.put(key,image);known.add(key);it.remove();
+   Image image=new Image();image.id=t.id;
+   for(int l=0;l<t.levels;l++)image.payload+=4L*Math.max(1,t.w>>l)*Math.max(1,t.h>>l);
+   residentTextures+=image.payload;images.put(key,image);known.add(key);it.remove();
   }
   if(m.vertexData!=null){
    uploadBytes+=m.vertexData.remaining();m.vertexBuffer=buffer(GL_ARRAY_BUFFER,m.vertexData);m.vertexData=null;
@@ -336,10 +339,13 @@ final class Stage implements GLSurfaceView.Renderer {
    }
    if(budget(start))return false;
   }
+  if(m.compact)maxChunk=Math.max(maxChunk,System.nanoTime()-m.requested);
+  residentGeometry+=m.payload;
   meshes.put(m.name,m);loading.remove(m.name);return true;
  }
  final int[] vaoScratch=new int[1];
  void drop(Mesh m){
+  residentGeometry-=m.payload;
   for(Part p:m.parts)if(p.vao!=0){
    vaoScratch[0]=p.vao;glDeleteVertexArrays(1,vaoScratch,0);
   }
@@ -347,7 +353,7 @@ final class Stage implements GLSurfaceView.Renderer {
   for(Part p:m.parts){
    Image t=images.get(p.texture);
    if(--t.refs==0&&p.kind==2){
-    glDeleteTextures(1,new int[]{t.id},0);images.remove(p.texture);known.remove(p.texture);
+    glDeleteTextures(1,new int[]{t.id},0);residentTextures-=t.payload;images.remove(p.texture);known.remove(p.texture);
    }
   }
  }
@@ -356,7 +362,7 @@ final class Stage implements GLSurfaceView.Renderer {
   TransferContext old=transfer;
   if(old!=null)io.execute(old::close);
   transfer=new TransferContext();
-  backdrop=0;copyProgram=0;cacheValid=false;generation++;pending=null;known.clear();queued.clear();loading.clear();images.clear();meshes.clear();ready=null;active=null;
+  residentTextures=residentGeometry=0;backdrop=0;copyProgram=0;cacheValid=false;generation++;pending=null;known.clear();queued.clear();loading.clear();images.clear();meshes.clear();ready=null;active=null;
   earth=water=stone=null;
   halo=new Program(false,false,false,false,HALO);
   grouped=new Program(false,false,false,true);
@@ -545,6 +551,7 @@ final class Stage implements GLSurfaceView.Renderer {
   Matrix.scaleM(placements,k,d.scale,d.scale,d.scale);
  }
  int previousTile=-1,stripX,stripZ,missingFrames;
+ long residentTextures,residentGeometry,maxChunk;
  long stamp,prev,peak;int frames,warm;
  final Mesh[] region=new Mesh[9];
  public void onDrawFrame(GL10 unused){
@@ -559,7 +566,8 @@ final class Stage implements GLSurfaceView.Renderer {
   if(restarted){warm=frames=0;stamp=0;restarted=false;}
   long start=System.nanoTime();dt=Math.min(.15f,(start-prev)*1e-9f);prev=start;
   draws=triangles=0;active=null;
-  long cpu=app.profile?android.os.Debug.threadCpuTimeNanos():0;
+  maxChunk=0;int shown=0,rejected=0;
+  long cpu=app.profile||run!=null?android.os.Debug.threadCpuTimeNanos():0;
   uploadBytes=0;
   for(int i=0;i<8;i++){
    if(pending==null)pending=queued.poll();
@@ -703,7 +711,7 @@ final class Stage implements GLSurfaceView.Renderer {
   Arrays.fill(groupedAt,0,f.count,false);
   for(int i=0;i<f.count;i++){
    Rig.Draw d=f.list[i];Mesh m=meshes.get(d.name);
-   if(groupedAt[i]||hidden(d))continue;
+   if(groupedAt[i])continue;if(hidden(d)){rejected++;continue;}
    if(d.name.startsWith("Far"))farCount++;
    copies=1;
    if((f.quality>=1||probe==11)&&m!=null&&d.name.startsWith("prop")){
@@ -716,7 +724,7 @@ final class Stage implements GLSurfaceView.Renderer {
     }
    }
    if((probe==1||probe==8)&&d.clip!=null||probe==2&&d.clip==null)continue;
-   if(m!=null)draw(m,d,false);
+   if(m!=null){shown+=copies;draw(m,d,false);}
    copies=1;
   }
   copies=1;glBindVertexArray(0);
@@ -724,6 +732,7 @@ final class Stage implements GLSurfaceView.Renderer {
    staticNs+=objects-scenery;actorsNs+=System.nanoTime()-objects;
    cpuNs+=android.os.Debug.threadCpuTimeNanos()-cpu;batches+=draws;faces+=triangles;
   }
+  if(run!=null)run.record(android.os.Debug.threadCpuTimeNanos()-cpu,System.nanoTime()-start,afterUpload-start,draws,triangles,shown,rejected,residentTextures,residentGeometry,maxChunk);
   submitNs+=System.nanoTime()-start;
   if(ok){
    ready=f.source;

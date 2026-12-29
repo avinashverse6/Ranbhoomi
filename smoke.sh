@@ -54,6 +54,17 @@ for version in control Dhara;do
  python3 frames.py out/$version-moving.txt
  adb shell am force-stop game.dhara
  if [ "$version" = flat ];then adb shell pm clear game.dhara;continue;fi
+ # Fixed benchmark through the same in-game button on both builds.
+ adb shell pm clear game.dhara
+ adb logcat -c
+ adb shell am start -W -n game.dhara/.Main --ez profile true
+ for j in {1..45};do if adb logcat -d -s Dhara|grep FRAME_OK;then break;fi;sleep 1;done
+ adb shell input tap 104 485
+ for j in {1..90};do if adb logcat -d -s Dhara|grep TRIAL_DONE;then break;fi;sleep 1;done
+ adb logcat -d -s Dhara >out/$version-rail.txt
+ grep TRIAL_FILE_OK out/$version-rail.txt
+ python3 rail.py out/$version-rail.txt
+ adb shell am force-stop game.dhara
  # Repeat with the same menu selections at Orchards. These taps are on
  # the launcher's normal site selector in both versions.
  adb shell pm clear game.dhara

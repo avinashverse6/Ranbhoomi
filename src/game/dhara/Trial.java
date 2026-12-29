@@ -8,27 +8,35 @@ final class Trial {
  final Main app;
  volatile int phase;
  int n;long pssA,pssB;boolean supported,opened;
- final long[] callback=new long[4096],ids=new long[4096],present=new long[4096];
- final int[] route=new int[4096];
+ final long[] callback=new long[8192],ids=new long[8192],present=new long[8192];
+ final int[] route=new int[8192];
  String caps;
  Trial(Main a){app=a;}
  void start(){
   app.game=new Match(app.basin,71,0,79);app.hud.enter(Hud.LOAD);
+  app.game.comparison=true;
   app.trial=this;app.due=0;
  }
+ static final String[] zones={"Town","Orchard","Field","Pass","River","Crowd"};
+ static final float[] east={-350,425,-136,371,-63,-136},north={-186,196,24,653,-82,24};
+ final long[] pss=new long[6];
+ final long[] samples=new long[8192*10];
+ int ticks;
  void tick(Match g){
-  float t=g.time;
-  if(t<9){
-   if(t>=2){phase=1;g.moveX=.29f;g.moveZ=.94f;}
-  }else{
-   if(phase==1){
-    phase=2;g.hero.x=-136;g.hero.z=24;g.yaw=0;g.pitch=.13f;g.moveX=g.moveZ=0;
-    pssA=android.os.Debug.getPss();
-   }
-   if(t>=11&&phase==2)phase=3;
-   if(t>=18&&phase==3){phase=4;pssB=android.os.Debug.getPss();}
-  }
-  g.hero.hp=100;g.tick(1f/60);
+  // A camera rail for residency tests, independent of collision and user controls.
+  int segment=Math.min(5,ticks/360),i=ticks%360;
+  if(i==70)pss[segment]=android.os.Debug.getPss();
+  phase=segment+1;
+  float delta=segment==5?0:i*.09f;
+  g.hero.x=east[segment]+delta;g.hero.z=north[segment]+delta;
+  g.yaw=segment==5?0:.7853982f;g.pitch=.13f;
+  g.hero.hp=100;g.time=++ticks/60f;
+ }
+ void record(long cpu,long wall,long upload,int calls,int triangles,int shown,int rejected,long tex,long geo,long chunk){
+  if(n<1||n>ids.length)return;
+  int base=10*(n-1);
+  samples[base+0]=cpu;samples[base+1]=wall;samples[base+2]=upload;samples[base+3]=calls;samples[base+4]=triangles;
+  samples[base+5]=shown;samples[base+6]=rejected;samples[base+7]=tex;samples[base+8]=geo;samples[base+9]=chunk;
  }
  void frame(Stage s){
   if(!opened){
@@ -49,7 +57,10 @@ final class Trial {
   }
   if(k<2)return "unavailable";
   Arrays.sort(gap,0,k);
-  return String.format(java.util.Locale.ROOT,"%d frames %.2f/s gaps %.1f/%.1f/%.1f ms",k+1,k*1e9/(last-first),gap[(k-1)/2]/1e6,gap[(int)Math.ceil(k*.95)-1]/1e6,gap[(int)Math.ceil(k*.99)-1]/1e6);
+  int tail=(k+99)/100,slow=0;long sum=0;
+  for(int i=0;i<k;i++){if(i>=k-tail)sum+=gap[i];if(gap[i]>50000000L)slow++;}
+  long p95=gap[(int)Math.ceil(k*.95)-1];
+  return String.format(java.util.Locale.ROOT,"%d frames %.2f/s 1%%low %.2f/s gaps %.1f/%.1f/%.1f ms >50ms %d strict<33ms %s",k+1,k*1e9/(last-first),tail*1e9/sum,gap[(k-1)/2]/1e6,p95/1e6,gap[(int)Math.ceil(k*.99)-1]/1e6,slow,p95<33000000L);
  }
  void finish(boolean show){
   app.trial=null;app.hud.camp();
@@ -60,11 +71,21 @@ final class Trial {
    }
    if(!show)return;
 
-   String summary=caps+"\nPSS snapshots KiB "+pssA+" / "+pssB+"\nGaps p50/p95/p99";
-   for(int p:new int[]{1,3})summary+=(p==1?"\nMove":"\nCrowd")+" displayed "+stats(p,present)+"\nGL callbacks "+stats(p,callback);
-   StringBuilder b=new StringBuilder(summary).append("\nphase,callback_ns,frame_id,present_ns (0 missing)\n");
-   for(int i=0;i<n;i++)b.append(route[i]).append(',').append(callback[i]).append(',').append(ids[i]).append(',').append(present[i]).append('\n');
+   String summary=caps+"\nPSS snapshots KiB "+Arrays.toString(pss)+"\nGaps p50/p95/p99. Callbacks are proxies. GPU time unavailable.";
+   for(int p=1;p<=6;p++)summary+="\n"+zones[p-1]+" displayed "+stats(p,present)+"\nGL callbacks "+stats(p,callback);
+   StringBuilder b=new StringBuilder(summary).append("\nphase,callback_ns,frame_id,present_ns_zero_missing,render_thread_cpu_ns,render_wall_ns,upload_ns,draws,triangles,shown_instances,rejected_instances,texture_payload_bytes,geometry_payload_bytes,max_chunk_request_to_resident_ns\n");
+   for(int i=0;i<n;i++){
+    b.append(route[i]).append(',').append(callback[i]).append(',').append(ids[i]).append(',').append(present[i]);
+    for(int j=0;j<10;j++)b.append(',').append(samples[10*i+j]);b.append('\n');
+   }
    String title=summary;
+   if(app.profile){
+    for(int i=0;i<n;i++){
+     StringBuilder line=new StringBuilder("RAIL ").append(route[i]).append(',').append(callback[i]).append(',').append(present[i]);
+     for(int j=0;j<10;j++)line.append(',').append(samples[10*i+j]);
+     android.util.Log.i("Dhara",line.toString());
+    }
+   }
    // Keep one private offline record. Never back it up or upload it.
    try{
     byte[] raw=b.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
@@ -83,7 +104,7 @@ final class Trial {
   });
  }
  static void showReport(Main app,String title){
-    new AlertDialog.Builder(app).setTitle("Valley benchmark").setMessage(title).setNegativeButton("Close",null).setPositiveButton("Save report",(d,w)->app.startActivityForResult(new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT).setType("text/plain").putExtra(android.content.Intent.EXTRA_TITLE,"Valley-report.txt"),41)).show();
+    new AlertDialog.Builder(app).setTitle("Valley benchmark").setMessage(title).setNeutralButton("Share summary",(d,w)->app.startActivity(android.content.Intent.createChooser(new android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT,title),"Share benchmark"))).setNegativeButton("Close",null).setPositiveButton("Save report",(d,w)->app.startActivityForResult(new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT).setType("text/plain").putExtra(android.content.Intent.EXTRA_TITLE,"Valley-report.txt"),41)).show();
  }
  static void reopen(Main app){
   new Thread(()->{

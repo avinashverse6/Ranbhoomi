@@ -70,7 +70,7 @@ final class Stage implements GLSurfaceView.Renderer {
   "float f0=.04+.96*pow(clamp(1.-dot(viewDir,halfDir),0.,1.),5.);"+
   "lightTerms=vec2(nh*nh,f0*nl/(12.56637*mix(nv,1.,.36)*mix(nl,1.,.36)));"+
   "color.rgb=mix(color.rgb,vec3(dot(color.rgb,vec3(.21,.72,.07))),.045);";
- Optics optics; Program reflected; boolean reflecting,mirrorActive;
+ Optics optics; Program reflected,river; boolean reflecting,mirrorActive;
  static final String REFLECT="void main(){if(world.y<.02)discard;result=vec4(mix(texture(tex,st).rgb*color.rgb,vec3(.76,.82,.86),fog),1.);}";
  static final String HALO=
   "uniform float radiance;void main(){float a=texture(tex,vec2(mix(.015,.985,st.x),.5)).r;result=vec4(vec3(1.,.64,.18)*radiance,a*(1.-fog)*.72);}";
@@ -88,9 +88,17 @@ final class Stage implements GLSurfaceView.Renderer {
   "float spec=q*f*nl/(12.56637*b*b*mix(nv,1.,k)*mix(nl,1.,k));"+
   "vec3 lit=decodeSRGB(albedo)*color.rgb*color.rgb*mix(.63,1.,a.b)*(1.+.65*(nl-max(0.,dot(N,L))));"+
   "result=vec4(mix(encodeSRGB(lit+min(spec,.08)),vec3(.76,.82,.86),fog),1.);}";
+ static final String RIVER=
+  "uniform highp vec3 eye;void main(){vec3 delta=eye-world;float d=max(.1,length(delta));vec3 v=delta/d;"+
+  "vec3 wave=texture(tex,world.xz/13.).rgb-.5;float tilt=dot(wave.rg,v.zx);"+
+  "float f=1.-clamp(v.y+.19*tilt,0.,1.);f*=f;f*=f;"+
+  "vec3 a=mix(vec3(.13,.325,.31),vec3(.24,.48,.475),.44+wave.b*.57+tilt*.55);"+
+  "vec3 sky=vec3(.69,.79,.84)+wave.r*.19;"+
+  "vec3 c=mix(a,sky,.07+.79*f)+.14*smoothstep(.18,.37,tilt);"+
+  "result=vec4(mix(c,vec3(.76,.82,.86),smoothstep(38.,92.,d)),1.);}";
  static final String WATER="uniform sampler2D mirrored;uniform vec2 pixelScale;"+
   "uniform highp vec3 eye;void main(){vec3 v=normalize(eye-world);"+
-  "float swell=.024*sin(world.x*1.7+world.z*3.1+sin(world.x*2.))+.015*sin(world.z*8.-world.x*4.);"+
+  "vec3 wave=texture(tex,world.xz/13.).rgb-.5;float swell=.21*dot(wave.rg,v.zx);"+
   "float f=pow(1.-clamp(v.y+swell,0.,1.),4.);"+
   "vec3 c=mix(vec3(.115,.35,.372),vec3(.70,.79,.84),.12+.73*f);"+
   // Intersect the reflected view with a simplified vertical bridge elevation.
@@ -103,7 +111,7 @@ final class Stage implements GLSurfaceView.Renderer {
   "float rail=1.-smoothstep(.065,.20,abs(height-3.6));"+
   "float shape=span*max(deck,max(posts,rail))*step(0.,distance)*step(.02,side*v.z);"+
   "if(pixelScale.x>0.){vec2 uv=gl_FragCoord.xy*pixelScale;c=mix(c,texture(mirrored,uv+vec2(.06,.13)*swell).rgb,.18+.65*f);}else c=mix(c,vec3(.15,.18,.18),shape*(.25+.5*f));"+
-  "result=vec4(mix(c,vec3(.76,.82,.86),fog),1.);}";
+  "c+=wave.b*.054+.095*smoothstep(.035,.082,swell);result=vec4(mix(c,vec3(.76,.82,.86),smoothstep(38.,92.,length(eye-world))),1.);}";
  final float[] inverseCamera=new float[16];
  final class Program{
   int id,matrix,projection,kind,dye,coast,tile,eye;
@@ -422,7 +430,7 @@ final class Stage implements GLSurfaceView.Renderer {
   }
  }
  public void onSurfaceCreated(GL10 gl,EGLConfig cfg){
-  optics=new Optics(this);reflected=null;
+  river=new Program(false,false,false,false,RIVER);optics=new Optics(this);reflected=null;
   if(stopped)return;
   TransferContext old=transfer;
   if(old!=null)io.execute(old::close);
@@ -576,8 +584,8 @@ final class Stage implements GLSurfaceView.Renderer {
     if(!rackReady)return;
     System.arraycopy(rack,0,model,0,16);
     boolean bow=d.name.equals("gear3"),bell=d.name.equals("gear2");
-    Matrix.translateM(model,0,-.185f*d.carry,bow?1.17f:.96f,-.247f);
-    Matrix.rotateM(model,0,(bow?12:bell?16:10)*d.carry,0,0,1);
+    Matrix.translateM(model,0,-.164f*d.carry,bow?1.17f:.96f,-.225f);
+    Matrix.rotateM(model,0,(bow?10:bell?13:5)*d.carry,0,0,1);
     if(bow&&d.carry>0)Matrix.rotateM(model,0,180,0,1,0);
    }
    if(d.missile)Matrix.rotateM(model,0,-90+27*(1-2*d.phase),1,0,0);
@@ -594,7 +602,7 @@ final class Stage implements GLSurfaceView.Renderer {
    if(heroPass==1&&p.kind!=0||heroPass==2&&p.kind==0)continue;
    boolean premium=current.surfaces;
    if(reflecting&&p.kind!=0&&p.kind!=9)continue;
-   Program use=reflecting?reflected:p.kind==9?(premium&&images.containsKey("fortSurface")?stone:opaque):p.kind==8?halo:p.kind==7&&premium&&app.probe!=16?water:p.kind==2&&premium?earth:copies>1?grouped:m.bones>0?(p.kind==0?skinSolid:actor):p.kind==2?land:p.kind==0?opaque:basic;
+   Program use=reflecting?reflected:p.kind==9?(premium&&images.containsKey("fortSurface")?stone:opaque):p.kind==8?halo:p.kind==7&&premium&&app.probe!=16?water:p.kind==7&&app.probe!=16?river:p.kind==2&&premium?earth:copies>1?grouped:m.bones>0?(p.kind==0?skinSolid:actor):p.kind==2?land:p.kind==0?opaque:basic;
    if(use!=active){
     glUseProgram(use.id);active=use;glUniformMatrix4fv(use.projection,1,false,vp,0);
     if(use==water)glUniform2f(use.loc("pixelScale"),mirrorActive?1f/width:0,1f/height);
@@ -746,6 +754,8 @@ final class Stage implements GLSurfaceView.Renderer {
   if(f.surfaces&&images.containsKey("fortSurface")){glActiveTexture(GL_TEXTURE6);glBindTexture(GL_TEXTURE_2D,images.get("fortSurface").id);}
   glActiveTexture(GL_TEXTURE0);
   Matrix.perspectiveM(projection,0,f.fov,aspect,.09f,96);
+  // Camera inverse translation only, valid for an orthonormal look-at view.
+  for(int i=0;i<3;i++)inverseCamera[12+i]=-(f.view[i*4]*f.view[12]+f.view[i*4+1]*f.view[13]+f.view[i*4+2]*f.view[14]);
   if(f.surfaces){
    if(earth==null){
     stone=new Program(false,false,false,false,STONE);
@@ -768,7 +778,9 @@ final class Stage implements GLSurfaceView.Renderer {
     reflecting=false;active=null;optics.texture(7,4);glActiveTexture(GL_TEXTURE0);
    }
   }
-  if(fx)optics.target(0);
+  boolean composite=fx&&optics.enabled!=Optics.MIRROR;
+  if(composite)optics.target(0);
+  else if(mirrorActive){glBindFramebuffer(GL_FRAMEBUFFER,0);glViewport(0,0,width,height);}
   boolean same=!fx&&ok&&lastSurface==f.surfaces&&cachedTile==f.tile&&lastFov==f.fov&&Arrays.equals(lastView,f.view);
   if(!same){
    cacheValid=false;still=0;lastSurface=f.surfaces;cachedTile=f.tile;lastFov=f.fov;
@@ -843,7 +855,7 @@ final class Stage implements GLSurfaceView.Renderer {
    if(m!=null){shown+=copies;draw(m,d,false);}
    copies=1;
   }
-  copies=1;glBindVertexArray(0);if(fx)optics.resolve();
+  copies=1;glBindVertexArray(0);if(composite)optics.resolve();
   if(app.profile){
    staticNs+=objects-scenery;actorsNs+=System.nanoTime()-objects;
    cpuNs+=android.os.Debug.threadCpuTimeNanos()-cpu;batches+=draws;faces+=triangles;

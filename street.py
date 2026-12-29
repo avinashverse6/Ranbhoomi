@@ -24,10 +24,10 @@ p.write_text(s.replace(key,'''    if(ward>0&&ward!=4){
      match.yaw=(float)Math.atan2(side*f.s-.24f*f.c,-side*f.c-.24f*f.s);
      match.pitch=-.11f;
      if(ward==12){
-      double az=Math.toRadians(55);
-      match.hero.x=-543+82*(float)Math.cos(az);
-      match.hero.z=421+82*(float)Math.sin(az);
-      match.yaw=(float)(-Math.PI*.5-az);match.pitch=-.23f;
+      double az=Math.toRadians(255);
+      match.hero.x=-543+92*(float)Math.cos(az);
+      match.hero.z=421+92*(float)Math.sin(az);
+      match.yaw=(float)(-Math.PI*.5-az);match.pitch=-.165f;
      }
      if(ward==11){
       match.hero.x=488;match.hero.z=257;match.yaw=-1.95f;match.pitch=.22f;

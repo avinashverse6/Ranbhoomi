@@ -540,7 +540,25 @@ def sleeve():
    verts.append([w*cos(t)+max(0,y-.32)**2*.47,y,.68*w*sin(t)]);rgb.append(c)
    if k:
     a=k+j;b=k+(j+1)%10;idx.extend([a-10,a,b,b,b-10,a-10])
- m.mesh(verts,rgb,idx);m.save('Sleeve')
+ # One worn leather draw, with brass piping and two stitched wraps.
+ uv=np.asarray(verts)[:,[0,1]]*[3.6,1.75]+.24
+ shade=np.array(rgb,float)
+ for i,(x,y,z) in enumerate(verts):
+  shade[i]*=.88+.19*cos(2*pi*(i%10)/10)
+ for cy in (.12,.31):
+  for off in (-.012,.012):
+   start=len(verts)
+   for i in range(11):
+    t=i*2*pi/10
+    for dy in (-.006,.006):
+     h=cy+off+dy
+     verts.append([.048*cos(t),h,.034*sin(t)])
+     uv=np.vstack((uv,[i/12,h]))
+     shade=np.vstack((shade,[179,144,97] if dy<0 else [122,90,58]))
+     if i and dy>0:
+      a=start+2*i;idx.extend([a-2,a-1,a,a,a-1,a+1])
+ textures['case.png']=district.finish('Field.Ash')
+ m.mesh(verts,np.minimum(255,shade*1.8),idx,uv,'case.png');m.save('Sleeve')
 sleeve()
 import arrival
 arrival.build(Model)

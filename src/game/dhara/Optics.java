@@ -56,10 +56,15 @@ final class Optics {
   glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
   glFramebufferTexture2D(GL_FRAMEBUFFER,depth?GL_DEPTH_ATTACHMENT:GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,tex[n],0);
  }
- boolean init(){
+ long payload;
+ boolean init(int mask){
+  payload=0;
   w=s.width;h=s.height;qw=Math.max(1,w/4);qh=Math.max(1,h/4);
   glGenTextures(tex.length,tex,0);glGenFramebuffers(fb.length,fb,0);
   for(int i=0;i<5;i++){
+   if(i==0&&mask==MIRROR||i==4&&(mask&MIRROR)==0||i==3&&(mask&AIR)==0||
+      (i==1||i==2)&&(mask&GLOW)==0)continue;
+   payload+=i==0?(long)w*h*(hdr?12:8):(long)qw*qh*(i==4||i<=2&&hdr?8:4);
    glBindFramebuffer(GL_FRAMEBUFFER,fb[i]);
    attach(i,i==0?w:qw,i==0?h:qh,false,hdr&&i<=2);
    if(i==0||i==4)attach(i==0?5:6,i==0?w:qw,i==0?h:qh,true,false);
@@ -69,16 +74,16 @@ final class Optics {
  }
  boolean prepare(int mask){
   if(mask==0||failed){dispose();return false;}
-  if(w!=s.width||h!=s.height){
+  if(mask!=enabled||w!=s.width||h!=s.height){
    dispose();
    try{
-    if(finish==0){extract=program(EXTRACT);blur=program(BLUR);scatter=program(SCATTER);finish=program(FINISH);}
-    hdr=glGetString(GL_EXTENSIONS).contains("GL_EXT_color_buffer_float");
-    if(!init()){
+    if(mask!=MIRROR&&finish==0){extract=program(EXTRACT);blur=program(BLUR);scatter=program(SCATTER);finish=program(FINISH);}
+    hdr=(mask&GLOW)!=0&&!(s.app.profile&&s.app.getIntent().getBooleanExtra("ldr",false))&&glGetString(GL_EXTENSIONS).contains("GL_EXT_color_buffer_float");
+    if(!init(mask)){
      dispose();hdr=false;
-     if(!init())throw new IllegalStateException("incomplete post targets");
+     if(!init(mask))throw new IllegalStateException("incomplete post targets");
     }
-    android.util.Log.i("Dhara","OPTICS ready hdr="+hdr+" size="+w+"x"+h+" bytes="+((long)w*h*(hdr?12:8)+(long)qw*qh*(hdr?28:20)));
+    android.util.Log.i("Dhara","OPTICS ready hdr="+hdr+" size="+w+"x"+h+" bytes="+payload);
    }catch(IllegalStateException bad){
     failed=true;dispose();android.util.Log.w("Dhara","OPTICS fallback "+bad.getMessage());
    }finally{glBindFramebuffer(GL_FRAMEBUFFER,0);s.active=null;}

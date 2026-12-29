@@ -6,12 +6,13 @@ The 0.11 fallback is 002dced. Keep this branch internal until integrated review.
 
 | Feature | Audit and next verification |
 |---|---|
-| Procedural instancing — partial | ES3 duplicate prop groups up to 24 on High, trial on Medium. Check saved calls, trees, pop-in and missed regions in motion. Retain one adjacent warm strip with corner hysteresis, at most 12 terrain cells targeted. |
-| PBR — partial | Packed material response on selected High surfaces. Compare dry/wet and fort inputs under identical lighting before widening coverage. |
-| Planar reflection — pending | Projected water cues only. A mirrored camera would need clipping, visibility gating and measured offscreen cost. |
-| Bloom — pending | Local prefiltered glow only. Compare selective emissive extraction and blur on High before accepting. |
-| Volumetric light — pending | Distance fog only. No participating media integration. Budget an isolated High test first. |
-| Grading — partial | Existing fixed shader tint. Require neutral bypass and identical-camera comparisons. |
+| Procedural instancing — partial | GLES3 repeated props group up to 24. High and Medium allow a manual bypass. Redraw 16.10 vs grouped 15.63 Hz in the 52539064857 Low override. No demonstrated software throughput win. |
+| PBR — partial | High + surfaces selects sRGB transfer, terrain roughness and stone normal / occlusion / roughness. Dielectric only. The dry / wet diagnostic was 9.31 / 8.19 Hz. |
+| Planar reflection — partial | Verified mirrored static opaque bridge render on Android emulator, quarter width and height. Scene clipping at the water plane. No reflected actors or foliage. |
+| Bloom — verified on software HDR target | Bright extraction, horizontal and vertical blur, composite. HDR framebuffer confirmed. RGBA8 fallback pending direct test. |
+| Volumetric light — partial | Eight-sample single scattering and depth-aware reconstruction on a quarter-scale target, without shadowed shafts. |
+| Grading — verified on software | Optional tone curve and tint after linearization. No LUT. |
+
 
 No extra full-screen passes on Low or Medium. Compare movement separately from stationary cache hits. Emulator results cannot establish ARM GPU behavior.
 

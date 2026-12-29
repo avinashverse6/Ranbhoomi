@@ -17,6 +17,20 @@ def texture(data,mask=False):
  (M/name).write_bytes(data)
  return name
 white=io.BytesIO();Image.new('RGB',(1,1),'white').save(white,'PNG');white=texture(white.getvalue())
+# Periodic wave slopes authored in frequency space. One mipped tile for all water.
+def ripples():
+ y,x=np.mgrid[0:256,0:256]*(np.pi/128)
+ rng=np.random.default_rng(718)
+ z=np.zeros_like(x)
+ for i in range(43):
+  u,v=rng.integers(-11,12),rng.integers(4,51)
+  z+=np.cos(u*x+v*y+rng.uniform(0,6.28))/(u*u+v*v)**.68
+ channels=[np.roll(z,1,k)-np.roll(z,-1,k) for k in (0,1)]+[z]
+ a=np.stack([128+38*val/val.std() for val in channels],2)
+ raw=io.BytesIO()
+ Image.fromarray(a.clip(0,255).astype('B')).save(raw,'PNG')
+ return texture(raw.getvalue())
+waterTile=ripples()
 for n in ('grass_ground','brown_mud_03','grass_path_2','rocky_terrain_02','ganges_river_pebbles'):
  im=Image.open('data/'+n+'.jpg').convert('RGB').resize((1024,1024))
  a=np.array(im,dtype=np.float32);a*=np.array([.97,1,.95])*130/a.mean((0,1))
@@ -155,7 +169,7 @@ def model(path):
     if mat.get('name') in ('short04','eyebrow004'):kind=5
     if name.isdigit() and 'uri' not in src:kind=2
    if name.isdigit() and tex==white and size==4 and np.all(pos[:,1]==0) and np.ptp(pos[:,0])>=99:
-    kind=7
+    kind=7;tex=waterTile
    if mat.get('name')=='FortFace':kind=9
    if name=='gear8':kind=3
    flag={'Crescent':1,'Reed':2,'Bell':3,'Arc':4,'Cord':4,'AshFlight':5}.get(node.get('name'),0)

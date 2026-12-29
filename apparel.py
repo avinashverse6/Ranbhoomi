@@ -1,6 +1,6 @@
 """Original Dhara cloth and leather geometry in the courier's bind coordinates."""
 import numpy as np
-from PIL import Image
+from PIL import Image,ImageFilter
 import io
 
 def bag():
@@ -42,11 +42,18 @@ def bag():
   layer(side*.142,-.189,[(1.028,.015,.035),(1.052,.032,.064),(1.142,.037,.06),(1.162,.034,.057)],wax,12)
   layer(side*.143,-.189,[(1.135,.039,.064),(1.15,.038,.064)],edge,12,band=True)
   layer(side*.106,-.124,[(1.26,.019,.032),(1.36,.024,.036),(1.414,.018,.048),(1.442,.013,.043)],leather,8,band=True)
+  # Leather loops over the side pockets at the animated stow anchors.
+  for y in (1.081,1.263):
+   x=side*(.163+(y-1.08)*.11)
+   layer(x,-.229,[(y-.018,.057,.046),(y-.012,.061,.054),(y+.012,.061,.054),(y+.018,.057,.046)],leather,12,band=True)
+   layer(x,-.281,[(y-.012,.011,.005),(y+.012,.011,.005)],nickel,8,band=True)
  # Mixed cloth / weathered leather single atlas. Both scans already credited.
  tex=Image.new('RGB',(1024,512))
  for x,name in enumerate(('fabric_pattern_07_col_1','leather_red_02_coll1')):
   src=np.asarray(Image.open('data/'+name+'.jpg').convert('L').resize((512,512)),float)
-  gray=np.uint8(np.clip(209+(src-src.mean())*1.42,94,255))
+  # Avoid baking a broad repeating stripe into every narrow seam UV.
+  fine=src-np.asarray(Image.fromarray(src.astype('f')).convert('L').filter(ImageFilter.GaussianBlur(5)))
+  gray=np.uint8(np.clip(210+fine*(1.15 if x else .76)+(src-src.mean())*.36,104,255))
   tex.paste(Image.fromarray(gray).convert('RGB'),(512*x,0))
  output=io.BytesIO();tex.save(output,'JPEG',quality=94)
  return np.array(vs,'<f'),np.array(tri,'<I'),output.getvalue()

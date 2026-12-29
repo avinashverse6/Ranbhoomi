@@ -17,7 +17,7 @@ final class Rig {
   void animate(String name,float p,int equipped,int slot){clip=name;phase=p;item=equipped;index=slot;}
  }
  final Draw[] list=new Draw[512];int count,quality,tile,style;
- Match source;boolean camp,surfaces;
+ Match source;boolean camp,surfaces,batch;int fx;
  final float[] view=new float[16];
  float hx,hz,dx,dz,fov,velocityX,velocityZ;
  Rig(){for(int i=0;i<list.length;i++)list[i]=new Draw();}
@@ -65,6 +65,8 @@ final class Rig {
   void capture(Rig f,Match g,Hud hud,long now){
    float dt=min(.15f,(now-last)*1e-9f);last=now;
    Match.Unit h=g.hero;
+   f.fx=hud.app.profile?hud.app.getIntent().getIntExtra("optics",0):hud.effects;
+   f.batch=hud.app.profile||hud.batch;
    f.style=hud.style;f.source=g;f.count=0;f.hx=h.x;f.hz=h.z;f.quality=hud.quality;f.surfaces=f.quality==2&&(hud.app.profile?hud.app.probe>=15:hud.surfaces);
    f.camp=hud.page==Hud.CAMP||hud.page==Hud.SETTINGS;
    float cruise=g.flight==1?2*g.span/Match.TRIP:0;
@@ -211,7 +213,7 @@ final class Rig {
    }
    districts.add(f,h.x,h.z,hud.quality);
    if(!f.camp){
-    if(hud.app.profile&&hud.app.probe==18)f.add("Aura",h.x,g.b.floor(h.x,h.z),h.z,0,2.4f);
+    if(hud.app.profile&&(hud.app.probe==18||hud.app.probe==17))f.add("Aura",h.x,g.b.floor(h.x,h.z),h.z,0,2.4f);
     if(g.wave>0)f.add("Aura",g.pulseX,g.pulseY,g.pulseZ,0,6-9*g.wave);
     int budget=26;
     for(Match.Item it:g.loot)if(it.live&&f.visible(it.x,it.z,it.kind==7?38:22)){

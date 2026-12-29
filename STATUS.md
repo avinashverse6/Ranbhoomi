@@ -67,3 +67,18 @@ Trial against 64513a9 uses front-to-back [Android geometry guidance](https://dev
 ## River movement
 
 The new 1,148-triangle timber ferry uses original geometry and the existing credited wood material. It shares one mesh and adds no unique texture. Twenty-four moorings are selected from the actual wet mask. The hull sweeps the bow, centre and stern across bounded movement subdivisions. Existing bridge clearances are closed to boats. Steering acceleration and drift use the fixed simulation tick. Water motion is a small visual heave and roll, not hydrodynamic simulation. See [fixed-step interpolation](https://docs.godotengine.org/en/stable/tutorials/physics/interpolation/physics_interpolation_introduction.html). River.java checks boarding, movement, obstacle rejection and wading exits at every mooring. Android coverage adds the fourth vehicle through the existing diagnostic entry. No LAN changes.
+
+## Opt-in High optics trial
+
+High + surfaces exposes four independent switches. Low and Medium skip all auxiliary targets. Full-size world colour and depth feed quarter-width, quarter-height buffers. This trial deliberately disables background reuse during post-processing to avoid stale depth. A memory trim suspends the passes. Startup logs logical target bytes, excluding driver overhead. See [Khronos float render targets](https://registry.khronos.org/OpenGL/extensions/EXT/EXT_color_buffer_float.txt) and [framebuffer attachment](https://registry.khronos.org/OpenGL-Refpages/es3.0/html/glFramebufferTexture2D.xhtml).
+
+1. Medium and High allow grouped prop submission to be bypassed. This does not convert all foliage to instances.
+2. High uses dielectric stone normal, AO and roughness channels, with an explicit sRGB transfer at lighting. Terrain materials blend in texture space before conversion. No general metalness map or fully linear composition.
+3. Mirror uses a reflected camera for streamed opaque static objects above the water plane near wet cells. Excludes dynamic characters, vegetation and terrain. Projected water remains the fallback.
+4. Bloom extracts highlights and uses a separable blur. RGBA16F requires extension and framebuffer support, with a bounded RGBA8 fallback.
+5. Mist integrates eight scattering samples to scene depth, with depth-weighted reconstruction. No shadow map or dynamic occluder shadows.
+6. Grade uses a tone curve with separate highlight and shadow tints. Other passes bypass this curve unless selected.
+
+Check the matched bridge captures and layer statistics before acceptance. Physical target precision, frame times, sustained memory and device-specific fallback remain unverified.
+
+The first Android paired pass (52534218764) succeeded. On software GLES, town presentation went from 14.96 to 15.83 Hz and p95 from 134.36 to 117.32 ms. The separate movement histogram was effectively flat (13.657 vs 13.707 Hz). Callback-to-presentation p95 remained 190.40 ms with render integration p99 at 0.084 ms. Background cell completion p99 was 1205.63 ms. Early opaque geometry cannot solve long queue delays or cold reads alone.

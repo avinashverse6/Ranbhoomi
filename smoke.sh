@@ -157,8 +157,10 @@ sleep 15
 test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
 adb shell pm path game.dhara | grep package:
 # Same seed and camera, 324-line reference then 450-line Low.
-for variant in reference light medium high redraw instanced crowdFull crowdFar forceHud dryLand wetLand oldWater skyWater pulseView;do
- probe=0
+for variant in reference light medium high redraw instanced crowdFull crowdFar forceHud dryLand wetLand oldWater skyWater mirror glow mist grade combined pulseView;do
+ probe=0;fx=0
+ case "$variant" in mirror) fx=1;; glow) fx=2;; mist) fx=4;; grade) fx=8;; combined) fx=15;; esac
+ if [ "$fx" -gt 0 ];then probe=17;fi
  case "$variant" in noActors) probe=1;; noProps) probe=2;; redraw) probe=3;; noLand) probe=4;; noBuildings) probe=5;; plainLand) probe=6;; bindPose) probe=7;; actorsOff) probe=8;; stillHud) probe=9;; forceHud) probe=10;; instanced) probe=11;; crowdFull) probe=12;; crowdFar) probe=13;; dryLand) probe=14;; wetLand) probe=15;; oldWater) probe=16;; skyWater) probe=17;; pulseView) probe=18;; esac
  tier=0
  if [ "$variant" = medium ];then tier=1;fi
@@ -168,7 +170,7 @@ for variant in reference light medium high redraw instanced crowdFull crowdFar f
  adb logcat -c
  ref=false
  if [ "$variant" = reference ];then ref=true;fi
- timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ei tier "$tier" --ez reference "$ref" --ei probe "$probe"
+ timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ei tier "$tier" --ez reference "$ref" --ei probe "$probe" --ei optics "$fx"
  for step in {1..60};do
   if adb logcat -d -s Dhara | grep ENTER_AT;then break;fi
   sleep 1
@@ -194,6 +196,7 @@ for variant in reference light medium high redraw instanced crowdFull crowdFar f
  if [ "$probe" = 0 ];then out/venv/bin/python pixels.py out/$variant.png;fi
  python3 frames.py out/$variant-layer.txt
  grep VIEW out/$variant-warm.txt
+ if [ "$fx" -gt 0 ];then grep "OPTICS ready" out/$variant-warm.txt;fi
  if [ "$tier" = 2 ];then adb shell am force-stop game.dhara;adb shell wm size 540x960;adb shell pm clear game.dhara;sleep 1;fi
  grep SAMPLE out/$variant.txt | tail -5
 done

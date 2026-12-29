@@ -14,7 +14,7 @@ final class Hud extends View {
  final Main app;final SharedPreferences prefs;final Paint p=new Paint(3);
  final Bitmap chart=Bitmap.createBitmap(501,501,Bitmap.Config.ARGB_8888);
  int page,style,cap,site,count,sensitivity,played,wins,best,record,scale;
- boolean left,stats,portrait,surfaces;
+ boolean left,stats,portrait,surfaces,batch;int effects;
  int move=-1,look=-1,attack=-1;
  float W,C,mx,my,lx,ly,ratio,tx,ty;
  int fps,quality;
@@ -44,7 +44,7 @@ final class Hud extends View {
   count=prefs.getInt("count",3);style=prefs.getInt("style",0);site=prefs.getInt("site",0);scale=prefs.getInt("scale",1);
   cap=prefs.getInt("cap",30);sensitivity=prefs.getInt("sensitivity",3);left=prefs.getBoolean("left",false);
   played=prefs.getInt("played",0);wins=prefs.getInt("wins",0);best=prefs.getInt("best",0);
-  quality=prefs.getInt("quality",0);surfaces=prefs.getBoolean("surfaces",false);stats=prefs.getBoolean("stats",false);
+  effects=prefs.getInt("effects",0)&15;batch=prefs.getBoolean("batch",true);quality=prefs.getInt("quality",0);surfaces=prefs.getBoolean("surfaces",false);stats=prefs.getBoolean("stats",false);
   if(!supports(cap))cap=30;
   int[] colors=new int[501*501];byte[] map=app.basin.map;
   for(int i=0;i<colors.length;i++){
@@ -58,7 +58,7 @@ final class Hud extends View {
   return rate==30||abs(hz-rate*round(hz/rate))<1&&hz>=rate-.5f;
  }
  void save(){invalidate();
-  prefs.edit().putBoolean("relaxed",relaxed).putBoolean("surfaces",surfaces).putInt("quality",quality).putInt("style",style).putInt("site",site).putInt("count",count).putInt("cap",cap)
+  prefs.edit().putInt("effects",effects).putBoolean("batch",batch).putBoolean("relaxed",relaxed).putBoolean("surfaces",surfaces).putInt("quality",quality).putInt("style",style).putInt("site",site).putInt("count",count).putInt("cap",cap)
     .putInt("scale",scale).putBoolean("stats",stats).putInt("sensitivity",sensitivity).putBoolean("left",left)
     .putInt("played",played).putInt("wins",wins).putInt("best",best).apply();
  }
@@ -283,6 +283,13 @@ final class Hud extends View {
     label(page==END?(g.won()?"LAST STANDING":"DEFEATED"):page==PAUSE?"PAUSED":page==SETTINGS?"SETTINGS":"PACK",C,68,30,GOLD);
    }
    if(page==SETTINGS){
+    if(quality>=1&&button("Batch "+(batch?"On":"Off"),C-324,125,162,46,false))batch=!batch;
+    if(quality==2&&surfaces){
+     if(button("Mirror "+((effects&1)!=0?"On":"Off"),C-324,188,162,46,false))effects^=1;
+     if(button("Bloom "+((effects&2)!=0?"On":"Off"),C-324,251,162,46,false))effects^=2;
+     if(button("Mist "+((effects&4)!=0?"On":"Off"),C-324,314,162,46,false))effects^=4;
+     if(button("Grade "+((effects&8)!=0?"On":"Off"),C-324,377,162,46,false))effects^=8;
+    }
     if(row("Look sensitivity    "+sensitivity,0,false))sensitivity=sensitivity%5+1;
     if(row(left?"Left hand attack":"Right hand attack",1,false))left=!left;
     if(row("Button size    "+(scale+1),2,false))scale=(scale+1)%3;

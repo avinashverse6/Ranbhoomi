@@ -163,3 +163,13 @@ Same-run Android software diagnostics, control → trial
 - Town presented 12.26 → 13.12 Hz, p95 185.20 → 153.43 ms. Orchard 11.79 → 11.79 Hz, p95 187.62 → 147.50 ms.
 - Sampled maximum PSS 85,254 → 83,292 KiB. Integration p99 0.079 → 0.146 ms, one >8 ms in each. Chunk p99 1,022 → 1,243 ms over 50/51 events, effectively the maximum. Last incomplete orchard cell 1.247 → 1.531 s after the cut.
 - Do not accept as a speed improvement. Check whether cold fallback draws delay worker progress on physical GPU. Next compare narrower visibility ranges for proxy parts and instrument queue vs transfer waits. No proof that every crown transition is seamless. Full material coverage, motion overlap, phone pacing, soak and signing remain open. LAN isolated.
+
+## Bounded proxy trial 02fd54b — experimental only
+
+[Run 52624389900](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52624389900) passed the full regression including 60 seeded outcomes (25 wins, 35 losses, 1783 bot eliminations). Keep **442bb6e** preferred. Both experiments remain recoverable. No update compatibility, physical timing or distribution claim.
+
+An XZ bounds test exempts any proxy intersecting the 47 m near band. The same forced-gap entrance remains visible in coverTest.png (artifacts 18188905454 and 18188833996). Normal assets, resolution, retention and upload policy unchanged. The diagnostic rail skipped 51 otherwise visible temporary draws and submitted 117 (47,420 triangles). The movement sample submitted zero proxy draws, also consistent with zero partial region intervals in 4fe1fb7. Proxy raster cannot explain those movement tails directly.
+
+Paired 442bb6e → trial, software Android only. Movement 16.129 → 14.531 Hz, histogram p50/95/99 58/130/200 → 58/200/200 ms. Maximum sampled PSS 92,679 → 92,720 KiB. Chunk p95 703.832 → 658.348 ms but p99 746.955 → 788.796 ms (maxima of 48 and 45 frame samples). Orchard last incomplete 0.964 → 0.956 s. No reliable improvement. Do not compare absolute speeds across runners.
+
+Across 80 individual numeric tile requests logged in Dhara-rail.txt including startup, median request to ready was 258.895 ms and ready to integration 14.535 ms. Slowest combined request split 881.521 / 20.446 ms. Ready includes executor and slot waits, decoding, staging and any fence wait. It is not a GPU duration. Next split those stages and measure obsolete speculative requests after relocation before changing concurrency or upload budgets. Keep the earlier material, animation, signing and physical acceptance gates.

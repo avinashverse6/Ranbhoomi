@@ -1,6 +1,6 @@
 import ward,yards
 """Bake portable Dhara mesh data into shared-texture glTF 2.0 cells and skinned cast."""
-import lane
+import lane,vaults
 from pathlib import Path
 from math import *
 import numpy as np
@@ -289,6 +289,7 @@ for ci in range(400):
   for j in range(lo[1],hi[1]+1):
    for k in range(lo[0],hi[0]+1):cast[j*20+k].append(tuple(((pts-[100*k,100*j])*4).astype(int).ravel().tolist()))
 additions=lane.build(Model,A,textures,objects,cast,ground)
+vaults.build(additions)
 # Exact foliage texels stay in the same world positions. Trim only transparent
 # margins, allowing extra room for filtering on smaller mip levels.
 def foliage_outline(tex):

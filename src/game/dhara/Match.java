@@ -13,7 +13,17 @@ final class Match {
  static final float[] power={26,36,48,34};
  static final class Unit {
   float x,z,yaw,hp=100,energy=100,speed,delay,attack,jump,vy,hit,heal,think,tx,tz,stuck;
-  float level;int path;Basin.Feature stair;
+  float level,settle;int path;
+  float jumpPhase(){
+   if(jump>0)return min(.80f,max(0,(5-vy)*.08f));
+   return min(.998f,1-settle*(.2f/.15f));
+  }
+  void vertical(float dt){
+   if(jump==0&&vy==0){settle=max(0,settle-dt);return;}
+   jump=max(0,jump+vy*dt);vy=jump>0?vy-dt*14:0;
+   settle=jump==0?.15f:0;
+  }
+  Basin.Feature stair;
   boolean toss,bare,alternate;
   void holster(){
    if(riding||heal>0)return;
@@ -268,7 +278,7 @@ final class Match {
     if(!afloat(p.x,p.z,p.heading))return;
     a.yaw=yaw=p.heading;
    }else if(b.blocked(p.x,p.z,1.21f)||b.wet(p.x,p.z))return;
-   a.x=p.x;a.z=p.z;a.attack=a.vx=a.vz=0;a.mount=p.rank;a.cancel();a.riding=true;a.low=false;a.jump=a.vy=0;cart=p;}
+   a.x=p.x;a.z=p.z;a.attack=a.vx=a.vz=0;a.mount=p.rank;a.cancel();a.riding=true;a.low=false;a.jump=a.vy=a.settle=0;cart=p;}
   if(a==hero&&p.kind!=7)pickups++;
   p.live=false;
  }
@@ -496,7 +506,7 @@ final class Match {
    if(a.dist(cx,cz)>radius||radius==0)hurt(a,dt*(radius==0?30:time<245?1.75f:7),null);
    if(a.hp<=0)continue;
    if(i==0){
-    a.jump=max(0,a.jump+a.vy*dt);a.vy=a.jump>0?a.vy-dt*14:0;
+    a.vertical(dt);
     if(!a.riding)a.yaw=yaw;
     walk(a,moveX*cosf(yaw)+moveZ*sinf(yaw),moveZ*cosf(yaw)-moveX*sinf(yaw),sprint,dt);
     if(fire)attack(a);

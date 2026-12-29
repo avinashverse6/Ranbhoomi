@@ -31,6 +31,7 @@ jobs:
           java -ea -cp out/tests game.dhara.Threshold
           java -ea -cp out/tests game.dhara.Warm
           java -ea -cp out/tests game.dhara.River
+          java -ea -cp out/tests game.dhara.Keep
           java -ea -cp out/tests game.dhara.Motion
           java -ea -cp out/tests game.dhara.Pace
           java -ea -cp out/tests game.dhara.Loadout

@@ -7,7 +7,7 @@ import static java.lang.Math.*;
 
 /** Controls and hit testing share a 540-unit landscape canvas. */
 final class Hud extends View {
- static final int CAMP=0,LOAD=1,PLAY=2,PAUSE=3,MAP=4,BAG=5,END=6,SETTINGS=7;
+ static final int CAMP=0,LOAD=1,PLAY=2,PAUSE=3,MAP=4,BAG=5,END=6,SETTINGS=7,EDIT=8;
  static final int INK=0xe2132429,GOLD=0xffedba6c,MINT=0xff63daca,PAPER=0xfff5f0da,RED=0xffed735b;
  static final String[] cast={"Courier","Indigo","Ochre"},ranks={"Common","Rare","Epic","Legendary"};
  static final int[] sizes={5,15,30,79},rates={30,60,90,120};
@@ -45,6 +45,9 @@ final class Hud extends View {
   cap=prefs.getInt("cap",30);sensitivity=prefs.getInt("sensitivity",3);left=prefs.getBoolean("left",false);
   played=prefs.getInt("played",0);wins=prefs.getInt("wins",0);best=prefs.getInt("best",0);
   effects=prefs.getInt("effects",0)&15;batch=prefs.getBoolean("batch",true);quality=prefs.getInt("quality",0);surfaces=prefs.getBoolean("surfaces",false);stats=prefs.getBoolean("stats",false);
+  for(int i=0;i<padX.length;i++){
+   padX[i]=prefs.getFloat("padX"+i,baseX[i]);padY[i]=prefs.getFloat("padY"+i,baseY[i]);
+  }
   if(!supports(cap))cap=30;
   int[] colors=new int[501*501];byte[] map=app.basin.map;
   for(int i=0;i<colors.length;i++){
@@ -58,17 +61,21 @@ final class Hud extends View {
   return rate==30||abs(hz-rate*round(hz/rate))<1&&hz>=rate-.5f;
  }
  void save(){invalidate();
+  SharedPreferences.Editor layout=prefs.edit();
+  for(int i=0;i<padX.length;i++)layout.putFloat("padX"+i,padX[i]).putFloat("padY"+i,padY[i]);
+  layout.apply();
   prefs.edit().putInt("effects",effects).putBoolean("batch",batch).putBoolean("relaxed",relaxed).putBoolean("surfaces",surfaces).putInt("quality",quality).putInt("style",style).putInt("site",site).putInt("count",count).putInt("cap",cap)
     .putInt("scale",scale).putBoolean("stats",stats).putInt("sensitivity",sensitivity).putBoolean("left",left)
     .putInt("played",played).putInt("wins",wins).putInt("best",best).apply();
  }
  void clear(){
-  move=look=attack=-1;app.game.fire=false;app.game.moveX=app.game.moveZ=0;
+  drag=owner=-1;move=look=attack=-1;app.game.fire=false;app.game.moveX=app.game.moveZ=0;
  }
  void enter(int n){clear();page=n;invalidate();android.util.Log.i("Dhara","PAGE "+n);}
  void pause(){if(page==PLAY||page==MAP||page==BAG)enter(PAUSE);else clear();}
  void back(){
   if(page==CAMP)app.finish();
+  else if(page==EDIT){save();enter(SETTINGS);}
   else if(page==PLAY)pause();
   else if(page==MAP||page==BAG||page==PAUSE)enter(PLAY);
   else if(page!=LOAD)camp();
@@ -187,8 +194,27 @@ final class Hud extends View {
   }
   p.setStyle(Paint.Style.FILL);p.setStrokeCap(Paint.Cap.BUTT);canvas.restore();
  }
- boolean control(String s,float offset,float y,float r,boolean active){
-  float x=left?offset:W-offset;r*=.88f+.12f*scale;
+ static final String[] padIcons={"Strike","Cast","Aim","Jump","Low","Heal","Sprint"};
+ static final float[] baseX={78,179,79,179,162,72,90},baseY={352,245,246,355,455,455,246},radii={46,34,32,32,32,32,34};
+ final float[] padX=baseX.clone(),padY=baseY.clone();
+ int drag=-1,owner=-1;
+ float grabX,grabY;
+ float pad(int i){return radii[i]*(.88f+.12f*scale);}
+ float px(int i){return left!=(i==6)?padX[i]:W-padX[i];}
+ void resetPads(){System.arraycopy(baseX,0,padX,0,7);System.arraycopy(baseY,0,padY,0,7);}
+ void position(float x,float y){
+  int i=drag;
+  // Reserve space for the pickup prompt, inventory, joystick and map.
+  float radius=radii[i]*1.12f;
+  float u=max(radius+6,min(min(302,C-38)-radius,(left!=(i==6)?x:W-x)));
+  float v=max((i==6?164:194)+radius,min((i==6?303:532)-radius,y));
+  if(v+radius>469)u=min(u,C-144-radius);
+  for(int j=0;j<6&&i!=6;j++)
+   if(i!=j&&hypot(padX[j]-u,padY[j]-v)<(radii[i]+radii[j])*1.12f+6)return;
+  padX[i]=u;padY[i]=v;
+ }
+ boolean control(String s,int i,boolean active){
+  float x=px(i),y=padY[i],r=pad(i);
   if(canvas==null)return hypot(tx-x,ty-y)<r+3;
   boolean primary=r>39;
   dot(x,y,r,active?0xe8ae7327:0x84091620);
@@ -247,6 +273,19 @@ final class Hud extends View {
  void layout(int finger){
   Match g=app.game;Match.Unit h=g.hero;
   boolean draw=canvas!=null;
+  if(page==EDIT){
+   if(draw){
+    canvas.drawColor(INK);label("Drag controls",C,55,24,PAPER);
+    label("The joystick follows your thumb",C,90,16,MINT);
+    label("Button size   "+(scale+1),C,185,16,GOLD);
+   }
+   if(button("Reset",C-148,110,140,48,false)){resetPads();invalidate();return;}
+   if(button("Done",C+8,110,140,48,true)){save();enter(SETTINGS);return;}
+   for(int i=0;i<7;i++)if(control(padIcons[i],i,drag==i)&&owner<0){
+    drag=i;owner=finger;grabX=px(i)-tx;grabY=padY[i]-ty;return;
+   }
+   return;
+  }
   if(page==CAMP){
    float x=W-346;
    if(button(relaxed?"Rivals   /   Gentle":"Rivals   /   Standard",24,350,176,48,false)){
@@ -283,6 +322,7 @@ final class Hud extends View {
     label(page==END?(g.won()?"LAST STANDING":"DEFEATED"):page==PAUSE?"PAUSED":page==SETTINGS?"SETTINGS":"PACK",C,68,30,GOLD);
    }
    if(page==SETTINGS){
+    if(button("Move controls",C+160,125,162,46,false)){enter(EDIT);return;}
     if(quality>=1&&button("Batch "+(batch?"On":"Off"),C-324,125,162,46,false))batch=!batch;
     if(quality==2&&surfaces){
      if(button("Mirror "+((effects&1)!=0?"On":"Off"),C-324,188,162,46,false))effects^=1;
@@ -378,29 +418,29 @@ final class Hud extends View {
   }
   if(!h.riding&&!h.bare&&h.weapon!=1){
    String style=h.weapon==3?"Echo":h.weapon==2?"Orbit":"Flourish";
-   if(control(h.weapon==3?"Fire":h.weapon==2?"Gada":"Strike",179,245,34,h.alternate&&h.attack>0)){
+   if(control(h.weapon==3?"Fire":h.weapon==2?"Gada":"Strike",1,h.alternate&&h.attack>0)){
     if(attack<0)g.perform(h,false,true);if(app.profile)android.util.Log.i("Dhara","SECONDARY "+h.weapon+" "+h.alternate);
     return;
    }
-   if(draw)label(style,left?179:W-179,289,13,PAPER);
+   if(draw)label(style,px(1),padY[1]+pad(1)+9,13,PAPER);
   }
   if(h.weapon==1&&!h.riding&&!h.bare){
-   if(control("Cast",179,245,34,h.toss&&h.attack>0)){
+   if(control("Cast",1,h.toss&&h.attack>0)){
     if(attack<0){g.attack(h,true);android.util.Log.i("Dhara","CAST "+h.toss+" "+h.attack);}return;
    }
-   if(draw)label("Throw",left?179:W-179,289,13,PAPER);
+   if(draw)label("Throw",px(1),padY[1]+pad(1)+9,13,PAPER);
   }
-  if(control(h.riding?(h.mount==2?"Pulse":"Exit"):h.bare?"Strike":h.weapon==3?"Fire":h.weapon==1?"Thrust":h.weapon==2?"Gada":"Strike",78,352,46,attack>=0)){
+  if(control(h.riding?(h.mount==2?"Pulse":"Exit"):h.bare?"Strike":h.weapon==3?"Fire":h.weapon==1?"Thrust":h.weapon==2?"Gada":"Strike",0,attack>=0)){
    if(h.riding&&h.mount==2){
     boolean ok=g.resonate();if(ok)app.chime();
     if(app.profile)android.util.Log.i("Dhara","RESONANCE "+ok+" hits="+g.pulseHits);
    }else if(h.riding)g.dismount();else if(attack<0){attack=finger;g.fire=true;g.attack(h);if(app.profile)android.util.Log.i("Dhara","PRIMARY "+h.weapon+" "+h.attack);}return;
   }
-  if(control("Aim",79,246,32,g.aim)){g.aim=!g.aim;return;}
-  if(control("Jump",179,355,32,false)){h.leap();return;}
-  if(control("Low",162,455,32,h.low)){if(!h.riding){h.low=!h.low;g.sprint=false;}return;}
-  if(control("Heal "+h.meds,72,455,32,h.heal>0)){h.remedy();return;}
-  if(control("Sprint",W-90,246,34,g.sprint)){g.sprint=!g.sprint;h.low=false;return;}
+  if(control("Aim",2,g.aim)){g.aim=!g.aim;return;}
+  if(control("Jump",3,false)){h.leap();if(app.profile)android.util.Log.i("Dhara","JUMP_V "+h.vy);return;}
+  if(control("Low",4,h.low)){if(!h.riding){h.low=!h.low;g.sprint=false;if(app.profile)android.util.Log.i("Dhara","LOW_POSE "+h.low);}return;}
+  if(control("Heal "+h.meds,5,h.heal>0)){h.remedy();return;}
+  if(control("Sprint",6,g.sprint)){g.sprint=!g.sprint;h.low=false;return;}
   Match.Item near=h.riding?null:g.nearest(h,2.78f);
   if(near!=null){
    float bx=left?18:W-238;
@@ -491,12 +531,14 @@ final class Hud extends View {
   if(a==MotionEvent.ACTION_CANCEL){clear();return true;}
   if(a==0||a==5){if(a==0)requestUnbufferedDispatch(e);tx=e.getX(j)/ratio;ty=e.getY(j)/ratio;layout(id);}
   if(a==1||a==6){
+   if(id==owner){android.util.Log.i("Dhara","LAYOUT "+drag+" x="+padX[drag]);drag=owner=-1;}
    if(id==attack){android.util.Log.i("Dhara","ATTACK_UP");attack=-1;g.fire=false;}
    if(id==move){if(Match.length(g.moveX,g.moveZ)>.1f)android.util.Log.i("Dhara","MOVE_OK");move=-1;g.moveX=g.moveZ=0;}
    if(id==look){android.util.Log.i("Dhara","LOOK_UP");look=-1;}
   }
   if(a==2)for(int i=0;i<e.getPointerCount();i++){
    float x=e.getX(i)/ratio,y=e.getY(i)/ratio;
+   if(page==EDIT&&e.getPointerId(i)==owner)position(x+grabX,y+grabY);
    if(e.getPointerId(i)==move){
     float radius=Match.length(x-mx,y-my);
     float gain=min(1,max(0,(radius-3)/44))/max(1,radius);

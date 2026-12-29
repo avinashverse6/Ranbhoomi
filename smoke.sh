@@ -118,7 +118,7 @@ for version in control Dhara;do
   adb shell am force-stop game.dhara
  done
  # Paired static shop and exterior, identical camera hook on both builds.
- for street in 1 2 3 4 5 6 7 8 9 10 11;do
+ for street in 1 2 3 4 5 6 7 8 9 10 11 12;do
   # Hold both exterior views after two simulation seconds. The stair replay stays live.
   freeze=3
   if [ "$street" = 4 ];then freeze=0;fi
@@ -238,6 +238,18 @@ sleep 1
 adb exec-out screencap -p >out/reopened.png
 adb shell input keyevent BACK
 sleep 1
+adb shell input tap 755 343
+await_event 'PAGE 7'
+adb shell input tap 720 148
+await_event 'PAGE 8'
+adb shell input swipe 781 355 715 355 520
+await_event 'LAYOUT 3 x=2'
+adb exec-out screencap -p >out/layout.png
+adb shell input tap 400 130
+adb shell input tap 551 130
+sleep .5
+adb shell input tap 480 494
+sleep .5
 adb shell input tap 311 180
 sleep 2
 adb exec-out screencap -p >out/portrait.png
@@ -303,6 +315,15 @@ await_event MOVE_OK
 await_event "CELL_CHANGE cached=true"
 await_event LOOK_UP
 await_event ATTACK_UP
+sleep .9
+adb shell input tap 781 355
+await_event 'JUMP_V 5'
+sleep 1
+adb shell input tap 798 455
+await_event 'LOW_POSE true'
+sleep .65
+adb shell input tap 798 455
+await_event 'LOW_POSE false'
 adb shell dumpsys SurfaceFlinger --timestats -dump | grep -Ei "SurfaceView|averageFPS|totalFrames|droppedFrames" | head -40 || true
 adb shell dumpsys SurfaceFlinger --timestats -disable >/dev/null || true
 wait "$capture" || cat out/record.log

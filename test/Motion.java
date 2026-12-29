@@ -22,6 +22,16 @@ public class Motion{
     assert m.advance(2000000000L,false)==15;
    }
   }
+  Match.Unit airborne=new Match.Unit(0,0,0);airborne.leap();
+  float phase=0;int recovery=0;
+  for(int i=0;i<60;i++){
+   airborne.vertical(1f/60);
+   float next=airborne.jumpPhase();
+   assert next>=phase&&next-phase<.04f;
+   if(airborne.settle>0){assert airborne.jump==0&&next>=.799f;recovery++;}
+   phase=next;
+  }
+  assert recovery>=8&&recovery<=10&&airborne.settle==0;
   Match g=new Match(b,71,0,2);Match.Unit a=g.units[1];g.hurt(a,2,g.hero);
   assert g.ping>1&&g.pingX==a.x&&g.pingZ==a.z;
   for(int k=0;k<90;k++)g.tick(1f/60);

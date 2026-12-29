@@ -61,7 +61,7 @@ final class Rig {
   long last;Match old;
   final Districts districts;
   Motion(Main app){districts=new Districts(app.bytes("placements"));}
-  float actionRoom;
+  float actionRoom,linger;
   void capture(Rig f,Match g,Hud hud,long now){
    float dt=min(.15f,(now-last)*1e-9f);last=now;
    Match.Unit h=g.hero;
@@ -74,7 +74,7 @@ final class Rig {
    f.velocityZ=g.flight==1?cruise*Match.cosf(g.routeYaw):g.flight==2?g.glideZ:h.vz;
    f.tile=Districts.cell(h.x,h.z);
    f.dx=Match.sinf(g.yaw);f.dz=Match.cosf(g.yaw);
-   if(g!=old){actionRoom=0;java.util.Arrays.fill(tracked,false);java.util.Arrays.fill(stride,0);java.util.Arrays.fill(running,false);java.util.Arrays.fill(far,false);java.util.Arrays.fill(near,false);old=g;lastTravel=0;ground=g.b.floor(h.x,h.z);arm=1;heading=g.yaw;zoom=clock=ridePhase=equip=0;item=h.weapon;}
+   if(g!=old){actionRoom=linger=0;java.util.Arrays.fill(tracked,false);java.util.Arrays.fill(stride,0);java.util.Arrays.fill(running,false);java.util.Arrays.fill(far,false);java.util.Arrays.fill(near,false);old=g;lastTravel=0;ground=g.b.floor(h.x,h.z);arm=1;heading=g.yaw;zoom=clock=ridePhase=equip=0;item=h.weapon;}
    if(hud.page==Hud.PLAY||f.camp)clock+=dt;
    if(item!=(h.bare?-1:h.weapon)){item=h.bare?-1:h.weapon;equip=.52f;}
    if(hud.page==Hud.PLAY){equip=max(0,equip-dt);if(h.riding)ridePhase+=dt*(h.speed>.2f?min(1.65f,h.speed*.16f):.45f);}
@@ -147,15 +147,15 @@ final class Rig {
      face=f.camp?-.05f:u.riding?u.yaw:heading;
     }
     if(detailed){
-     String clip=f.camp?"Idle":u.riding?"Seated":u.attack>0?(u.bare?"FreeHands":u.toss?"Cast":u.alternate?alternate[u.weapon]:action[u.weapon]):u.jump>.01?"JumpLand":u.low&&!moving?"Crouch":!u.bare&&u.weapon==3?"ArcHold":moving?(running[i]?"Run":"Walk"):"Idle";
-     float phase=u.attack>0?min(.998f,1-u.attack/u.span()):u.jump>0?min(.998f,(5-u.vy)/10):moving?stride[i]:clock*.5f;
+     String clip=f.camp?"Idle":u.riding?"Seated":u.attack>0?(u.bare?"FreeHands":u.toss?"Cast":u.alternate?alternate[u.weapon]:action[u.weapon]):u.jump>0||u.settle>0&&!u.low?"JumpLand":u.low&&!moving?"Crouch":!u.bare&&u.weapon==3?"ArcHold":moving?(running[i]?"Run":"Walk"):"Idle";
+     float phase=u.attack>0?min(.998f,1-u.attack/u.span()):clip.equals("JumpLand")?u.jumpPhase():moving?stride[i]:clock*.5f;
      float height=y+u.jump+(u.riding?seats[u.mount]-.37f:0);
      if(u.riding)height+=min(1,u.speed*.25f)*(.017f*(float)sin(ridePhase*12.566f));
-     if(i==0&&equip>0&&u.attack==0&&!u.riding&&u.jump==0&&!u.low){
+     if(i==0&&equip>0&&u.attack==0&&!u.riding&&u.jump==0&&u.settle==0&&!u.low){
       clip="Equip";phase=1-equip/.52f;
      }
      Draw p=f.add(i==0&&(f.camp||hud.quality==2)?"courier":"travel",u.x,height,u.z,face+3.141593f,1);
-     if(moving&&(u.attack>0||u.low||clip.equals("ArcHold")||clip.equals("Equip")))p.legs=stride[i];
+     if(moving&&u.jump==0&&(u.settle>0||u.attack>0||u.low||clip.equals("ArcHold")||clip.equals("Equip")))p.legs=stride[i];
      p.walkLegs=moving&&!running[i];
      if(u.low&&moving&&u.attack==0&&u.jump<=0){clip="Crouch";phase=.5f;}
      p.heldArrow=u.heldArrow();p.flash=u.hit*4;p.recoil=u.react;
@@ -239,8 +239,13 @@ final class Rig {
    zoom+=((g.aim?1:0)-zoom)*(1-(float)exp(-dt*14));float field=h.riding?58:53;f.fov=field-(field-36)*zoom;
    if(!h.riding)y-=(g.comparison?.47f:-.025f)*(1-zoom);
    float shoulder=h.riding?.46f:g.comparison?.46f+.20f*(1-zoom):.40f+.12f*(1-zoom);
-   actionRoom+=((h.attack>0||!h.bare&&h.weapon==3?1:0)-actionRoom)*(1-(float)exp(-dt*11));
-   float dx=f.dx,dz=f.dz,length=h.riding?6.8f-zoom*1.9f:g.comparison?2.87f-zoom*.92f:1.58f+.58f*actionRoom-zoom*.17f;
+   // Don't pump the camera between consecutive animations. Keep the
+   // equipped silhouette clear of the backpack, then ease to the idle view.
+   linger=h.attack>0?.38f:max(0,linger-dt);
+   float space=h.riding?0:!h.bare&&h.weapon==3?1:linger>0?.80f:0;
+   actionRoom+=(space-actionRoom)*(1-(float)exp(-dt*(space>actionRoom?8:4)));
+   if(!g.comparison)shoulder+=.195f*actionRoom*(1-zoom);
+   float dx=f.dx,dz=f.dz,length=h.riding?6.8f-zoom*1.9f:g.comparison?2.87f-zoom*.92f:1.58f+.48f*actionRoom-zoom*.17f;
    float back=length*Match.cosf(g.pitch),ox=-dx*back+shoulder*dz,oz=-dz*back-shoulder*dx,oy=length*Match.sinf(g.pitch),k=0;
    Basin.Feature interior=g.b.gallery(h.x,h.z);
    for(int j=1;j<=24;j++){

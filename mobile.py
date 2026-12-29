@@ -351,6 +351,11 @@ def model(path):
       pose[ankle-3:ankle+1,1,3]+=adjust*np.array([.2,.46,.78,1])
      pose[:,1,3]+=lift-floor_y(pose)
      assert abs(floor_y(pose)-lift)<.001
+    # Simulation already supplies vertical travel. Keep the lower shoe at
+    # the animated local origin, including the compression and takeoff keys.
+    if human and anim['name'] in ('JumpLand','Crouch','Equip','Guard','Interact','CrescentArc','ReedReach','BellRise','BowDraw','ArcHold'):
+     pose[:,1,3]-=floor_y(pose)
+     assert abs(floor_y(pose))<.001
     if name=='travel' and anim['name'] in ('Idle','Walk','Run','Crouch'):
      row=['Idle','Walk','Run','Crouch'].index(anim['name'])
      if len(keys)==round(.125*len(shadows[row])*(frames-1)) and len(shadows[row])<8:

@@ -542,6 +542,19 @@ final class Stage implements GLSurfaceView.Renderer {
   }
   return false;
  }
+ // Match apparel.bag's actual spine weights and the displayed (blended) pose.
+ // Recompute only while drawing the hero. No previous-frame world offsets.
+ final float[] bagPose=new float[16],rack=new float[16];
+ boolean rackReady;
+ void rackPose(){
+  float[] v=previous[0];
+  Matrix.setIdentityM(bagPose,0);
+  for(int row=0;row<3;row++)for(int col=0;col<4;col++){
+   int k=4*row+col;
+   bagPose[4*col+row]=.81f*v[192+k]+.19f*v[180+k];
+  }
+  Matrix.multiplyMM(rack,0,model,0,bagPose,0);rackReady=true;
+ }
  final float[] dynamicBounds=new float[6];
  boolean hidden(Rig.Draw d){
   if(d.missile||d.index==0||d.name.equals("shade"))return false;
@@ -559,13 +572,21 @@ final class Stage implements GLSurfaceView.Renderer {
    Matrix.translateM(model,0,d.x,d.y,-d.z);Matrix.rotateM(model,0,-d.yaw*57.29578f,0,1,0);Matrix.scaleM(model,0,d.scale,d.scale,d.scale);
    if(d.name.equals("shade")){model[1]=d.sx;model[9]=d.sz;}
    if(d.roll!=0)Matrix.rotateM(model,0,d.roll,0,0,1);
-   if(d.carry!=0)Matrix.rotateM(model,0,22*d.carry,0,0,1);
+   if(d.carry!=0){
+    if(!rackReady)return;
+    System.arraycopy(rack,0,model,0,16);
+    boolean bow=d.name.equals("gear3"),bell=d.name.equals("gear2");
+    Matrix.translateM(model,0,-.185f*d.carry,bow?1.17f:.96f,-.247f);
+    Matrix.rotateM(model,0,(bow?12:bell?16:10)*d.carry,0,0,1);
+    if(bow&&d.carry>0)Matrix.rotateM(model,0,180,0,1,0);
+   }
    if(d.missile)Matrix.rotateM(model,0,-90+27*(1-2*d.phase),1,0,0);
    if(d.index>=0&&d.flash>0){
     float pulse=(float)Math.sin(d.flash*Math.PI)*d.recoil;
     Matrix.rotateM(model,0,-10*pulse,1,0,.3f);
    }
    if(heroPass!=2&&m.bones!=0&&!(app.profile&&app.probe==7))animate(m,d);
+   if(d.index==0&&m.bones==80&&heroPass!=2)rackPose();
   }
   for(Part p:m.parts){
    if(d==null&&(terrain!=(p.kind==2)||foliage!=(p.kind==1)||p.kind!=4&&outside(p.box)))continue;
@@ -757,7 +778,7 @@ final class Stage implements GLSurfaceView.Renderer {
   int probe=app.profile&&!f.camp?app.probe:0;
   if(probe>=3&&probe<19){cacheValid=false;record=false;}
   if(record){glBindFramebuffer(GL_FRAMEBUFFER,backdrop);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);}
-  int early=-1;
+  rackReady=false;int early=-1;
   long scenery=app.profile?System.nanoTime():0;
   if(!cacheValid){
   Matrix.multiplyMM(vp,0,projection,0,f.view,0);planes();

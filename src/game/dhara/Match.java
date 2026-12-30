@@ -7,12 +7,13 @@ import static java.lang.Math.*;
 
 /** Fixed-step local survival simulation. Coordinates in metres, yaw in radians. */
 final class Match {
- static final String[] names={"Crescent","Thorn","Gada","Reed bow","Remedy","Vest","Quiver","Suncrest","Ward"};
- static final float[] reach={2.8f,4.1f,2.6f,78};
- static final float[] cooldown={.48f,.81f,1.02f,1.08f};
+ static final String[] names={"Crescent","Thorn","Gada","Reed bow","Remedy","Vest","Quiver","Suncrest","Ward","Chakram","Tabar"};
+ static boolean equipable(int id){return id>=0&&id<4||id==9||id==10;}
+ static final float[] reach={2.8f,4.1f,2.6f,78,0,0,0,0,0,34,2.95f};
+ static final float[] cooldown={.48f,.81f,1.02f,1.08f,0,0,0,0,0,1.34f,.86f};
  static final float BOW_CONTACT=.70f;
- static final float[] duration={.46f,.68f,.86f,.78f};
- static final float[] power={26,36,48,34};
+ static final float[] duration={.46f,.68f,.86f,.78f,0,0,0,0,0,.94f,.76f};
+ static final float[] power={26,36,48,34,0,0,0,0,0,24,37};
  static final class Unit {
   float x,z,yaw,hp=100,energy=100,speed,delay,attack,jump,vy,hit,heal,think,tx,tz,stuck;
   float level,settle;int path;
@@ -34,8 +35,9 @@ final class Match {
   Unit pending;
   float event,originX,originZ,originY,react,amount;
   void cancel(){pending=null;alternate=toss=false;attack=event=0;}
-  float travelWindow(){return toss?.39f:.27f;}
-  boolean inFlight(){return !bare&&(toss||weapon==3)&&event>0&&event<=travelWindow();}
+  float travelWindow(){return halo()?.42f:toss?.39f:.27f;}
+  boolean halo(){return !bare&&weapon==9&&!alternate;}
+  boolean inFlight(){return !bare&&(toss||weapon==3||halo())&&event>0&&event<=travelWindow();}
   // Key 32 is the last extended silhouette in both 50-key clips.
   // Match the visual release to the same event that exchanges held/loose art.
   float actionPhase(){
@@ -46,7 +48,7 @@ final class Match {
   }
   boolean heldArrow(){return !bare&&weapon==3&&attack>0&&event>travelWindow();}
   float span(){return bare?.52f:toss?.96f:duration[weapon];}
-  float recovery(){return bare?.61f:toss?1.46f:cooldown[weapon];}
+  float recovery(){return bare?.61f:weapon==10&&alternate?1.14f:weapon==9&&alternate?.98f:toss?1.46f:cooldown[weapon];}
   float shotX,shotZ;
   float motionTime,vx,vz,review,oldX,oldZ,detour,turn;
   int mount,weapon,other=-1,rank,otherRank,meds=1,kills,arrows=18,target=-1;
@@ -110,7 +112,7 @@ final class Match {
   loot.add(clear(hero.x-4,hero.z-5,7,0));
   int caravan=0;
   for(float[] p:Basin.sites){
-   for(int i=0;i<21;i++)loot.add(clear(p[0]+rng.nextInt(73)-36,p[1]+rng.nextInt(73)-36,i%7,grade()));
+   for(int i=0;i<21;i++)loot.add(clear(p[0]+rng.nextInt(73)-36,p[1]+rng.nextInt(73)-36,i==14?9:i==16?10:i%7,grade()));
    loot.add(clear(p[0]+10,p[1]-10,7,++caravan%3));
    loot.add(clear(p[0]-9,p[1]+7,8,0));
   }
@@ -281,7 +283,7 @@ final class Match {
   if(!p.live||abs(p.level-a.level)>.55f||p.kind==8&&a.shield>0||p.kind==4&&a.meds>=4||p.kind==5&&a.vest||p.kind==6&&a.arrows>=48)return false;
   if(p.kind==a.weapon)return p.rank>a.rank;
   if(p.kind==a.other)return p.rank>a.otherRank;
-  return a==hero||p.kind!=7&&(p.kind>=4||a.other<0);
+  return a==hero||p.kind!=7&&(!equipable(p.kind)||a.other<0);
  }
  int nearby(Item[] items){
   java.util.Arrays.fill(items,null);int n=0;
@@ -344,7 +346,7 @@ final class Match {
   if(p.kind==a.weapon||p.kind==a.other){
    if(!useful(a,p))return;
    if(p.kind==a.weapon)a.rank=p.rank;else a.otherRank=p.rank;
-  }else if(p.kind<4){
+  }else if(equipable(p.kind)){
    if(a.other<0){a.other=a.weapon;a.otherRank=a.rank;}
    else {Item dropped=new Item(a.x,a.z,a.weapon,a.rank);dropped.level=a.level;loot.add(dropped);}
    a.cancel();a.bare=false;a.weapon=p.kind;a.rank=p.rank;a.delay=.24f;
@@ -396,15 +398,15 @@ final class Match {
   if(a.delay>0||a.heal>0||a.riding||!a.bare&&a.weapon==3&&a.arrows<=0)return;
   a.alternate=alternate;a.toss=toss;a.originX=a.x;a.originZ=a.z;a.originY=b.floor(a.x,a.z)+a.level;
   int id=a.bare?0:a.weapon;if(id==3)a.arrows--;
-  float dx=sinf(a.yaw),dz=cosf(a.yaw),best=a.bare?1.42f:toss?27:reach[id];
+  float dx=sinf(a.yaw),dz=cosf(a.yaw),best=a.bare?1.42f:toss?27:id==9&&alternate?2.35f:reach[id];
   Unit victim=null;
   for(Unit u:units)if(u!=a&&u.hp>0&&abs(u.level-a.level)<.75f){
    float d=a.dist(u.x,u.z);
-   if(d>best||(dx*(u.x-a.x)+dz*(u.z-a.z))<d*((id==3||toss)?(a==hero&&aim?.996f:.965f):-.15f)||!visible(a,u.x,u.z))continue;
+   if(d>best||(dx*(u.x-a.x)+dz*(u.z-a.z))<d*((id==3||a.halo()||toss)?(a==hero&&aim?.996f:.965f):-.15f)||!visible(a,u.x,u.z))continue;
    victim=u;best=d;
   }
   a.delay=a.recovery()*(a==hero?1:veteran?1.25f:1.45f);a.attack=a.span();
-  a.event=toss?.73f:id==3?BOW_CONTACT:id==2?.54f:id==1?.33f:.19f;
+  a.event=id==9?(alternate?.34f:.79f):id==10?(alternate?.52f:.39f):toss?.73f:id==3?BOW_CONTACT:id==2?.54f:id==1?.33f:.19f;
   if(a!=hero&&id==3&&rng.nextFloat()<.38f)victim=null;
   a.shotX=victim==null?a.x+dx*best:victim.x;a.shotZ=victim==null?a.z+dz*best:victim.z;
   a.pending=victim;
@@ -412,14 +414,14 @@ final class Match {
  void contact(Unit a,float dt){
   if(a.event<=0)return;
   a.event-=dt;if(a.event>0)return;
-  if(a==hero){soundSerial++;cue=a.bare?2:3+a.weapon;}
+  if(a==hero){soundSerial++;cue=a.bare?2:a.weapon>=9?a.weapon:3+a.weapon;}
   Unit v=a.pending;a.pending=null;
   if(v==null||v.hp<=0||abs(v.level-a.level)>.8f||!visible(a,v.x,v.z))return;
-  if(!a.bare&&(a.toss||a.weapon==3)){
+  if(!a.bare&&(a.toss||a.weapon==3||a.halo())){
    if(v.dist(a.shotX,a.shotZ)>2.25f)return;
-  }else if(a.dist(v.x,v.z)>(a.bare?1.42f:reach[a.weapon])+.75f)return;
+  }else if(a.dist(v.x,v.z)>(a.bare?1.42f:a.weapon==9?2.35f:reach[a.weapon])+.75f)return;
   v.react=a.bare?.43f:a.weapon==2?1.2f:a.toss?.95f:.72f;
-  hurt(v,a.bare?12:(a.toss?31:power[a.weapon])*(1+.13f*a.rank)*(a==hero?1:.59f),a);
+  hurt(v,a.bare?12:(a.toss?31:a.weapon==9&&a.alternate?29:a.weapon==10&&a.alternate?42:power[a.weapon])*(1+.13f*a.rank)*(a==hero?1:.59f),a);
  }
  boolean fits(Unit a,float x,float z){
   if(a==hero)for(int i=1;i<units.length;i++){

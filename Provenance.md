@@ -247,3 +247,7 @@ e889edd96192a396efec0bf0baed370fdff4a8d3b2efdc3809722eb19cd21941 m006_head_color
 ```
 
 equine.py uses the project's Mare skin, not a third-party animal scan. Original rest-shape displacement, coat variation and one continuous woven saddle panel replace overlapping layers. The previous 20-joint rig and three animal clips are retained. New wing panels, roof finial and split tail arc use the existing ferry materials. All are visual assets.
+
+### Halo and Crest equipment
+
+The Met's [Quoit (Chakra)](https://www.metmuseum.org/art/collection/search/30169) informs the gold accent palette and [Tabar catalogue entry](https://www.metmuseum.org/art/collection/search/30894) informs naming only. The latter has no public object image. No museum scans, inscriptions or religious text are reproduced. The enamel sun and scalloped fan motifs, action icons, offline noise transients, socket-local meshes and game-state timing are original. Halo, Orbit, Crest and Eclipse are newly baked variations of our game gestures with independent upper-body timing and sway. They share an existing hand socket. They are not motion capture or historical demonstrations.

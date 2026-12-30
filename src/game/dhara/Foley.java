@@ -5,7 +5,7 @@ import android.content.res.AssetFileDescriptor;
 // Owned by the UI loop. Only play contacts that occurred during the current update.
 final class Foley {
  private SoundPool pool;
- private final int[] ids=new int[9];
+ private final int[] ids=new int[11];
  private int ready,reported;
  private final Main app;
  private boolean alternate,mounted;
@@ -17,7 +17,7 @@ final class Foley {
    pool.setOnLoadCompleteListener((p,id,status)->{
     if(p!=pool||status!=0)return;
     for(int i=0;i<ids.length;i++)if(ids[i]==id)ready|=1<<i;
-    if(app.profile&&ready==511)android.util.Log.i("Dhara","FOLEY_READY");
+    if(app.profile&&ready==(1<<ids.length)-1)android.util.Log.i("Dhara","FOLEY_READY");
    });
    for(int i=0;i<ids.length;i++)try(AssetFileDescriptor fd=app.getAssets().openFd("cue"+i+".wav")){
     ids[i]=pool.load(fd,1);

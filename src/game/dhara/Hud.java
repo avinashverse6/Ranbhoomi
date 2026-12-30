@@ -23,10 +23,10 @@ final class Hud extends View {
  final Match.Item[] choices=new Match.Item[3];
  String pickup(Match.Item p,Match.Unit h){
   if(p.kind==7)return p.rank==0?"Ride horse":p.rank==1?"Ride elephant":p.rank==3?"Board skiff":"Drive chariot";
-  String verb=p.kind==h.weapon||p.kind==h.other?"Upgrade ":p.kind<4&&h.other>=0?"Replace with ":"Take ";
-  return verb+Match.names[p.kind]+(p.kind<4?" / "+ranks[p.rank]:"");
+  String verb=p.kind==h.weapon||p.kind==h.other?"Upgrade ":Match.equipable(p.kind)&&h.other>=0?"Replace with ":"Take ";
+  return verb+Match.names[p.kind]+(Match.equipable(p.kind)?" / "+ranks[p.rank]:"");
  }
- static final String[] icons={"Strike","Thrust","Gada","Fire"};
+ static final String[] icons={"Strike","Thrust","Gada","Fire","","","","","","Halo","Fan"};
  void slot(int item,float x,boolean selected,int arrows){
   int ink=selected?GOLD:PAPER;
   box(x,481,128,49,0xee0a1a22);
@@ -120,7 +120,7 @@ final class Hud extends View {
   }
   if(app.profile&&app.getIntent().hasExtra("mount")){
    int ride=app.getIntent().getIntExtra("mount",0);
-   for(Match.Item p:match.loot)if(p.kind==7&&p.rank==ride){
+   for(Match.Item p:match.loot)if(p.kind==7&&p.rank==ride&&(!app.getIntent().getBooleanExtra("pasture",false)||p.x>100&&p.z>100)){
     match.hero.x=p.x;match.hero.z=p.z;match.take(match.hero,p);break;
    }
    android.util.Log.i("Dhara","RIDING "+match.hero.riding+" "+match.hero.mount);
@@ -183,6 +183,11 @@ final class Hud extends View {
   }else if(s.equals("Gada")){
    canvas.rotate(40);dot(0,-8,8,color);line(0,0,0,16,4,color);
    line(-4,14,4,14,3,color);line(0,-15,0,-1,2,color);
+  }else if(s.equals("Halo")){
+   canvas.drawCircle(0,0,14,p);canvas.drawCircle(0,0,8,p);line(-10,10,-5,5,3,color);
+  }else if(s.equals("Fan")){
+   canvas.rotate(38);line(-4,-17,-4,17,4,color);
+   canvas.drawArc(-18,-18,13,6,-58,116,false,p);line(-4,-15,6,-16,3,color);line(-4,0,6,4,3,color);
   }else if(s.equals("Strike")){
    canvas.rotate(43);mark.rewind();mark.moveTo(0,-18);mark.lineTo(-3.4f,-10);mark.lineTo(-2,7);mark.lineTo(2,7);mark.lineTo(3.4f,-10);mark.close();
    p.setStyle(Paint.Style.FILL);canvas.drawPath(mark,p);line(-8,7,8,7,3,color);line(0,7,0,15,3,color);dot(0,16,2,color);
@@ -436,8 +441,8 @@ final class Hud extends View {
    return;
   }
   if(!h.riding&&!h.bare&&h.weapon!=1){
-   String style=h.weapon==3?"Echo":h.weapon==2?"Orbit":"Flourish";
-   if(control(h.weapon==3?"Fire":h.weapon==2?"Gada":"Strike",1,h.alternate&&h.attack>0)){
+   String style=h.weapon==9?"Orbit":h.weapon==10?"Eclipse":h.weapon==3?"Echo":h.weapon==2?"Orbit":"Flourish";
+   if(control(icons[h.weapon],1,h.alternate&&h.attack>0)){
     if(attack<0)g.perform(h,false,true);if(app.profile)android.util.Log.i("Dhara","SECONDARY "+h.weapon+" "+h.alternate);
     return;
    }
@@ -449,7 +454,7 @@ final class Hud extends View {
    }
    if(draw)label("Throw",px(1),padY[1]+pad(1)+9,13,PAPER);
   }
-  if(control(h.riding?(h.mount==2?"Pulse":"Exit"):h.bare?"Strike":h.weapon==3?"Fire":h.weapon==1?"Thrust":h.weapon==2?"Gada":"Strike",0,attack>=0)){
+  if(control(h.riding?(h.mount==2?"Pulse":"Exit"):h.bare?"Strike":icons[h.weapon],0,attack>=0)){
    if(h.riding&&h.mount==2){
     boolean ok=g.resonate();if(ok)app.chime();
     if(app.profile)android.util.Log.i("Dhara","RESONANCE "+ok+" hits="+g.pulseHits);
@@ -464,7 +469,7 @@ final class Hud extends View {
   if(near!=null){
    float bx=left?18:W-238;
    if(!draw&&hit(bx,136,220,54)){
-    g.take(h,near);g.interpolate=false;if(!near.live&&near.kind<4)swapUntil=g.time+.8f;
+    g.take(h,near);g.interpolate=false;if(!near.live&&Match.equipable(near.kind))swapUntil=g.time+.8f;
     android.util.Log.i("Dhara","EQUIPPED "+h.weapon);return;
    }
    if(draw){

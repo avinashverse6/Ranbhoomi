@@ -10,6 +10,20 @@ public class Flight {
  public static void main(String[] args)throws Exception{
   Basin b=new Basin(Files.readAllBytes(Paths.get("assets/basin")));
   Match range=new Match(b,71,0,79);
+  for(int kind:new int[]{9,10}){
+   assert range.loot.stream().filter(p->p.kind==kind).count()==9;
+   for(boolean variant:new boolean[]{true,false}){
+    Match g=fight(b,1.9f,0);Match.Unit h=g.hero;
+    g.take(h,new Match.Item(h.x,h.z,kind,1));
+    assert h.weapon==kind&&h.other==0&&!h.riding;
+    h.delay=0;g.perform(h,false,variant);assert h.pending!=null;
+    float wait=h.event;
+    g.contact(h,wait-.1f);assert h.inFlight()==(kind==9&&!variant);
+    g.contact(h,.11f);assert g.impactSequence==1&&g.soundSerial==1&&g.cue==kind;
+    g.contact(h,.1f);assert g.impactSequence==1;
+    h.swap();assert h.other==kind&&h.weapon==0;
+   }
+  }
   int horses=0;
   for(Match.Item item:range.loot)if(item.kind==7&&item.rank==0){
    horses++;assert !b.blocked(item.x,item.z,1.25f)&&!b.wet(item.x,item.z);

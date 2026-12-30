@@ -680,6 +680,24 @@ final class Stage implements GLSurfaceView.Renderer {
    }else if(d.index>=0){v=previous[d.index][i]=v*mix+outgoing[d.index][i]*(1-mix);}
    pose.put(v);
   }
+  // Rotate the planted ankle back against the avatar heading. Return
+  // during the airborne half cycle. Only the main character pays this cost.
+  if(m.bones==80&&d.index==0&&d.turnWeight>.002f){
+   for(int j=6;j<=12;j+=6){
+    float phase=(d.turnCycle+(j==6?0:.5f))%1;
+    float angle=Pivot.turn(phase)*d.turnWeight;
+    float lift=Pivot.lift(phase)*d.turnWeight;
+    for(int q=0;q<4;q++){
+     float f=1-q*.25f,c=(float)Math.cos(angle*f),s=(float)Math.sin(angle*f);
+     int k=12*(j-q);
+     for(int col=k;col<k+4;col++){
+      float x=pose.get(col),z=pose.get(col+8);
+      pose.put(col,c*x+s*z);pose.put(col+8,c*z-s*x);
+     }
+     pose.put(k+7,pose.get(k+7)+lift*f);
+    }
+   }
+  }
   // Move each ankle toward the sampled ground plane and taper the offset
   // through the split shin. The bind-space ankle centres are in metres.
   if(m.bones==80&&(d.sx!=0||d.sz!=0)){
@@ -719,11 +737,13 @@ final class Stage implements GLSurfaceView.Renderer {
  // The released presentation mesh is centred. Both share the same source UVs.
  final float[] releasePose=new float[16];
  long lastHeld;
- void rememberArrow(){
+ boolean lastRing;
+ void rememberArrow(boolean ring){
+  lastRing=ring;
   Matrix.setIdentityM(bagPose,0);
-  for(int r=0;r<3;r++)for(int c=0;c<4;c++)bagPose[4*c+r]=previous[0][79*12+4*r+c];
+  for(int r=0;r<3;r++)for(int c=0;c<4;c++)bagPose[4*c+r]=previous[0][(ring?78:79)*12+4*r+c];
   Matrix.multiplyMM(releasePose,0,model,0,bagPose,0);
-  Matrix.translateM(releasePose,0,0,.3675f,0);
+  if(!ring)Matrix.translateM(releasePose,0,0,.3675f,0);
   lastHeld=System.nanoTime();
  }
  void rackPose(){
@@ -768,10 +788,15 @@ final class Stage implements GLSurfaceView.Renderer {
     Matrix.rotateM(model,0,(bow?10:bell?13:5)*d.carry,0,0,1);
     if(bow&&d.carry>0)Matrix.rotateM(model,0,180,0,1,0);
    }
-   if(d.missile)Matrix.rotateM(model,0,-90+27*(1-2*d.phase),1,0,0);
-   if(d.localArrow&&d.phase<.4f&&lastHeld!=0&&System.nanoTime()-lastHeld<350000000L){
+   if(d.missile&&d.name.equals("gear9")){
+    Matrix.rotateM(model,0,720*d.phase,0,0,1);
+    Matrix.translateM(model,0,0,-.197f,0);
+   }else if(d.missile)Matrix.rotateM(model,0,-90+27*(1-2*d.phase),1,0,0);
+   if(d.localArrow&&lastRing==d.name.equals("gear9")&&d.phase<.4f&&lastHeld!=0&&System.nanoTime()-lastHeld<350000000L){
     float t=d.phase/.4f;t=t*t*(3-2*t);
-    for(int i=0;i<16;i++)model[i]=releasePose[i]+(model[i]-releasePose[i])*t;
+    // Do not blend opposed spin bases through zero scale. Carry translation
+    // only for the radial effect, retaining a rigid, readable silhouette.
+    for(int i=lastRing?12:0;i<16;i++)model[i]=releasePose[i]+(model[i]-releasePose[i])*t;
    }
    if(d.index>=0&&d.flash>0){
     float pulse=(float)Math.sin(d.flash*Math.PI)*d.recoil;
@@ -782,7 +807,7 @@ final class Stage implements GLSurfaceView.Renderer {
     animate(m,d);
     if(app.profile)animationNs+=System.nanoTime()-before;
    }
-   if(d.index==0&&m.bones==80&&heroPass!=2){rackPose();if(d.heldArrow)rememberArrow();}
+   if(d.index==0&&m.bones==80&&heroPass!=2){rackPose();if(d.heldArrow||d.item==9)rememberArrow(d.item==9);}
   }
   int firstPart=m.boundaries==null?0:m.boundaries[gapTile];
   int lastPart=m.boundaries==null?m.parts.length:m.boundaries[gapTile+1];

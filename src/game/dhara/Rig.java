@@ -7,13 +7,13 @@ final class Rig {
  static final String[] rides={"Mare","Tusker","Rath"},bots={"Scout","Runner","Elder"};
  static final String[] farBots={"FarScout","FarRunner","FarElder"};
  static final String[] parked={"ParkMare","ParkTusker","ParkRath"};
- static final String[] gear={"gear0","gear1","gear2","gear3","gear4","gear5","gear6","gear7","gear8"};
+ static final String[] gear={"gear0","gear1","gear2","gear3","gear4","gear5","gear6","gear7","gear8","gear9","gear10"};
  static final String[] pickups={"pickup0","pickup1","pickup2","pickup3"};
  static final String[] alternate={"AltCrescentArc","Cast","AltBellRise","AltBowDraw"};
  static final String[] action={"CrescentArc","ReedReach","BellRise","BowDraw"};
  static final float[] seats={1.618f,2.728f,1.006f,.76f};
  static class Draw {
-  float inflation,coverage,roll;int carry;boolean localArrow,heldArrow,missile,walkLegs;float recoil;String name,clip;float x,y,z,yaw,scale,phase,flash,legs,sx,sz;int item,index,tree;
+  float turnCycle,turnWeight,inflation,coverage,roll;int carry;boolean localArrow,heldArrow,missile,walkLegs;float recoil;String name,clip;float x,y,z,yaw,scale,phase,flash,legs,sx,sz;int item,index,tree;
   void animate(String name,float p,int equipped,int slot){clip=name;phase=p;item=equipped;index=slot;}
  }
  final Draw[] list=new Draw[512];int count,quality,tile,style;
@@ -22,7 +22,7 @@ final class Rig {
  float hx,hz,dx,dz,fov,velocityX,velocityZ;
  Rig(){for(int i=0;i<list.length;i++)list[i]=new Draw();}
  Draw add(String name,float x,float y,float z,float yaw,float scale){
-  Draw p=list[count++];p.tree=-1;p.inflation=1;p.coverage=1;p.roll=0;p.carry=0;p.legs=-1;p.sx=p.sz=0;p.flash=0;p.localArrow=false;p.heldArrow=false;p.missile=false;p.recoil=0;p.name=name;p.x=x;p.y=y;p.z=z;p.yaw=yaw;p.scale=scale;p.clip=null;p.item=-1;p.index=-1;return p;
+  Draw p=list[count++];p.tree=-1;p.turnWeight=0;p.inflation=1;p.coverage=1;p.roll=0;p.carry=0;p.legs=-1;p.sx=p.sz=0;p.flash=0;p.localArrow=false;p.heldArrow=false;p.missile=false;p.recoil=0;p.name=name;p.x=x;p.y=y;p.z=z;p.yaw=yaw;p.scale=scale;p.clip=null;p.item=-1;p.index=-1;return p;
  }
  boolean visible(float x,float z,float range){
   float a=x-hx,b=z-hz,r=a*a+b*b;
@@ -56,6 +56,7 @@ final class Rig {
   final boolean[] running=new boolean[80],far=new boolean[80],near=new boolean[80];
   final float[] stride=new float[80],lastX=new float[80],lastZ=new float[80];
   final boolean[] tracked=new boolean[80];
+  final Pivot feet=new Pivot();
   float lastTravel;
   float close,heading,clock,ground,arm=1,zoom,ridePhase,equip,eye=1.4f;int item=-1;
   long last;Match old;
@@ -154,8 +155,8 @@ final class Rig {
       x+=lead*(u.shotX-u.originX);z+=lead*(u.shotZ-u.originZ);
       height+=.19f*(1-t);
      }
-     Draw dart=f.add(u.toss?"gear1":"Ash",x,height,z,(float)atan2(u.shotX-u.originX,u.shotZ-u.originZ),1);
-     dart.localArrow=i==0&&!u.toss;dart.missile=true;dart.phase=t;
+     Draw dart=f.add(u.halo()?"gear9":u.toss?"gear1":"Ash",x,height,z,(float)atan2(u.shotX-u.originX,u.shotZ-u.originZ),1);
+     dart.localArrow=i==0&&(u.weapon==3||u.halo());dart.missile=true;dart.phase=t;
      if(!u.toss&&t>.08f){
       Draw glint=f.add("Glint",x,height,z,dart.yaw,i==0?1+.27f*Match.sinf(t*3.14159f):1);
       glint.missile=true;glint.phase=t;
@@ -182,11 +183,13 @@ final class Rig {
      float turn=(float)atan2(sin(face-heading),cos(face-heading));
      float step=turn*(1-(float)exp(-dt*(u.attack>0?30:15)));
      float limit=(u.attack>0||g.aim?29f:11f)*dt;
-     heading+=max(-limit,min(limit,step));
+     float delta=max(-limit,min(limit,step));
+     feet.tick(delta,dt,!moving&&!f.camp&&!u.riding&&u.attack==0&&u.jump==0&&u.settle==0&&!u.low&&hud.page==Hud.PLAY);
+     heading+=delta;
      face=f.camp?-.05f:u.riding?u.yaw:heading;
     }
     if(detailed){
-     String clip=f.camp?"Idle":u.riding?"Seated":u.attack>0?(u.bare?"FreeHands":u.toss?"Cast":u.alternate?alternate[u.weapon]:action[u.weapon]):u.jump>0||u.settle>0&&!u.low?"JumpLand":u.low&&!moving?"Crouch":!u.bare&&u.weapon==3?"ArcHold":moving?(running[i]?"Run":"Walk"):"Idle";
+     String clip=f.camp?"Idle":u.riding?"Seated":u.attack>0?(u.bare?"FreeHands":u.weapon==9?(u.alternate?"Orbit":"Halo"):u.weapon==10?(u.alternate?"Eclipse":"Crest"):u.toss?"Cast":u.alternate?alternate[u.weapon]:action[u.weapon]):u.jump>0||u.settle>0&&!u.low?"JumpLand":u.low&&!moving?"Crouch":!u.bare&&u.weapon==3?"ArcHold":moving?(running[i]?"Run":"Walk"):"Idle";
      float phase=u.attack>0?u.actionPhase():clip.equals("JumpLand")?u.jumpPhase():moving?stride[i]:clock*.5f;
      float height=y+u.jump+(u.riding?seats[u.mount]-.37f:0);
      if(u.riding)height+=min(1,u.speed*.25f)*(.017f*(float)sin(ridePhase*12.566f));
@@ -195,6 +198,7 @@ final class Rig {
      }
      Draw p=f.add(i==0&&(f.camp||hud.quality==2)?"courier":"travel",u.x,height,u.z,face+3.141593f,1);
      if(moving&&u.jump==0&&(u.settle>0||u.attack>0||u.low||clip.equals("ArcHold")||clip.equals("Equip")))p.legs=stride[i];
+     if(i==0){p.turnCycle=feet.cycle;p.turnWeight=feet.weight;}
      p.walkLegs=moving&&!running[i];
      if(u.low&&moving&&u.attack==0&&u.jump<=0){clip="LowWalk";phase=stride[i];p.legs=-1;}
      p.heldArrow=u.heldArrow();p.flash=u.hit*4;p.recoil=u.react;
@@ -206,7 +210,7 @@ final class Rig {
        height+(u.low?.62f:.95f)+(id==3?.25f:0),u.z-sideX*Match.sinf(face)-.295f*Match.cosf(face),face,1);
       back.carry=side;
      }
-     p.animate(clip,phase,u.bare||u.riding||u.toss&&u.attack>0&&u.event<.39f?-1:u.weapon,i);
+     p.animate(clip,phase,u.bare||u.riding||(u.toss||u.halo())&&u.attack>0&&u.event<=u.travelWindow()?-1:u.weapon,i);
      p.sx=p.sz=0;
      if(!u.riding&&u.jump<=0&&d<13){
       Basin.Feature room=g.b.gallery(u.x,u.z);
@@ -282,7 +286,7 @@ final class Rig {
    boolean equipped=!g.comparison&&!h.riding&&!h.bare;
    float blend=1-(float)exp(-dt*12);
    tallFocus+=((tall?1:0)-tallFocus)*blend;
-   longFocus+=((equipped&&h.weapon==1?1:0)-longFocus)*blend;
+   longFocus+=((equipped&&(h.weapon==1||h.weapon==10)?1:0)-longFocus)*blend;
    wideFocus+=((equipped&&h.weapon==2?1:0)-wideFocus)*blend;
    f.fov=field-(field-36-8*(tallFocus+wideFocus)-12*longFocus)*zoom;
    y+=.11f*tallFocus*zoom;

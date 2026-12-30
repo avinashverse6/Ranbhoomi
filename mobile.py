@@ -1,5 +1,5 @@
 """Bake skinned poses and interleaved draw buffers from project glTF, never game logic."""
-import apparel,gait,district,equine
+import apparel,gait,district,equine,relics
 import numpy as np,struct,json,io,hashlib,shutil
 from pathlib import Path
 from PIL import Image,ImageFilter
@@ -280,6 +280,13 @@ def model(path):
     buf=io.BytesIO();img.save(buf,'PNG')
     batches.append((int(surface=='opacity'),0,texture(buf.getvalue()),v,indices))
     total+=len(indices)//3
+  for item in (9,10):
+   prop,faces=relics.relic(item)
+   batches.append((0,item+1,white,prop,faces));total+=len(faces)//3
+   if name=='travel':
+    looseProp=prop[:,:12].copy()
+    bounds=np.array([looseProp[:,:3].min(0),looseProp[:,:3].max(0)],'<f')
+    (M/('gear%d.mesh'%item)).write_bytes(pack(0,0,1)+pack(0,0,len(prop),len(faces))+string(white)+bounds.tobytes()+looseProp.tobytes()+faces.tobytes())
   cargo,faces,fabric=apparel.bag()
   batches.append((0,0,texture(fabric),cargo,faces));total+=len(faces)//3
   occlusion(batches)
@@ -502,6 +509,13 @@ def model(path):
      q[group,:,3]=(q[group,:,3]-center)@r.T+center
      q[group,:,:3]=r@q[group,:,:3]
     clips.append(string('Cast')+pack(frames)+take.tobytes())
+    clips.append(string('Halo')+pack(frames)+relics.act(take,'Halo').tobytes())
+   if human and anim['name'] in ('CrescentArc','BellRise'):
+    mode='Orbit' if anim['name']=='CrescentArc' else 'Eclipse'
+    clips.append(string(mode)+pack(frames)+relics.act(take,mode).tobytes())
+    if mode=='Orbit':
+     base=np.frombuffer(b''.join(keys),'<f').reshape(frames,count,3,4)
+     clips.append(string('Crest')+pack(frames)+relics.act(base,'Crest').tobytes())
  if stances:
   walk=stances['Walk']
   low=stances['Crouch']

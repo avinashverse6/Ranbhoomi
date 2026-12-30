@@ -29,7 +29,7 @@ jobs:
           out/venv/bin/python framing.py
           out/venv/bin/python cast/contact.py
           out/venv/bin/python check.py
-          javac -d out/tests src/game/dhara/{Match,Basin,Residency}.java test/*.java
+          javac -d out/tests src/game/dhara/{Match,Basin,Residency,Pivot}.java test/*.java
           java -ea -cp out/tests game.dhara.Survey
           java -ea -cp out/tests game.dhara.Gallery
           java -ea -cp out/tests game.dhara.Threshold
@@ -37,6 +37,7 @@ jobs:
           java -ea -cp out/tests game.dhara.River
           java -ea -cp out/tests game.dhara.Keep
           java -ea -cp out/tests game.dhara.Buckets
+          java -ea -cp out/tests game.dhara.Turn
           java -ea -cp out/tests game.dhara.Motion
           java -ea -cp out/tests game.dhara.Pace
           java -ea -cp out/tests game.dhara.Loadout

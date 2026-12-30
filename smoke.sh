@@ -570,7 +570,7 @@ test "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1
 adb shell pm path game.dhara | grep package:
 # Each action receives the same stationary virtual rival. This is restricted
 # to the x86_64 profile entry. All taps go through the production HUD.
-for item in 1 2 3 0;do
+for item in 1 2 3 0 9 10;do
  for attempt in 1 2; do
  adb shell am force-stop game.dhara
  adb logcat -c
@@ -585,9 +585,19 @@ for item in 1 2 3 0;do
  adb shell input tap 882 352
  await_event "PRIMARY $item"
  await_event "IMPACT $item"
- await_event "FOLEY_STREAM $((3+item))"
+ cue=$((3+item))
+ if [ "$item" -ge 9 ];then cue=$item;fi
+ await_event "FOLEY_STREAM $cue"
  await_event "FOLEY_STREAM 8"
  adb exec-out screencap -p >out/ping-$item.png
+ if [ "$item" -ge 9 ];then
+  sleep 1
+  adb logcat -c
+  adb shell input tap 781 245
+  await_event "SECONDARY $item true"
+  await_event "IMPACT $item"
+  adb exec-out screencap -p >out/variant-$item.png
+ fi
  if [ "$item" = 1 ];then
   sleep 1
   adb logcat -c
@@ -693,11 +703,24 @@ for ride in 0 1 2 3;do
  if [ "$ride" = 0 ];then await_event 'FOLEY_STREAM 7';await_event 'FOLEY_STREAM 1';fi
  adb exec-out screencap -p >out/ride-$ride.png
  if [ "$ride" = 0 ];then
-  adb shell input swipe 305 220 845 220 800
+  adb shell input swipe 305 220 760 220 800
   sleep 1
   adb exec-out screencap -p >out/mare-side.png
  fi
 done
+
+# Record a second ride out in open country, using real movement controls.
+adb shell am force-stop game.dhara
+adb logcat -c
+adb shell am start -W -n game.dhara/.Main --ez profile true --ei mount 0 --ez pasture true
+await_event FRAME_OK
+adb shell input tap 756 418
+await_event "RIDING true 0"
+await_event "PAGE 2"
+sleep 2
+adb shell input swipe 305 220 760 220 800
+sleep 1
+adb exec-out screencap -p >out/pasture.png
 
 # Optional sustained normal entry on our disposable emulator. No profiling intent,
 # no data clear or restart of the app during the timed interval.

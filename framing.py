@@ -22,7 +22,7 @@ for model in ('travel','courier'):
         kind,flag,count,t,k=struct.unpack_from('<5I',data,i);i+=44+k
         if flag:items.setdefault(flag,[]).append(np.frombuffer(data,'<f',count*20,i).reshape(count,20))
         i+=count*80+t*4
-    for flag,names in enumerate([['CrescentArc','AltCrescentArc'],['ReedReach','Cast'],['BellRise','AltBellRise'],['BowDraw','AltBowDraw','ArcHold']],1):
+    for flag,names in list(enumerate([['CrescentArc','AltCrescentArc'],['ReedReach','Cast'],['BellRise','AltBellRise'],['BowDraw','AltBowDraw','ArcHold']],1))+[(10,['Halo','Orbit']),(11,['Crest','Eclipse'])]:
         v=np.concatenate(items[flag])
         for name in names:
             clip=clips[name]
@@ -34,8 +34,8 @@ for model in ('travel','courier'):
               for aim in ((0,.5,1) if sweep else (0,1)):
                 room=1 if flag in (2,4) else .8
                 focus=aim*int(flag==4)
-                tan=np.tan(np.radians((53-17*aim+8*focus+aim*(12 if flag==2 else 8 if flag==3 else 0))/2))
-                dist=1.58+.48*room-.17*aim+(.19+.25*aim if flag==2 else 0)
+                tan=np.tan(np.radians((53-17*aim+8*focus+aim*(12 if flag in (2,11) else 8 if flag==3 else 0))/2))
+                dist=1.58+.48*room-.17*aim+(.19+.25*aim if flag in (2,11) else 0)
                 if experiment:dist+=.8*max(0,(.264-pitch)/.504,(pitch-.264)/.596)
                 offset=min(.4+(.12+.195*room)*(1-aim),dist*tan*(.68+.075*room))
                 y=xyz[:,:,1]-1.4-.025*(1-aim)-.11*focus

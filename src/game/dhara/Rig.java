@@ -61,12 +61,12 @@ final class Rig {
   long last;Match old;
   final Districts districts;
   Motion(Main app){districts=new Districts(app.bytes("placements"));}
-  float actionRoom,linger;
+  float actionRoom,linger,tallFocus;
   void capture(Rig f,Match g,Hud hud,long now){
    float dt=min(.15f,(now-last)*1e-9f);last=now;
    Match.Unit h=g.hero;
    f.fx=hud.app.profile?hud.app.getIntent().getIntExtra("optics",0):hud.effects;
-   f.batch=hud.app.profile||hud.batch;
+   f.batch=hud.app.profile?!hud.app.getIntent().getBooleanExtra("singleDraw",false):hud.batch;
    f.style=hud.style;f.source=g;f.count=0;f.hx=h.x;f.hz=h.z;f.quality=hud.quality;f.surfaces=f.quality==2&&(hud.app.profile?hud.app.probe>=15:hud.surfaces);
    f.camp=hud.page==Hud.CAMP||hud.page==Hud.SETTINGS;
    float cruise=g.flight==1?2*g.span/Match.TRIP:0;
@@ -74,7 +74,7 @@ final class Rig {
    f.velocityZ=g.flight==1?cruise*Match.cosf(g.routeYaw):g.flight==2?g.glideZ:h.vz;
    f.tile=Districts.cell(h.x,h.z);
    f.dx=Match.sinf(g.yaw);f.dz=Match.cosf(g.yaw);
-   if(g!=old){actionRoom=linger=0;java.util.Arrays.fill(tracked,false);java.util.Arrays.fill(stride,0);java.util.Arrays.fill(running,false);java.util.Arrays.fill(far,false);java.util.Arrays.fill(near,false);old=g;lastTravel=0;ground=g.b.floor(h.x,h.z);arm=1;heading=g.yaw;zoom=clock=ridePhase=equip=0;item=h.weapon;}
+   if(g!=old){actionRoom=linger=tallFocus=0;java.util.Arrays.fill(tracked,false);java.util.Arrays.fill(stride,0);java.util.Arrays.fill(running,false);java.util.Arrays.fill(far,false);java.util.Arrays.fill(near,false);old=g;lastTravel=0;ground=g.b.floor(h.x,h.z);arm=1;heading=g.yaw;zoom=clock=ridePhase=equip=0;item=h.weapon;}
    if(hud.page==Hud.PLAY||f.camp)clock+=dt;
    if(item!=(h.bare?-1:h.weapon)){item=h.bare?-1:h.weapon;equip=.52f;}
    if(hud.page==Hud.PLAY){equip=max(0,equip-dt);if(h.riding)ridePhase+=dt*(h.speed>.2f?min(1.65f,h.speed*.16f):.45f);}
@@ -236,7 +236,12 @@ final class Rig {
     Matrix.setLookAtM(f.view,0,h.x+offset,y+.13f+.14f*close,-h.z-2.89f+1.71f*close,h.x+offset,y-.48f+.63f*close,-h.z,0,1,0);
     return;
    }
-   zoom+=((g.aim?1:0)-zoom)*(1-(float)exp(-dt*14));float field=h.riding?58:53;f.fov=field-(field-36)*zoom;
+   zoom+=((g.aim?1:0)-zoom)*(1-(float)exp(-dt*14));float field=h.riding?58:53;
+   // Tall held silhouettes need more headroom during zoom. Blend across swaps
+   // without changing reticle direction or the collision volume.
+   boolean tall=!g.comparison&&!h.riding&&!h.bare&&h.weapon==3;
+   tallFocus+=((tall?1:0)-tallFocus)*(1-(float)exp(-dt*12));
+   f.fov=field-(field-36-8*tallFocus)*zoom;
    if(!h.riding)y-=(g.comparison?.47f:-.025f)*(1-zoom);
    float shoulder=h.riding?.46f:g.comparison?.46f+.20f*(1-zoom):.40f+.12f*(1-zoom);
    // Don't pump the camera between consecutive animations. Keep the

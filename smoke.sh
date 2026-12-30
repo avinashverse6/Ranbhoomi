@@ -188,8 +188,9 @@ sleep 15
 test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
 adb shell pm path game.dhara | grep package:
 # Same seed and camera, 324-line reference then 450-line Low.
-for variant in reference light medium high redraw instanced crowdFull crowdFar forceHud dryLand oldFacade wetLand oldWater skyWater mirror glow mist grade combined fallback coverTest pulseView;do
- probe=0;fx=0;ldr=false;hide=false;old=false
+for variant in reference light medium high redraw unbatched instanced crowdFull crowdFar forceHud dryLand oldFacade wetLand oldWater skyWater mirror glow mist grade combined fallback coverTest pulseView;do
+ probe=0;fx=0;ldr=false;hide=false;old=false;single=false
+ if [ "$variant" = unbatched ];then probe=3;single=true;fi
  if [ "$variant" = oldFacade ];then old=true;fi
  if [ "$variant" = coverTest ];then probe=3;hide=true;fi
  case "$variant" in mirror) fx=1;; glow) fx=2;; mist) fx=4;; grade) fx=8;; combined) fx=15;; fallback) fx=15;ldr=true;; esac
@@ -203,7 +204,7 @@ for variant in reference light medium high redraw instanced crowdFull crowdFar f
  adb logcat -c
  ref=false
  if [ "$variant" = reference ];then ref=true;fi
- timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ei tier "$tier" --ez reference "$ref" --ei probe "$probe" --ei optics "$fx" --ez ldr "$ldr" --ez oldFacade "$old" --ez coverTest "$hide"
+ timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ei tier "$tier" --ez reference "$ref" --ei probe "$probe" --ei optics "$fx" --ez ldr "$ldr" --ez oldFacade "$old" --ez coverTest "$hide" --ez singleDraw "$single"
  for step in {1..60};do
   if adb logcat -d -s Dhara | grep ENTER_AT;then break;fi
   sleep 1
@@ -535,6 +536,8 @@ for item in 1 2 3 0;do
   await_event 'AIM_VIEW true'
   sleep 1
   adb exec-out screencap -p >out/shoulder-aim.png
+  adb shell input tap 882 352
+  adb exec-out screencap -p >out/shoulder-motion.png
   adb shell input swipe 105 400 148 335 1550
   await_event MOVE_OK
   adb shell input tap 881 246

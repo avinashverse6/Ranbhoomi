@@ -472,3 +472,9 @@ ARM timing, presentation latency and input response, perceived foot contact, spe
 ### NOT DONE
 
 This is an internal checkpoint. Keep the earlier timing fallback. No replacement adult or horse asset approved by visual review yet. Further work includes distinct release poses and arrow contrast, cockpit and flight silhouette, new fictional roster, contact drift/turn and surface-blur review, blend coverage, a fresh final soak and eventual isolated multi-device networking. Do not interpret cosmetic progression as adaptive AI. LAN remains separate.
+
+## Default path 9dc357d
+
+VERIFIED in [run 52812131926](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52812131926), [capture archive](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52812131926/artifacts/18269586164). WEIGHT_ETC false, 54 cadence checks, 512 descents, 60 matches (25 wins, 35 losses), 80 participants, normal and slow-view upstairs, four ride fixtures, primary cue streams 3–6, hit 8, step 0, horse 7 and 1, drop video, restart and expected certificate mismatch with preserved preference.
+
+Same-run control vs revised software surface moving 18.37 vs 17.46 Hz, histogram p95 118 vs 138 ms. Orchard 22.39 vs 23.61 Hz, p95 106 vs 110 ms. Peak of six PSS samples 81714 vs 85341 KiB. Integration p99 0.694 vs 0.132 ms, neither had any above 8 ms. This is a functional checkpoint only. Keep the faster control available, with no claim of an overall pacing improvement. NEEDS PHONE TEST and NOT DONE remain as above.

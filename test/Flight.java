@@ -72,6 +72,17 @@ public class Flight {
    h.holster();m.contact(h,1);assert m.units[1].hp==88;
    h.swap();assert !h.bare&&h.weapon==(id+1)%4&&h.other==id;
   }
+  // A single slow renderer callback can consume all 15 ticks, including
+  // the event and the entire old 220ms diagnostic feedback timer.
+  Match stalled=fight(b,1.9f,2);
+  Match.Unit actor=stalled.hero;
+  stalled.units[1].tx=stalled.units[1].x;stalled.units[1].tz=stalled.units[1].z;
+  stalled.attack(actor);assert actor.pending!=null;
+  stalled.advance(53333334L,false);stalled.advance(233333333L,false);
+  stalled.advance(250000000L,false);
+  assert stalled.impactSequence==0;
+  stalled.advance(250000000L,false);
+  assert stalled.impactSequence==1&&stalled.ping>0;
   for(int group:new int[]{1,3,6,9}){
    m=new Match(b,71,0,79);m.hero.leap();float apex=0;m.moveZ=1;
    for(int frame=0;frame<180;frame+=group)for(int i=0;i<group;i++){

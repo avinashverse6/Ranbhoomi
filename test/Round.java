@@ -28,7 +28,7 @@ public class Round {
   Match g=new Match(b,17,0,1);
   Match.Unit a=g.units[1];a.z=g.hero.z+1;a.x=g.hero.x;
   g.yaw=0;g.fire=true;
-  g.tick(1f/60);assert g.feedback==0;for(int n=0;n<12;n++)g.tick(1f/60);assert g.feedback>0;
+  g.tick(1f/60);assert g.impactSequence==0;for(int n=0;n<12;n++)g.tick(1f/60);assert g.impactSequence>0;
   for(int j=0;j<200&&!g.over();j++)g.tick(1f/60);
   assert g.won()&&g.hero.kills==1;
   int wins=0,loss=0,kills=0;

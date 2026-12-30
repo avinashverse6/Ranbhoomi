@@ -80,7 +80,7 @@ final class Match {
  final Unit[] units;final Unit hero;
  int alive,seed;float cx,cz,radius=1600,time,accum;
  float pingX,pingZ,ping;
- float feedback;boolean eliminated;
+ int impactSequence;boolean eliminated;
  float moveX,moveZ,yaw,pitch=.264f,markX,markZ;
  boolean aim,fire,sprint,marked;
  Item cart;
@@ -368,7 +368,7 @@ final class Match {
   }
   damage=min(damage,a.hp);
   a.hp=max(0,a.hp-damage);
-  if(source==hero){pingX=a.x;pingZ=a.z;ping=1.3f;hero.amount=damage;feedback=.22f;eliminated=a.hp<=0;}
+  if(source==hero){pingX=a.x;pingZ=a.z;ping=1.3f;hero.amount=damage;impactSequence++;eliminated=a.hp<=0;}
   if(a.hp>0)return;
   if(a==hero)lostToCircle=source==null;
   alive--;if(source!=null)source.kills++;
@@ -562,7 +562,7 @@ final class Match {
   if(over()||dt<=0)return;
   if(flight!=0){fly(dt);return;}
   wave=max(0,wave-dt);recharge=max(0,recharge-dt);
-  ping=max(0,ping-dt);feedback=max(0,feedback-dt);time+=dt;radius=time<45?1600:time<245?1600-(time-45)*7.2f:max(0,160-(time-245)*2);
+  ping=max(0,ping-dt);time+=dt;radius=time<45?1600:time<245?1600-(time-45)*7.2f:max(0,160-(time-245)*2);
 
   for(int i=0;i<units.length&&!over();i++){
    Unit a=units[i];if(a.hp<=0)continue;

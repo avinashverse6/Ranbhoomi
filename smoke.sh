@@ -564,6 +564,8 @@ for family in 10 17 18;do
  await_event 'PAGE 2'
  sleep 4
  adb exec-out screencap -p >out/grove-$family.png
+ adb logcat -d --pid="$(adb shell pidof game.dhara | tr -d '\r')" -s Dhara >out/grove-$family.txt
+ grep -m1 -E "CROWNS matched=[1-9]" out/grove-$family.txt
 done
 for ride in 0 1 2 3;do
  adb shell am force-stop game.dhara

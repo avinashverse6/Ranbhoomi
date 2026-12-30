@@ -46,6 +46,9 @@ final class Stage implements GLSurfaceView.Renderer {
  static final String BONE="mat3x4 b=mat3x4(0.);for(int i=0;i<4;i++){if(weights[i]==0.)continue;int j=int(ids[i])*3;b+=weights[i]*mat3x4(rows[j],rows[j+1],rows[j+2]);}vec3 p=vec4(pos,1.)*b;vec3 n=vec4(normal,0.)*b;";
  static final String FS="precision highp float;in vec2 st;in vec4 color;in float fog;in vec3 world;in float slope;uniform sampler2D tex;uniform int kind;uniform vec3 dye;uniform vec2 tile;out vec4 result;";
  static final String SURFACE="void main(){vec4 a=texture(tex,st);if(kind==4){result=a;return;}if(kind==6){float shade=texture(tex,(tile+st)/vec2(16.,32.)).r;result=vec4(.065,.074,.095,shade*(1.-fog));return;}if(kind==5&&a.a<.12)discard;if(kind==1&&a.a<.38)discard;vec3 c=a.rgb*color.rgb*dye;result=vec4(mix(c,vec3(.76,.82,.86),fog),a.a*color.a);}";
+ // Alpha stores a surveyed local tree index on this mesh only.
+ static final String CROWN=SURFACE.replace("a.a*color.a","a.a");
+ static final String CULL_TREE="int treeId=int(tint.a*255.+.5);if((nearTrees[treeId/32]&(1u<<uint(treeId%32)))!=0u){gl_Position=vec4(2.,2.,2.,1.);return;}";
  static final String LAND="uniform sampler2D grass,soil,track,stone,shore;uniform int coast;void main(){vec3 m=texture(tex,st).rgb;vec2 p=world.xz;vec3 c=texture(grass,p*.16,-.38).rgb*vec3(.82,.89,.58);if((coast&4)!=0)c=mix(c,texture(soil,p*.17).rgb*vec3(.99,.77,.52),m.g);if((coast&2)!=0)c=mix(c,texture(stone,p*.13).rgb*.86,smoothstep(.02,.18,1.-slope));if((coast&1)!=0)c=mix(c,texture(shore,p*.22).rgb,1.-smoothstep(.1,2.1,world.y));if((coast&8)!=0)c=mix(c,texture(track,p*.20,-.32).rgb*vec3(1.13,.96,.74),m.r);result=vec4(mix(c*color.rgb*m.b*1.13,vec3(.76,.82,.86),fog),1.);}";
  // Sunlit dielectric GGX lobe over the existing diffuse lighting. No extra samples.
  // Decode authored colour only. Masks, normals and roughness stay linear.
@@ -120,7 +123,7 @@ final class Stage implements GLSurfaceView.Renderer {
   Program(boolean skin,boolean land,boolean solid,boolean group){this(skin,land,solid,group,null);}
   Program(boolean skin,boolean land,boolean solid,boolean group,String surface){
    id=glCreateProgram();
-   glAttachShader(id,shader(GL_VERTEX_SHADER,ATTR+(surface==EARTH?"uniform vec3 eye;out vec2 lightTerms;":"")+(skin?SKIN:"")+(group?"uniform mat4 placements[24];":"")+"void main(){"+(group?"mat4 localModel=placements[gl_InstanceID];":"")+(skin&&!(app.profile&&app.probe==7)?BONE:"vec3 p=pos,n=normal;")+(skin?VS.replace("float a=.78","float a=.91").replace("gl_Position=vp*w;","float rim=1.-abs(dot(N,normalize(vec3(vp[0][3],vp[1][3],vp[2][3]))));color.rgb+=rim*rim*vec3(.145,.158,.185);gl_Position=vp*w;"):group?VS.replace("model","localModel"):surface==EARTH?VS.replace("st=uv;","st=uv;"+GROUND_VERTEX):VS)));
+   glAttachShader(id,shader(GL_VERTEX_SHADER,ATTR+(surface==CROWN?"uniform highp uvec3 nearTrees;":"")+(surface==EARTH?"uniform vec3 eye;out vec2 lightTerms;":"")+(skin?SKIN:"")+(group?"uniform mat4 placements[24];":"")+"void main(){"+(surface==CROWN?CULL_TREE:"")+(group?"mat4 localModel=placements[gl_InstanceID];":"")+(skin&&!(app.profile&&app.probe==7)?BONE:"vec3 p=pos,n=normal;")+(skin?VS.replace("float a=.78","float a=.91").replace("gl_Position=vp*w;","float rim=1.-abs(dot(N,normalize(vec3(vp[0][3],vp[1][3],vp[2][3]))));color.rgb+=rim*rim*vec3(.145,.158,.185);gl_Position=vp*w;"):group?VS.replace("model","localModel"):surface==EARTH?VS.replace("st=uv;","st=uv;"+GROUND_VERTEX):VS)));
    glAttachShader(id,shader(GL_FRAGMENT_SHADER,FS+(surface!=null?surface:land?(app.profile&&(app.probe==6||app.probe==19)?"void main(){result=vec4(mix(color.rgb,vec3(.76,.82,.86),fog),1.);}":LAND):solid?"void main(){vec4 a=texture(tex,st);result=vec4(mix(a.rgb*color.rgb*dye,vec3(.76,.82,.86),fog),1.);}":SURFACE)));
    glLinkProgram(id);int[] ok=new int[1];glGetProgramiv(id,GL_LINK_STATUS,ok,0);
    if(ok[0]==0)throw new IllegalStateException(glGetProgramInfoLog(id));
@@ -133,7 +136,9 @@ final class Stage implements GLSurfaceView.Renderer {
   int loc(String n){return glGetUniformLocation(id,n);}
  }
  int heroPass;
- Program transition,groupFade,groupStone;
+ Program transition,groupFade,groupStone,crownProgram;
+ int nearLocation;
+ final int[] nearTrees=new int[1200],priorTrees=new int[1200];
  Program skinSolid,opaque,basic,actor,land,active,grouped,earth,water,halo,stone;
  static final String[] scans={"grass_ground","brown_mud_03","grass_path_2","rocky_terrain_02","ganges_river_pebbles"};
  static final class Clip {int frames;float[] keys;}
@@ -145,7 +150,7 @@ final class Stage implements GLSurfaceView.Renderer {
  static final class Mesh {
   int[] boundaries;
   long dispatched,reading,loaded,decoded,staging,textureNs,fenceNs;
-  long prepared,requested,payload,maskBytes;boolean staged,compact;int token;String name;int bones,part,vertexBuffer,indexBuffer;ByteBuffer vertexData,indexData;Part[] parts;final HashMap<String,Clip> clips=new HashMap<>();
+  long prepared,requested,payload,maskBytes;boolean staged,compact;int token,treeOffset;String name;int bones,part,vertexBuffer,indexBuffer;ByteBuffer vertexData,indexData;Part[] parts;final HashMap<String,Clip> clips=new HashMap<>();
   final HashSet<String> masks=new HashSet<>();final LinkedHashMap<String,Transfer> images=new LinkedHashMap<>();
  }
  final Map<String,Image> images=new HashMap<>();
@@ -207,6 +212,7 @@ final class Stage implements GLSurfaceView.Renderer {
   // Pack the cell on the I/O worker. Preserve local indices, align each
   // vertex range to its stride and keep independent culling per part.
   boolean cell=m.compact=Character.isDigit(n.charAt(0))||n.equals("Continuity");
+  if(cell&&!n.equals("Continuity"))m.treeOffset=Integer.parseInt(n)*3;
   int vertexBytes=0,indexBytes=0;
   for(int i=0;i<m.parts.length;i++){
    Part p=m.parts[i]=new Part();p.kind=b.getInt();p.flag=b.getInt();int size=b.getInt();p.count=b.getInt();p.texture=string(b);for(int j=0;j<6;j++)p.box[j]=b.getFloat();
@@ -491,6 +497,8 @@ final class Stage implements GLSurfaceView.Renderer {
   transition=new Program(false,false,false,false,dissolve);
   groupFade=new Program(false,false,false,true,dissolve);
   grouped=new Program(false,false,false,true);
+  crownProgram=new Program(false,false,false,false,CROWN);
+  nearLocation=crownProgram.loc("nearTrees");
   opaque=new Program(false,false,true);basic=new Program(false,false);actor=new Program(true,false);skinSolid=new Program(true,false,true);land=new Program(false,true);
   int[] id=new int[1];glGenBuffers(1,id,0);palette=id[0];glBindBuffer(GL_UNIFORM_BUFFER,palette);glBufferData(GL_UNIFORM_BUFFER,3840,null,GL_DYNAMIC_DRAW);glBindBufferBase(GL_UNIFORM_BUFFER,0,palette);
   glEnable(GL_DEPTH_TEST);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
@@ -706,13 +714,14 @@ final class Stage implements GLSurfaceView.Renderer {
     glActiveTexture(GL_TEXTURE6);glBindTexture(GL_TEXTURE_2D,relief.id);glActiveTexture(GL_TEXTURE0);
     boundDetail=relief.id;
    }
-   Program use=d!=null&&d.coverage<1?(copies>1?groupFade:transition):reflecting?reflected:relief!=null?(copies>1?groupStone:stone):p.kind==9?opaque:p.kind==8?halo:p.kind==7&&premium&&app.probe!=16?water:p.kind==7&&app.probe!=16?river:p.kind==2&&premium?earth:copies>1?grouped:m.bones>0?(p.kind==0?skinSolid:actor):p.kind==2?land:p.kind==0?opaque:basic;
+   Program use=p.kind==1&&p.flag==26&&m.boundaries==null?crownProgram:d!=null&&d.coverage<1?(copies>1?groupFade:transition):reflecting?reflected:relief!=null?(copies>1?groupStone:stone):p.kind==9?opaque:p.kind==8?halo:p.kind==7&&premium&&app.probe!=16?water:p.kind==7&&app.probe!=16?river:p.kind==2&&premium?earth:copies>1?grouped:m.bones>0?(p.kind==0?skinSolid:actor):p.kind==2?land:p.kind==0?opaque:basic;
    if(use!=active){
     glUseProgram(use.id);active=use;glUniformMatrix4fv(use.projection,1,false,vp,0);
     if(use==water)glUniform2f(use.loc("pixelScale"),mirrorActive?1f/width:0,1f/height);
     if(use==halo)glUniform1f(use.loc("radiance"),(optics.enabled&2)!=0?2.2f:1);
     if(use.eye>=0)glUniform3fv(use.eye,1,inverseCamera,12);
    }
+   if(use==crownProgram)glUniform3uiv(nearLocation,1,nearTrees,m.treeOffset);
    glUniformMatrix4fv(use.matrix,copies,false,copies>1?placements:model,0);glUniform1i(use.kind,p.kind);if(use==land||use==earth)glUniform1i(use.coast,p.flag);
    int style=d!=null&&d.index==0?current.style:0;
    float flash=d==null?0:d.flash;
@@ -915,8 +924,18 @@ final class Stage implements GLSurfaceView.Renderer {
   boolean composite=fx&&optics.enabled!=Optics.MIRROR;
   if(composite)optics.target(0);
   else if(mirrorActive){glBindFramebuffer(GL_FRAMEBUFFER,0);glViewport(0,0,width,height);}
-  boolean same=!fx&&ok&&lastSurface==f.surfaces&&cachedTile==f.tile&&lastFov==f.fov&&Arrays.equals(lastView,f.view);
+  // Keep the distant crown through the fade and any resource miss. Drop
+  // it only when its matching 3D instance will actually draw this frame.
+  Matrix.multiplyMM(vp,0,projection,0,f.view,0);planes();
+  Arrays.fill(nearTrees,0);
+  if(app.probe!=2)for(int j=0;j<f.count;j++){
+   Rig.Draw tree=f.list[j];
+   if(tree.tree>=0&&tree.coverage==1&&meshes.containsKey(tree.name)&&!hidden(tree))
+    nearTrees[tree.tree>>>5]|=1<<(tree.tree&31);
+  }
+  boolean same=!fx&&ok&&Arrays.equals(nearTrees,priorTrees)&&lastSurface==f.surfaces&&cachedTile==f.tile&&lastFov==f.fov&&Arrays.equals(lastView,f.view);
   if(!same){
+   System.arraycopy(nearTrees,0,priorTrees,0,nearTrees.length);
    cacheValid=false;still=0;lastSurface=f.surfaces;cachedTile=f.tile;lastFov=f.fov;
    System.arraycopy(f.view,0,lastView,0,16);
   }else if(++still==4)initBackdrop();
@@ -927,7 +946,6 @@ final class Stage implements GLSurfaceView.Renderer {
   rackReady=false;int early=-1;
   long scenery=app.profile?System.nanoTime():0;
   if(!cacheValid){
-  Matrix.multiplyMM(vp,0,projection,0,f.view,0);planes();
   // Reuse the unchanged player palette across the static scene. The actor
   // covers much of the new lens. Reject hidden terrain before texture sampling.
   if(!record&&!f.camp&&probe!=1&&probe!=8){
@@ -1027,6 +1045,9 @@ final class Stage implements GLSurfaceView.Renderer {
    if(app.profile)Log.i("Dhara","SAMPLE drawHz="+fps+" renderUsAvg="+submitNs/1000/Math.max(1,frames)+" batches="+draws+" tris="+triangles+" peakUploadUs="+peak/1000+" simulationUs="+simMicros+" textures="+images.size()+" reuse="+cacheValid);
    if(app.profile){
     long us=frames*1000L;
+    int suppressed=0;
+    for(int bits:nearTrees)suppressed+=Integer.bitCount(bits);
+    Log.i("Dhara","CROWNS matched="+suppressed);
     Log.i("Dhara","SUBMIT tid="+android.os.Process.myTid()+" frames="+frames+" issueWall="+issueNs/us+" issueCpu="+issueCpu/us+" palette="+paletteNs/us+" paletteCount="+paletteCount+" pose="+(animationNs-paletteNs)/us+" resolve="+resolveNs/us);
     paletteNs=animationNs=issueNs=issueCpu=resolveNs=paletteCount=0;
     Log.i("Dhara","COST frames="+frames+" glCpuUs="+cpuNs/us+" sceneryUs="+staticNs/us+" terrainSubsetUs="+landNs/us+" objectsUs="+actorsNs/us+" uploadUs="+streamNs/us+" texBytes="+textureBytes+" totalBytes="+bytes+" draws="+batches/frames+" tris="+faces/frames+" rigUsTotal="+rigUs+" hudUsTotal="+hudUs+" savedCalls="+saved+" farDraws="+farCount+" warmCells="+extraCells+" warmBytes="+speculative+" partialRegionFrames="+missingFrames+" coverFrames="+survey.frames+" nearCover="+survey.close+" coverCells="+survey.submitted+" fadeDraws="+fading+" proxyCalls="+proxyCalls+" proxyFaces="+proxyFaces+" skipped="+proxySkipped);fading=proxyCalls=proxyFaces=proxySkipped=0;missingFrames=survey.frames=survey.close=survey.submitted=0;

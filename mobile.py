@@ -117,6 +117,14 @@ def pack_cell(part):
  return pack(kind,flag,len(u),count)+part[16:start]+out.tobytes()+new.astype('<u2').tobytes()
 # Resident continuity mesh. All surviving faces retain their original atlas.
 shells=[]
+# Assign compact per-cell impostor IDs in placement order. Validate that
+# all three card planes have the same surveyed centre as their detail mesh.
+groves=[[] for _ in range(400)]
+for group,x,y,z,yaw,size in struct.iter_unpack('<B5f',(M/'placements').read_bytes()):
+ if group in (10,17,18):
+  groves[int((x+1000)//100)+20*int((z+1000)//100)].append([x,-z])
+assert max(map(len,groves))<=96
+pairedTrees=set()
 facades=set()
 finishBias={}
 def shell(tile,material,k,tex,v,idx):
@@ -227,6 +235,18 @@ def model(path):
     # Artistic matte stone, waxed timber and glazed ceramic. Linear perceptual roughness.
     finishBias[tex]={'prop0':.04,'prop2':-.09,'prop5':-.04,'prop6':-.06,'prop7':-.21,'prop9':.13,'Skiff':-.035}[name]
    if name.isdigit():shell(name,mat.get("name"),kind,tex,v,idx)
+   if name.isdigit() and mat.get('name')=='CrownCard':
+    tile=int(name)
+    cards=v.reshape(-1,3,24,12)
+    assert len(cards)==len(groves[tile]) and tile not in pairedTrees
+    # Interpolate each card edge back to its vertical centreline.
+    a,b=cards[:,:,0],cards[:,:,1]
+    ratio=(.5-a[:,:,3])/(b[:,:,3]-a[:,:,3])
+    mid=(a+ratio[:,:,None]*(b-a))[:,:,[0,2]]
+    assert np.max(abs(mid-np.asarray(groves[tile])[:,None]))<.002
+    pairedTrees.add(tile)
+    flag=26
+    cards[:,:,:,8]=np.arange(len(cards))[:,None,None]/255
    batches.append((kind,flag,tex,v,idx));total+=len(idx)//3
  if name=='Aura':
   # Soft additive falloff in a small annulus around the pulse. No screen copy.
@@ -301,7 +321,7 @@ def model(path):
     unique,order=np.unique(pts.view('V48').ravel(),return_inverse=True)
     verts=unique.view('<f').reshape(-1,12)
     bounds=np.array([verts[:,:3].min(0),verts[:,:3].max(0)],'<f')
-    batches.append((kind,pack(kind,0,len(verts),order.size)+string(tex)+bounds.tobytes()+verts.tobytes()+order.astype('<I').tobytes()))
+    batches.append((kind,pack(kind,flag,len(verts),order.size)+string(tex)+bounds.tobytes()+verts.tobytes()+order.astype('<I').tobytes()))
    continue
   box=np.array([v[:,:3].min(0),v[:,:3].max(0)],'<f')
   if name in ('Scout','Runner','Elder'):
@@ -519,6 +539,8 @@ cover=np.zeros((501,1002,4),np.uint8)
 cover[:,:501,:2]=np.frombuffer((M/'basin').read_bytes(),np.uint8,count=501*501*7,offset=4).reshape(501,501,7)[:,:,:2]
 covered=np.zeros((501,501),bool)
 for f in sorted(A.glob('*.glb')):model(f)
+assert pairedTrees=={i for i,x in enumerate(groves) if x}
+print("Matched crown centres",sum(map(len,groves)))
 assert covered.sum()>120000,covered.sum()
 (M/'cover-field').write_bytes(cover.tobytes())
 print('Preview land vertices',covered.sum())

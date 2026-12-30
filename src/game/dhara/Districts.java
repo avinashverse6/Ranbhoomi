@@ -7,7 +7,7 @@ final class Districts {
  static final String[] names=new String[256];
  static {for(int i=0;i<names.length;i++)names[i]="prop"+i;}
  static final class Detail {
-  boolean selected;float cover;String name;float x,y,z,yaw,size,distance;
+  boolean selected;int tree=-1;float cover;String name;float x,y,z,yaw,size,distance;
   Detail(ByteBuffer b){name=names[b.get()&255];x=b.getFloat();y=b.getFloat();z=b.getFloat();yaw=b.getFloat();size=b.getFloat();}
  }
  final List<List<Detail>> cells=new ArrayList<>();final List<Detail> chosen=new ArrayList<>();
@@ -15,7 +15,15 @@ final class Districts {
  Districts(byte[] raw){
   for(int i=0;i<400;i++)cells.add(new ArrayList<>());
   ByteBuffer b=ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN);
-  while(b.hasRemaining()){Detail d=new Detail(b);cells.get(cell(d.x,d.z)).add(d);}
+  int[] cursor=new int[400];
+  while(b.hasRemaining()){
+   Detail d=new Detail(b);int tile=cell(d.x,d.z);
+   if(d.name.equals("prop10")||d.name.equals("prop17")||d.name.equals("prop18")){
+    if(cursor[tile]>=96)throw new IllegalStateException("grove capacity");
+    d.tree=tile*96+cursor[tile]++;
+   }
+   cells.get(tile).add(d);
+  }
  }
  final ArrayList<Detail> active=new ArrayList<>(32);
  void add(Rig f,float a,float b,int q,float dt){
@@ -63,7 +71,7 @@ final class Districts {
    d.cover=d.selected?Math.min(1,d.cover+step):Math.max(0,d.cover-step);
    if(!d.selected&&(!f.visible(d.x,d.z,49)||outgoing++>=5))d.cover=0;
    if(d.cover==0){active.remove(j);continue;}
-   f.add(d.name,d.x,d.y,d.z,d.yaw,d.size).coverage=d.cover;
+   Rig.Draw draw=f.add(d.name,d.x,d.y,d.z,d.yaw,d.size);draw.coverage=d.cover;draw.tree=d.tree;
   }
  }
 }

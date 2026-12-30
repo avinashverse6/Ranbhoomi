@@ -387,3 +387,14 @@ No physical presentation, low-end thermal, RAM, GPU or device-specific input cla
 
 ### NEEDS PHONE TEST / NOT DONE
 Physical performance, two-device LAN and same-key upgrade remain unverified or blocked. No new soak. Next camera work should constrain minimum torso size and bottom HUD overlap before changing distance, testing obstructed blends and indoor ceilings too. The paired run covers the legacy camera path, not a separate post-revert run.
+
+## Restored camera and ETC2 ground checkpoint 1b18e4a
+
+### VERIFIED
+- [Android CI](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52743340772) and [capture archive](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52743340772/artifacts/18243026347). Restored camera, normal activity, stair ascent, controls, rides, restart, 60 seeded matches (25 wins, 35 losses), 1,805 s emulator soak (11 landings, 11 rounds, max sampled TOTAL PSS 84,097 KiB). Disposable 0.11 upgrade probe retained preferences on rejection. Previous signing limitation remains.
+- Following [Android texture format guidance](https://developer.android.com/games/optimize/textures), terrain_blocks.py adds five 1024-square RGBA ETC2/EAC chains including roughness alpha through 1x1. Build-only pinned etcpak encoder. Keep full-size raw fallback. Probe format listing and test upload on context creation. Use whole blocks for incremental uploads. Nominal texture payload 27,962,020 to 6,990,640 bytes, plus 6,990,680 bytes before APK compression for the alternate files. This does not measure actual GPU memory. Independent texture2ddecoder 1.0.6 host decode of all 55 levels yielded RGB PSNR 30.90–36.99 dB per chain, alpha mean absolute error 0.51–0.95 /255. A separate trial of etcpak's own host decoder segfaulted, so that decoder is not used.
+- Inspected light.png and rawGround.png, comparable fort ground detail and coloration, and pitch-room-true-move.png and pitch-bow-true-down.png. The stationary Low A/B in one build loaded 5 vs 0 compressed chains. ETC2 vs forced raw software world layer 24.724 vs 24.944 Hz, p50/95/99 histogram bins 40/50/78 vs 40/50/74 ms. No speedup established.
+- Moving older 442bb6e control vs integrated 13.082 vs 12.719 Hz, bins 74/146/250 vs 74/138/250 ms. Town estimated peak texture bytes 247158196 vs 225792720, route max sampled PSS 75029 vs 93616 KiB. Max chunk preparation 727 vs 1507 ms. Different assets and streaming paths confound attribution. Turn swap median/p95 51.92/110.18 ms. Retain older throughput reference.
+
+### NEEDS PHONE TEST / NOT DONE
+Validate ARM native block sampling and memory pressure, sustained presentation and thermal behavior. No 30/60 FPS claim. Further compression needs a same-build moving A/B including orchard residency and rock color error review before expansion. No ASTC rollout, full material coverage, universal pose clearance, LAN two-device validation or compatible signing key. No package or owner installation change.

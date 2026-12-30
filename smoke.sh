@@ -208,7 +208,8 @@ sleep 15
 test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
 adb shell pm path game.dhara | grep package:
 # Same seed and camera, 324-line reference then 450-line Low.
-for variant in reference light medium high redraw unbatched instanced crowdFull crowdFar forceHud dryLand oldFacade wetLand oldWater skyWater mirror glow mist grade combined fallback coverTest pulseView;do
+for variant in reference light rawGround medium high redraw unbatched instanced crowdFull crowdFar forceHud dryLand oldFacade wetLand oldWater skyWater mirror glow mist grade combined fallback coverTest pulseView;do
+ raw=false; if [ "$variant" = rawGround ];then raw=true;fi
  probe=0;fx=0;ldr=false;hide=false;old=false;single=false
  if [ "$variant" = unbatched ];then probe=3;single=true;fi
  if [ "$variant" = oldFacade ];then old=true;fi
@@ -224,7 +225,7 @@ for variant in reference light medium high redraw unbatched instanced crowdFull 
  adb logcat -c
  ref=false
  if [ "$variant" = reference ];then ref=true;fi
- timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ei tier "$tier" --ez reference "$ref" --ei probe "$probe" --ei optics "$fx" --ez ldr "$ldr" --ez oldFacade "$old" --ez coverTest "$hide" --ez singleDraw "$single"
+ timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ei tier "$tier" --ez rawTerrain "$raw" --ez reference "$ref" --ei probe "$probe" --ei optics "$fx" --ez ldr "$ldr" --ez oldFacade "$old" --ez coverTest "$hide" --ez singleDraw "$single"
  for step in {1..60};do
   if adb logcat -d -s Dhara | grep ENTER_AT;then break;fi
   sleep 1
@@ -250,6 +251,8 @@ for variant in reference light medium high redraw unbatched instanced crowdFull 
  if [ "$probe" = 0 ];then out/venv/bin/python pixels.py out/$variant.png;fi
  python3 frames.py out/$variant-layer.txt
  grep VIEW out/$variant-warm.txt
+ if [ "$variant" = rawGround ];then grep 'TERRAIN_ETC false' out/$variant-warm.txt;fi
+ if [ "$variant" = light ];then grep TERRAIN_ETC out/$variant-warm.txt;fi
  if [ "$hide" = true ];then grep -E "nearCover=[1-9]" out/$variant.txt |tail -1;fi
  if [ "$ldr" = true ];then grep "OPTICS ready hdr=false" out/$variant-warm.txt;fi
  if [ "$fx" -gt 0 ];then grep "OPTICS ready" out/$variant-warm.txt;fi

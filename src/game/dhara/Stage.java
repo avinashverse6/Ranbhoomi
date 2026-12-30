@@ -156,7 +156,32 @@ final class Stage implements GLSurfaceView.Renderer {
  static final String[] scans={"grass_ground","brown_mud_03","grass_path_2","rocky_terrain_02","ganges_river_pebbles"};
  static final class Clip {int frames;float[] keys;}
  static final class Image {int id,refs;long payload;}
- static final class Transfer {int payload;ByteBuffer bytes;int w,h,id,row,level,levels;}
+ volatile boolean terrainBlocks;
+ static final int ETC_RGBA=0x9278; // GLES 3 GL_COMPRESSED_RGBA8_ETC2_EAC
+ static boolean blockSupport(){
+  int[] n=new int[1];glGetIntegerv(GL_NUM_COMPRESSED_TEXTURE_FORMATS,n,0);
+  if(n[0]<1||n[0]>4096)return false;
+  int[] formats=new int[n[0]];glGetIntegerv(GL_COMPRESSED_TEXTURE_FORMATS,formats,0);
+  for(int format:formats)if(format==ETC_RGBA){
+   genTextures(1,n,0);bind2D(n[0]);
+   glTexStorage2D(GL_TEXTURE_2D,1,ETC_RGBA,4,4);
+   glCompressedTexSubImage2D(GL_TEXTURE_2D,0,0,0,4,4,ETC_RGBA,16,ByteBuffer.allocateDirect(16));
+   bind2D(0);deleteTextures(1,n,0);
+   return glGetError()==GL_NO_ERROR;
+  }
+  return false;
+ }
+ static final class Transfer {
+  boolean compressed;
+  int format(){return compressed?ETC_RGBA:GL_RGBA8;}
+  int size(int width,int height){return compressed?((width+3)/4)*((height+3)/4)*16:width*height*4;}
+  int uploadRows(int rows){
+   int amount=size(w,rows);
+   if(compressed)glCompressedTexSubImage2D(GL_TEXTURE_2D,level,0,row,w,rows,ETC_RGBA,amount,bytes);
+   else glTexSubImage2D(GL_TEXTURE_2D,level,0,row,w,rows,GL_RGBA,GL_UNSIGNED_BYTE,bytes);
+   return amount;
+  }
+  int payload;ByteBuffer bytes;int w,h,id,row,level,levels;}
  Mesh pending;
  int uploadBytes;
  static final class Part {int vao,kind,flag,count,vbo,ibo,vertexOffset,indexOffset;float[] box=new float[6];String texture,relief;ByteBuffer vertices,indices;}
@@ -175,7 +200,14 @@ final class Stage implements GLSurfaceView.Renderer {
  static String string(ByteBuffer b){byte[] a=new byte[b.getInt()];b.get(a);return new String(a,java.nio.charset.StandardCharsets.US_ASCII);}
  static ByteBuffer chunk(ByteBuffer b,int n){ByteBuffer out=ByteBuffer.allocateDirect(n).order(ByteOrder.nativeOrder());out.put(b.array(),b.position(),n);out.flip();b.position(b.position()+n);return out;}
  Transfer pixels(String key,boolean mask){
-  Transfer t=new Transfer();
+  if(terrainBlocks&&!mask)for(String scan:scans)if(scan.equals(key)){
+   try{Transfer blocks=loadPixels(key+".etc",false,true);if(app.profile)Log.i("Dhara","BLOCK_CHAIN "+key+" "+blocks.payload);return blocks;}
+   catch(IllegalStateException missing){Log.w("Dhara","Terrain fallback "+key);break;}
+  }
+  return loadPixels(key,mask,false);
+ }
+ Transfer loadPixels(String key,boolean mask,boolean compressed){
+  Transfer t=new Transfer();t.compressed=compressed;
   if(mask){
    byte[] raw=app.bytes(key);
    Bitmap b=BitmapFactory.decodeByteArray(raw,0,raw.length);
@@ -186,9 +218,10 @@ final class Stage implements GLSurfaceView.Renderer {
   }
   try(java.io.DataInputStream in=new java.io.DataInputStream(app.getAssets().open(key))){
    t.w=Integer.reverseBytes(in.readInt());t.h=Integer.reverseBytes(in.readInt());
+   if(compressed&&(t.w!=1024||t.h!=1024))throw new IllegalStateException(key);
    int size=0;
    for(int w=t.w,h=t.h;;w=Math.max(1,w/2),h=Math.max(1,h/2)){
-    t.levels++;size+=4*w*h;if(w==1&&h==1)break;
+    t.levels++;size+=t.size(w,h);if(w==1&&h==1)break;
    }
    t.bytes=ByteBuffer.allocateDirect(size);
    byte[] block=new byte[Math.min(65536,size)];
@@ -332,15 +365,14 @@ final class Stage implements GLSurfaceView.Renderer {
    if(!mask&&known.contains(e.getKey()))continue;
    int[] ids=new int[1];Stage.genTextures(1,ids,0);
    t.id=ids[0];Stage.bind2D(t.id);
-   glTexStorage2D(GL_TEXTURE_2D,t.levels,GL_RGBA8,t.w,t.h);
+   glTexStorage2D(GL_TEXTURE_2D,t.levels,t.format(),t.w,t.h);
    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,t.levels==1?GL_LINEAR:GL_LINEAR_MIPMAP_LINEAR);
    if(mask){
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
    }
    while(t.level<t.levels){
-    int amount=t.w*t.h*4;
-    glTexSubImage2D(GL_TEXTURE_2D,t.level,0,0,t.w,t.h,GL_RGBA,GL_UNSIGNED_BYTE,t.bytes);
+    int amount=t.uploadRows(t.h);
     t.bytes.position(t.bytes.position()+amount);bytes+=amount;
     t.w=Math.max(1,t.w/2);t.h=Math.max(1,t.h/2);t.level++;
    }
@@ -423,15 +455,15 @@ final class Stage implements GLSurfaceView.Renderer {
    }
    if(t.id==0){
     int[] id=new int[1];Stage.genTextures(1,id,0);t.id=id[0];Stage.bind2D(t.id);
-    glTexStorage2D(GL_TEXTURE_2D,t.levels,GL_RGBA8,t.w,t.h);
+    glTexStorage2D(GL_TEXTURE_2D,t.levels,t.format(),t.w,t.h);
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,t.levels==1?GL_LINEAR:GL_LINEAR_MIPMAP_LINEAR);
    }else if(t.level<t.levels)Stage.bind2D(t.id);
    while(t.level<t.levels){
     int rows=t.h-t.row;
     if(ready!=null)rows=Math.min(rows,Math.max(1,131072/(t.w*4)));
-    int size=rows*t.w*4;
+    if(t.compressed&&rows<t.h-t.row)rows=Math.max(4,rows&~3);
     int offset=t.bytes.position();
-    glTexSubImage2D(GL_TEXTURE_2D,t.level,0,t.row,t.w,rows,GL_RGBA,GL_UNSIGNED_BYTE,t.bytes);
+    int size=t.uploadRows(rows);
     if(app.profile)textureBytes+=size;
     t.bytes.position(offset+size);uploadBytes+=size;t.row+=rows;
     if(t.row==t.h){t.w=Math.max(1,t.w/2);t.h=Math.max(1,t.h/2);t.level++;t.row=0;}
@@ -500,6 +532,8 @@ final class Stage implements GLSurfaceView.Renderer {
   TransferContext old=transfer;
   if(old!=null)io.execute(old::close);
   transfer=new TransferContext();
+  terrainBlocks=!(app.profile&&app.getIntent().getBooleanExtra("rawTerrain",false))&&blockSupport();
+  if(app.profile)Log.i("Dhara","TERRAIN_ETC "+terrainBlocks);
   localOnly=app.profile&&app.getIntent().getBooleanExtra("localTransfers",false);
   residentTextures=residentGeometry=0;backdrop=0;copyProgram=0;cacheValid=false;generation++;pending=null;known.clear();queued.clear();loading.clear();warming=null;images.clear();meshes.clear();ready=null;active=null;
   earth=water=stone=null;

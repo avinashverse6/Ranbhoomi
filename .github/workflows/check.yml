@@ -23,6 +23,8 @@ jobs:
           out/venv/bin/pip install --only-binary=:all: --require-hashes -r requirements.txt
           out/venv/bin/python pack.py
           out/venv/bin/python mobile.py
+          out/venv/bin/pip install --only-binary=:all: --require-hashes -r terrain.txt
+          out/venv/bin/python terrain_blocks.py
           python3 layer_check.py
           out/venv/bin/python framing.py
           out/venv/bin/python cast/contact.py

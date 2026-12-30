@@ -484,3 +484,30 @@ Same-run control vs revised software surface moving 18.37 vs 17.46 Hz, histogram
 [Android regression](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52820317191) passed, [preview](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52820317191/artifacts/18272302197). Compared portrait, mount, aim and stairs against the 8df0bd7 recording. The newly fitted adult has a different face, hair mass, clothing silhouette and jacket hood. The horse is larger on screen and the old intersecting cloth layers have been removed. In mare-side.png the gate hides part of the animal, so use an additional open pasture view. The new ferry shows a raised lantern and feathered silhouette. The bow at very close range still overlaps the rival in projection. Both 50-key actions now hand off within one key of the final extended pose. Mixer acceptance does not verify sound quality.
 
 Same-run control / revised moving 9.57 / 10.29 displays per second, 250 / 200 ms p95 histogram, peak rail PSS 90850 / 85234 KiB. Software only. Retain all earlier fallbacks.
+
+## Rider fit and action review • d6cd0b2 • internal only
+
+### VERIFIED
+
+[First session](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52832144113/artifacts/18277993900) ran 1,803 seconds across 11 rounds at 52c7257. The new open pasture camera exposed both legs disappearing through the horse. [Repeat session and captures](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52844649645/artifacts/18284251891) ran 1,804 seconds with 13 rounds and 13 landings at d6cd0b2. Compare pasture.png in each. A horse-only Saddle motion now keeps the near shin visible against the blanket. Minimum lateral shoe distances over keyed poses increased from 36/40 mm to 404/401 mm against a 392 mm bind half-width. This checks sampled vertices, not all deforming intersections. Other seats retain their original clip.
+
+The Android lobby, aircraft, shoulder, orchard, pasture and stair captures show the new adult, compact status panel, original plume transport and preserved landscape. The bow crosses the rival silhouette in the close test. The mount hint covers the boot. The nearest rival repeats the jacket and hair. The horse still has a simplified eye and coat. Standing pivots alternate weight on the player rig. Chakram and Tabar have separate slot, icon, variant, timing and foley coverage. Their four motions share underlying gesture work. Android accepted streams 9 and 10 with audio output disabled. Host tests include 60 matches (30 wins and 30 losses, 1,769 bot eliminations), mixed sizes including 80 participants, drop, stair, mount and inventory checks. Android traversal and restart passed.
+
+### Timing evidence
+
+Each pair uses a3cc440 as control on the same software AVD. Presentation rates in Hz, histogram p95/p99 gaps in ms.
+
+| Candidate | Moving control → trial | Orchard control → trial | Peak sampled rail PSS KiB |
+|---|---|---|---|
+|52c7257|15.933 (138/200) → 15.548 (134/142)|21.323 (118/138) → 18.249 (130/200)|91200 → 91091|
+|d6cd0b2|11.827 (200/300) → 11.785 (200/250)|15.350 (150/200) → 14.882 (200/200)|90443 → 92096|
+
+In the second pair chunk latency p99 fell from 1440 to 1070 ms while integration p99 rose from 0.266 to 1.201 ms with one integration over 8 ms each. Orchard worsened in both comparisons. Keep the faster fallback. No throughput win established or resolution cut.
+
+### NEEDS PHONE TEST
+
+Physical ARM frame pacing, working set, sustained thermal behavior, audio balance and actual touch feel remain unknown.
+
+### NOT DONE
+
+No promotion. Inspect pasture once hints expire, check blended turns and crowded archery, diversify near rivals and isolate orchard submission cost before further rollout. Physical LAN remains separate. The disposable emulator rejected the update because the original certificate differs. The saved preference survived the rejected attempt. No compatible upgrade key is available. Leave existing installations and data untouched.

@@ -145,10 +145,25 @@ final class Match {
  }
  // A chart pin selects a destination, never a spawn. Leave steering manual
  // unless explicitly marked on the flight map. Keep the original safety search.
- boolean guided;
+ boolean guided,shorePin;
+ // Prefer a nearby bank over the old radial retreat towards map centre.
+ // At most 48 rings; check water cheaply before the collision query.
+ boolean bank(float x,float z){
+  for(int ring=1;ring<=48;ring++){
+   float r=ring*3;
+   for(int i=0;i<32;i++){
+    float angle=(i+(ring%2)*.5f)*.19634954f;
+    float u=x+r*cosf(angle),v=z+r*sinf(angle);
+    if(abs(u)>=970||abs(v)>=970||b.wet(u,v)||!landing(u,v))continue;
+    landX=u;landZ=v;return true;
+   }
+  }
+  return false;
+ }
  void mark(float x,float z){
   if(abs(x)>=970||abs(z)>=970||b.sample(x,z,true)<=8)return;
-  marked=true;markX=x;markZ=z;
+  shorePin=flight!=0&&!approach&&b.wet(x,z)&&bank(x,z);
+  marked=true;markX=shorePin?landX:x;markZ=shorePin?landZ:z;
   guided=flight!=0&&!approach;
  }
  void exitFerry(){
@@ -202,13 +217,16 @@ final class Match {
   if(!approach&&abs(x)<970&&abs(z)<970&&b.sample(x,z,true)>8){
    alt=max(10,alt+b.floor(hero.x,hero.z)-b.floor(x,z));hero.x=x;hero.z=z;}
   fall=min(alt<3?2.8f:6.5f,fall+dt*8);
+  boolean steering=!approach;
   if(!approach&&alt<11){
    // Commit to a clear touchdown without moving the player to the search result.
-   for(int i=0;i<=1800;i++){
+   if(b.wet(hero.x,hero.z))approach=bank(hero.x,hero.z);
+   for(int i=0;!approach&&i<=1800;i++){
     float r=i==0?0:.18f*(1+i/12),a=i*2.4f;
     float u=hero.x+r*cosf(a),v=hero.z+r*sinf(a);
     if(landing(u,v)){landX=u;landZ=v;approach=true;break;}
    }
+   if(!approach&&!b.wet(hero.x,hero.z))approach=bank(hero.x,hero.z);
    if(!approach){for(int j=1;j<=200;j++){
      float t=1-j*.005f;
      if(landing(hero.x*t,hero.z*t)){landX=hero.x*t;landZ=hero.z*t;approach=true;break;}
@@ -216,7 +234,8 @@ final class Match {
   }
   if(approach){
    float gap=hero.dist(landX,landZ),blend=min(1,dt*11/max(.001f,gap));
-   hero.x+=(landX-hero.x)*blend;hero.z+=(landZ-hero.z)*blend;
+   // Never apply two horizontal displacements in the handoff tick.
+   if(!steering){hero.x+=(landX-hero.x)*blend;hero.z+=(landZ-hero.z)*blend;}
    fall=min(fall,alt*11/max(.001f,gap));
   }
   alt=max(0,alt-fall*dt);

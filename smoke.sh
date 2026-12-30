@@ -281,7 +281,7 @@ await_event(){
  local livepid
  livepid=$(adb shell pidof game.dhara | tr -d '\r')
  test -n "$livepid"
- for j in {1..60};do
+ for ((j=1;j<=${2:-60};j++));do
   if adb logcat -d -s Filament AndroidRuntime | grep -E "reason:|FATAL EXCEPTION";then exit 1;fi
   if adb logcat -d --pid="$livepid" -s Dhara | grep "$1";then return;fi
   sleep 1
@@ -334,6 +334,7 @@ adb exec-out screencap -p >out/glide.png
 adb shell input swipe 105 400 130 290 950
 await_event "LANDED alive=80"
 adb exec-out screencap -p >out/touchdown.png
+for route in pin shore;do
 # Replay an explicitly marked destination using the map touch surface.
 adb shell am force-stop game.dhara
 adb logcat -c
@@ -344,19 +345,25 @@ adb shell input tap 756 418
 await_event 'PAGE 2'
 adb shell input tap 67 67
 await_event 'PAGE 4'
-adb exec-out screencap -p >out/pin-map.png
-adb shell input tap 373 391
-await_event GLIDE_PIN
+adb exec-out screencap -p >out/$route-map.png
+if [ "$route" = shore ];then
+ adb shell input tap 470 94
+ await_event 'GLIDE_PIN shore=true'
+else
+ adb shell input tap 373 391
+ await_event GLIDE_PIN
+fi
 adb shell input tap 840 377
 await_event CANOPY
 sleep 3
-adb exec-out screencap -p >out/pin-air.png
-await_event 'LANDED alive=80'
+adb exec-out screencap -p >out/$route-air.png
+await_event 'LANDED alive=80' 130
 await_event PIN_ARRIVAL
-adb logcat -d --pid="$(adb shell pidof game.dhara | tr -d '\r')" -s Dhara >out/pin-events.txt
-awk '/PIN_ARRIVAL/{n++;if ($NF+0>28)exit 1} END{if(n!=1)exit 1}' out/pin-events.txt
+adb logcat -d --pid="$(adb shell pidof game.dhara | tr -d '\r')" -s Dhara >out/$route-events.txt
+awk '/PIN_ARRIVAL/{n++;if ($NF+0>28)exit 1} END{if(n!=1)exit 1}' out/$route-events.txt
 sleep 1
-adb exec-out screencap -p >out/pin-land.png
+adb exec-out screencap -p >out/$route-land.png
+done
 # Reset the QA route to the exact ground-start profile used by the paired run.
 adb shell am force-stop game.dhara
 adb logcat -c

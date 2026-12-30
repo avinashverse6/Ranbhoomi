@@ -41,6 +41,7 @@ jobs:
           java -ea -cp out/tests game.dhara.Pace
           java -ea -cp out/tests game.dhara.Loadout
           java -ea -cp out/tests game.dhara.Flight
+          java -ea -cp out/tests game.dhara.Coast
           java -ea -cp out/tests game.dhara.Resonance
           java -ea -cp out/tests game.dhara.Round
           java -ea -cp out/tests game.dhara.Crowd

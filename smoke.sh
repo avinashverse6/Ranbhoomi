@@ -208,13 +208,13 @@ sleep 15
 test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
 adb shell pm path game.dhara | grep package:
 # Same seed and camera, 324-line reference then 450-line Low.
-for variant in reference light rawGround medium high redraw unbatched instanced crowdFull crowdFar forceHud dryLand oldFacade wetLand oldWater skyWater mirror glow mist grade combined fallback coverTest pulseView;do
+for variant in reference light rawGround medium high redraw unbatched instanced crowdFull crowdFar forceHud dryLand oldFacade wetLand oldWater skyWater mirror glow mist grade combined fallback failMaterial failMist failTarget coverTest pulseView;do
  raw=false; if [ "$variant" = rawGround ];then raw=true;fi
  probe=0;fx=0;ldr=false;hide=false;old=false;single=false
  if [ "$variant" = unbatched ];then probe=3;single=true;fi
  if [ "$variant" = oldFacade ];then old=true;fi
  if [ "$variant" = coverTest ];then probe=3;hide=true;fi
- case "$variant" in mirror) fx=1;; glow) fx=2;; mist) fx=4;; grade) fx=8;; combined) fx=15;; fallback) fx=15;ldr=true;; esac
+ case "$variant" in mirror) fx=1;; glow) fx=2;; mist) fx=4;; grade) fx=8;; combined|failMaterial|failMist|failTarget) fx=15;; fallback) fx=15;ldr=true;; esac
  if [ "$fx" -gt 0 ];then probe=17;fi
  case "$variant" in noActors) probe=1;; noProps) probe=2;; redraw) probe=3;; noLand) probe=4;; noBuildings) probe=5;; plainLand) probe=6;; bindPose) probe=7;; actorsOff) probe=8;; stillHud) probe=9;; forceHud) probe=10;; instanced) probe=11;; crowdFull) probe=12;; crowdFar) probe=13;; oldFacade) probe=15;; dryLand) probe=14;; wetLand) probe=15;; oldWater) probe=16;; skyWater) probe=17;; pulseView) probe=18;; esac
  tier=0
@@ -225,7 +225,7 @@ for variant in reference light rawGround medium high redraw unbatched instanced 
  adb logcat -c
  ref=false
  if [ "$variant" = reference ];then ref=true;fi
- timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ei tier "$tier" --ez rawTerrain "$raw" --ez reference "$ref" --ei probe "$probe" --ei optics "$fx" --ez ldr "$ldr" --ez oldFacade "$old" --ez coverTest "$hide" --ez singleDraw "$single"
+ timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ei tier "$tier" --ez "test$variant" true --ez rawTerrain "$raw" --ez reference "$ref" --ei probe "$probe" --ei optics "$fx" --ez ldr "$ldr" --ez oldFacade "$old" --ez coverTest "$hide" --ez singleDraw "$single"
  for step in {1..60};do
   if adb logcat -d -s Dhara | grep ENTER_AT;then break;fi
   sleep 1
@@ -255,7 +255,12 @@ for variant in reference light rawGround medium high redraw unbatched instanced 
  if [ "$variant" = light ];then grep TERRAIN_ETC out/$variant-warm.txt;fi
  if [ "$hide" = true ];then grep -E "nearCover=[1-9]" out/$variant.txt |tail -1;fi
  if [ "$ldr" = true ];then grep "OPTICS ready hdr=false" out/$variant-warm.txt;fi
- if [ "$fx" -gt 0 ];then grep "OPTICS ready" out/$variant-warm.txt;fi
+ case "$variant" in
+  failMaterial) grep 'SURFACE fallback' out/$variant-warm.txt;;
+  failTarget) grep 'OPTICS fallback' out/$variant-warm.txt;;
+  failMist) grep 'AIR fallback' out/$variant-warm.txt;grep 'OPTICS ready .*mask=11' out/$variant-warm.txt;;
+  *) if [ "$fx" -gt 0 ];then grep "OPTICS ready" out/$variant-warm.txt;fi;;
+ esac
  if [ "$tier" = 2 ];then adb shell am force-stop game.dhara;adb shell wm size 540x960;adb shell pm clear game.dhara;sleep 1;fi
  grep SAMPLE out/$variant.txt | tail -5
 done

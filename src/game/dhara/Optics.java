@@ -7,7 +7,7 @@ final class Optics {
  final Stage s;
  final int[] fb=new int[5],tex=new int[7],check=new int[1];
  int w,h,qw,qh,extract,blur,scatter,finish,enabled;
- boolean hdr,failed;
+ boolean hdr,failed;int rejected;
  Optics(Stage s){this.s=s;}
  static final String VS="out vec2 uv;void main(){uv=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.);gl_Position=vec4(2.*uv-1.,0.,1.);}";
  static final String FS="precision highp float;in vec2 uv;out vec4 dst;uniform highp sampler2D src,zbuf,glow,haze;uniform vec2 stepUV;uniform int flags;"+
@@ -33,10 +33,13 @@ final class Optics {
  "if((flags&8)!=0){float l=dot(c,vec3(.2126,.7152,.0722));c*=mix(vec3(.95,.99,1.06),vec3(1.06,1.01,.94),smoothstep(.02,.72,l));"+
  "c=c*(1.15+.13*c)/(1.+.32*c);}dst=vec4(encodeSRGB(c),1.);}";
  int program(String body){
-  int id=glCreateProgram(),v=s.shader(GL_VERTEX_SHADER,VS),f=s.shader(GL_FRAGMENT_SHADER,FS+(body==FINISH?Stage.TRANSFER:"")+body);
+  int id=glCreateProgram(),v=0,f=0;
+  try{v=s.shader(GL_VERTEX_SHADER,VS);f=s.shader(GL_FRAGMENT_SHADER,FS+(body==FINISH?Stage.TRANSFER:"")+body);
   glAttachShader(id,v);glAttachShader(id,f);glLinkProgram(id);glDeleteShader(v);glDeleteShader(f);
   glGetProgramiv(id,GL_LINK_STATUS,check,0);
   if(check[0]==0)throw new IllegalStateException(glGetProgramInfoLog(id));
+  }catch(IllegalStateException bad){glDeleteProgram(id);throw bad;}
+  finally{if(v!=0)glDeleteShader(v);if(f!=0)glDeleteShader(f);}
   glUseProgram(id);
   glUniform1i(glGetUniformLocation(id,"zbuf"),1);
   glUniform1i(glGetUniformLocation(id,"glow"),2);
@@ -68,22 +71,38 @@ final class Optics {
    glBindFramebuffer(GL_FRAMEBUFFER,fb[i]);
    attach(i,i==0?w:qw,i==0?h:qh,false,hdr&&i<=2);
    if(i==0||i==4)attach(i==0?5:6,i==0?w:qw,i==0?h:qh,true,false);
-   if(glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE)return false;
+   boolean complete=glCheckFramebufferStatus(GL_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE;
+   int error=glGetError();
+   if(error!=GL_NO_ERROR||!complete)return false;
+   if(s.app.profile&&s.app.getIntent().getBooleanExtra("testfailTarget",false))return false;
   }
   return true;
  }
  boolean prepare(int mask){
+  mask&=~rejected;
   if(mask==0||failed){dispose();return false;}
   if(mask!=enabled||w!=s.width||h!=s.height){
    dispose();
    try{
-    if(mask!=MIRROR&&finish==0){extract=program(EXTRACT);blur=program(BLUR);scatter=program(SCATTER);finish=program(FINISH);}
+    if((mask&GLOW)!=0&&blur==0){
+     try{extract=program(EXTRACT);blur=program(BLUR);}
+     catch(IllegalStateException bad){rejected|=GLOW;android.util.Log.w("Dhara","GLOW fallback");}
+    }
+    if((mask&AIR)!=0&&scatter==0){
+     try{
+      if(s.app.profile&&s.app.getIntent().getBooleanExtra("testfailMist",false))throw new IllegalStateException("test");
+      scatter=program(SCATTER);
+     }catch(IllegalStateException bad){rejected|=AIR;android.util.Log.w("Dhara","AIR fallback");}
+    }
+    mask&=~rejected;
+    if(mask==0)return false;
+    if(mask!=MIRROR&&finish==0)finish=program(FINISH);
     hdr=(mask&GLOW)!=0&&!(s.app.profile&&s.app.getIntent().getBooleanExtra("ldr",false))&&glGetString(GL_EXTENSIONS).contains("GL_EXT_color_buffer_float");
     if(!init(mask)){
-     dispose();hdr=false;
+     dispose();if(!hdr)throw new IllegalStateException("incomplete LDR targets");hdr=false;
      if(!init(mask))throw new IllegalStateException("incomplete post targets");
     }
-    android.util.Log.i("Dhara","OPTICS ready hdr="+hdr+" size="+w+"x"+h+" bytes="+payload);
+    android.util.Log.i("Dhara","OPTICS ready hdr="+hdr+" size="+w+"x"+h+" bytes="+payload+" mask="+mask);
    }catch(IllegalStateException bad){
     failed=true;dispose();android.util.Log.w("Dhara","OPTICS fallback "+bad.getMessage());
    }finally{glBindFramebuffer(GL_FRAMEBUFFER,0);s.active=null;}

@@ -51,7 +51,7 @@ final class Stage implements GLSurfaceView.Renderer {
  int shader(int type,String src){
   int id=glCreateShader(type);glShaderSource(id,"#version 300 es\n"+src);glCompileShader(id);
   int[] ok=new int[1];glGetShaderiv(id,GL_COMPILE_STATUS,ok,0);
-  if(ok[0]==0)throw new IllegalStateException(glGetShaderInfoLog(id));return id;
+  if(ok[0]==0){String log=glGetShaderInfoLog(id);glDeleteShader(id);throw new IllegalStateException(log);}return id;
  }
  static final String ATTR="layout(location=0) in vec3 pos; layout(location=1) in vec2 uv;layout(location=2) in vec4 tint;layout(location=3) in vec3 normal;uniform mat4 vp,model; out vec2 st;out vec4 color;out float fog;out vec3 world;out float slope;";
  static final String SKIN="layout(location=4) in vec4 ids;layout(location=5) in vec4 weights;layout(std140) uniform Palette{vec4 rows[240];};";
@@ -135,11 +135,14 @@ final class Stage implements GLSurfaceView.Renderer {
   Program(boolean skin,boolean land,boolean solid){this(skin,land,solid,false);}
   Program(boolean skin,boolean land,boolean solid,boolean group){this(skin,land,solid,group,null);}
   Program(boolean skin,boolean land,boolean solid,boolean group,String surface){
-   id=glCreateProgram();
-   glAttachShader(id,shader(GL_VERTEX_SHADER,ATTR+(surface==CROWN?"uniform highp uvec3 nearTrees;":"")+(surface==EARTH?"uniform vec3 eye;out vec2 lightTerms;":"")+(skin?SKIN:"")+(group?"uniform mat4 placements[24];":"")+"void main(){"+(surface==CROWN?CULL_TREE:"")+(group?"mat4 localModel=placements[gl_InstanceID];":"")+(skin&&!(app.profile&&app.probe==7)?BONE:"vec3 p=pos,n=normal;")+(skin?VS.replace("float a=.78","float a=.91").replace("gl_Position=vp*w;","float rim=1.-abs(dot(N,normalize(vec3(vp[0][3],vp[1][3],vp[2][3]))));color.rgb+=rim*rim*vec3(.145,.158,.185);gl_Position=vp*w;"):group?VS.replace("model","localModel"):surface==EARTH?VS.replace("st=uv;","st=uv;"+GROUND_VERTEX):VS)));
-   glAttachShader(id,shader(GL_FRAGMENT_SHADER,FS+(surface!=null?surface:land?(app.profile&&(app.probe==6||app.probe==19)?"void main(){result=vec4(mix(color.rgb,vec3(.76,.82,.86),fog),1.);}":LAND):solid?"void main(){vec4 a=texture(tex,st);result=vec4(mix(a.rgb*color.rgb*dye,vec3(.76,.82,.86),fog),1.);}":SURFACE)));
+   id=glCreateProgram();int vs=0,fs=0;
+   try{
+   glAttachShader(id,vs=shader(GL_VERTEX_SHADER,ATTR+(surface==CROWN?"uniform highp uvec3 nearTrees;":"")+(surface==EARTH?"uniform vec3 eye;out vec2 lightTerms;":"")+(skin?SKIN:"")+(group?"uniform mat4 placements[24];":"")+"void main(){"+(surface==CROWN?CULL_TREE:"")+(group?"mat4 localModel=placements[gl_InstanceID];":"")+(skin&&!(app.profile&&app.probe==7)?BONE:"vec3 p=pos,n=normal;")+(skin?VS.replace("float a=.78","float a=.91").replace("gl_Position=vp*w;","float rim=1.-abs(dot(N,normalize(vec3(vp[0][3],vp[1][3],vp[2][3]))));color.rgb+=rim*rim*vec3(.145,.158,.185);gl_Position=vp*w;"):group?VS.replace("model","localModel"):surface==EARTH?VS.replace("st=uv;","st=uv;"+GROUND_VERTEX):VS)));
+   glAttachShader(id,fs=shader(GL_FRAGMENT_SHADER,FS+(surface!=null?surface:land?(app.profile&&(app.probe==6||app.probe==19)?"void main(){result=vec4(mix(color.rgb,vec3(.76,.82,.86),fog),1.);}":LAND):solid?"void main(){vec4 a=texture(tex,st);result=vec4(mix(a.rgb*color.rgb*dye,vec3(.76,.82,.86),fog),1.);}":SURFACE)));
    glLinkProgram(id);int[] ok=new int[1];glGetProgramiv(id,GL_LINK_STATUS,ok,0);
    if(ok[0]==0)throw new IllegalStateException(glGetProgramInfoLog(id));
+   }catch(IllegalStateException bad){glDeleteProgram(id);throw bad;}
+   finally{if(vs!=0)glDeleteShader(vs);if(fs!=0)glDeleteShader(fs);}
    glUseProgram(id);matrix=loc(group?"placements[0]":"model");projection=loc("vp");kind=loc("kind");dye=loc("dye");coast=loc("coast");tile=loc("tile");eye=loc("eye");
    if(skin&&!(app.profile&&app.probe==7))glUniformBlockBinding(id,glGetUniformBlockIndex(id,"Palette"),0);
    if(surface==STONE)glUniform1i(loc("details"),6);
@@ -147,6 +150,30 @@ final class Stage implements GLSurfaceView.Renderer {
    for(int i=0;i<samplers.length;i++)glUniform1i(loc(samplers[i]),i);
   }
   int loc(String n){return glGetUniformLocation(id,n);}
+ }
+ boolean surfaceFailed,mirrorFailed,premiumFrame;
+ void prepareMaterials(boolean requested,int flags){
+  premiumFrame=requested&&!surfaceFailed;
+  if(!premiumFrame)return;
+  if(earth==null){
+   try{
+    stone=new Program(false,false,false,false,STONE);
+    groupStone=new Program(false,false,false,true,STONE);
+    if(app.profile&&app.getIntent().getBooleanExtra("testfailMaterial",false))
+     throw new IllegalStateException("test material unavailable");
+    water=new Program(false,false,false,false,WATER);
+    earth=new Program(false,false,false,false,EARTH);
+   }catch(IllegalStateException bad){
+    for(Program part:new Program[]{stone,groupStone,water,earth})if(part!=null)glDeleteProgram(part.id);
+    stone=groupStone=water=earth=null;surfaceFailed=true;premiumFrame=false;
+    Log.w("Dhara","SURFACE fallback "+bad.getMessage());
+   }finally{active=null;}
+  }
+  if(premiumFrame&&(flags&Optics.MIRROR)!=0&&!mirrorFailed&&reflected==null){
+   try{reflected=new Program(false,false,false,false,REFLECT);}
+   catch(IllegalStateException bad){mirrorFailed=true;Log.w("Dhara","MIRROR fallback "+bad.getMessage());}
+   finally{active=null;}
+  }
  }
  int heroPass;
  Program transition,groupFade,groupStone,crownProgram;
@@ -536,7 +563,7 @@ final class Stage implements GLSurfaceView.Renderer {
   if(app.profile)Log.i("Dhara","TERRAIN_ETC "+terrainBlocks);
   localOnly=app.profile&&app.getIntent().getBooleanExtra("localTransfers",false);
   residentTextures=residentGeometry=0;backdrop=0;copyProgram=0;cacheValid=false;generation++;pending=null;known.clear();queued.clear();loading.clear();warming=null;images.clear();meshes.clear();ready=null;active=null;
-  earth=water=stone=null;
+  earth=water=stone=groupStone=null;surfaceFailed=mirrorFailed=premiumFrame=false;
   halo=new Program(false,false,false,false,HALO);
   // A separate program confines screen-door work to transitioning overlays.
   String dissolve=SURFACE.replace("void main(){",
@@ -753,7 +780,7 @@ final class Stage implements GLSurfaceView.Renderer {
    }
    if(d!=null&&p.flag!=0&&(p.flag==5?!d.heldArrow:d.item!=p.flag-1))continue;
    if(heroPass==1&&p.kind!=0||heroPass==2&&p.kind==0)continue;
-   boolean premium=current.surfaces;
+   boolean premium=premiumFrame;
    if(reflecting&&p.kind!=0&&p.kind!=9)continue;
    Image relief=premium&&!reflecting?(p.kind==9?images.get("fortSurface"):
     p.relief!=null&&!oldFacade?images.get(p.relief):null):null;
@@ -883,7 +910,8 @@ final class Stage implements GLSurfaceView.Renderer {
     speculative+=m.payload+m.maskBytes;extraCells++;
    }
   }
-  boolean ok=want("ground")!=null;if(f.surfaces)ok&=want("fortSurface")!=null;ok&=want("dawn")!=null;
+  prepareMaterials(f.surfaces,f.fx);
+  boolean ok=want("ground")!=null;if(premiumFrame)ok&=want("fortSurface")!=null;ok&=want("dawn")!=null;
   ok&=want(Residency.ids[f.tile])!=null;
   String body=f.camp||f.quality==2?"courier":"travel";ok&=want(body)!=null;
   // Even High uses the travel mesh for nearby opponents. Stage it,
@@ -938,28 +966,20 @@ final class Stage implements GLSurfaceView.Renderer {
   if(!meshes.containsKey("ground")||ready==null&&!ok)return;
   survey.poll();
   if(run!=null)run.beginScene(this,survey.count);
-  boolean fx=optics.prepare(f.surfaces&&!f.camp&&System.nanoTime()>=trimUntil?f.fx:0);
+  boolean fx=optics.prepare(premiumFrame&&!f.camp&&System.nanoTime()>=trimUntil?(mirrorFailed?f.fx&~Optics.MIRROR:f.fx):0);
   for(int i=0;i<scans.length;i++){glActiveTexture(GL_TEXTURE1+i);Stage.bind2D(images.get(scans[i]).id);}
   boundDetail=0;
   glActiveTexture(GL_TEXTURE0);
   Matrix.perspectiveM(projection,0,f.fov,aspect,.09f,96);
   // Camera inverse translation only, valid for an orthonormal look-at view.
   for(int i=0;i<3;i++)inverseCamera[12+i]=-(f.view[i*4]*f.view[12]+f.view[i*4+1]*f.view[13]+f.view[i*4+2]*f.view[14]);
-  if(f.surfaces){
-   if(earth==null){
-    stone=new Program(false,false,false,false,STONE);
-    groupStone=new Program(false,false,false,true,STONE);
-    earth=new Program(false,false,false,false,EARTH);
-    water=new Program(false,false,false,false,WATER);active=null;
-   }
-   Matrix.invertM(inverseCamera,0,f.view,0);
-  }
+  if(premiumFrame)Matrix.invertM(inverseCamera,0,f.view,0);
   mirrorActive=false;
   if(fx&&(optics.enabled&Optics.MIRROR)!=0){
    for(int a=-48;a<=48&&!mirrorActive;a+=12)for(int b=-48;b<=48;b+=12)
     if(f.source.b.wet(f.hx+a,f.hz+b)){mirrorActive=true;break;}
    if(mirrorActive){
-    if(reflected==null)reflected=new Program(false,false,false,false,REFLECT);
+
     glActiveTexture(GL_TEXTURE7);Stage.bind2D(0);glActiveTexture(GL_TEXTURE0);
     optics.target(4);
     Matrix.multiplyMM(vp,0,projection,0,f.view,0);Matrix.scaleM(vp,0,1,-1,1);planes();
@@ -980,10 +1000,10 @@ final class Stage implements GLSurfaceView.Renderer {
    if(tree.tree>=0&&tree.coverage==1&&meshes.containsKey(tree.name)&&!hidden(tree))
     nearTrees[tree.tree>>>5]|=1<<(tree.tree&31);
   }
-  boolean same=!fx&&ok&&Arrays.equals(nearTrees,priorTrees)&&lastSurface==f.surfaces&&cachedTile==f.tile&&lastFov==f.fov&&Arrays.equals(lastView,f.view);
+  boolean same=!fx&&ok&&Arrays.equals(nearTrees,priorTrees)&&lastSurface==premiumFrame&&cachedTile==f.tile&&lastFov==f.fov&&Arrays.equals(lastView,f.view);
   if(!same){
    System.arraycopy(nearTrees,0,priorTrees,0,nearTrees.length);
-   cacheValid=false;still=0;lastSurface=f.surfaces;cachedTile=f.tile;lastFov=f.fov;
+   cacheValid=false;still=0;lastSurface=premiumFrame;cachedTile=f.tile;lastFov=f.fov;
    System.arraycopy(f.view,0,lastView,0,16);
   }else if(++still==4)initBackdrop();
   boolean record=still>=4&&backdrop!=0&&!cacheValid;

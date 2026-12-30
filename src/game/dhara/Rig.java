@@ -200,7 +200,7 @@ final class Rig {
      if(moving&&u.jump==0&&(u.settle>0||u.attack>0||u.low||clip.equals("ArcHold")||clip.equals("Equip")))p.legs=stride[i];
      if(i==0){p.turnCycle=feet.cycle;p.turnWeight=feet.weight;}
      p.walkLegs=moving&&!running[i];
-     if(u.low&&moving&&u.attack==0&&u.jump<=0){if(g.oldLow){clip="Crouch";phase=.5f;}else{clip="LowWalk";phase=stride[i];p.legs=-1;}}
+     if(u.low&&moving&&u.attack==0&&u.jump<=0){clip="LowWalk";phase=stride[i];p.legs=-1;}
      p.heldArrow=u.heldArrow();p.flash=u.hit*4;p.recoil=u.react;
      if(i==0&&!f.camp&&!u.riding)for(int side=-1;side<=1;side+=2){
       int id=side<0?u.other:u.bare?u.weapon:-1;

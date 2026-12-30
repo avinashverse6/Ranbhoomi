@@ -640,8 +640,6 @@ final class Stage implements GLSurfaceView.Renderer {
  final float[][] legSource=new float[80][144];
  final int[] lastBones=new int[80];final String[] lastClip=new String[80];final float[] fade=new float[80];
  int draws,triangles;long submitNs;float dt;
-
- float soleMean(boolean left,int row){return left?pose.get(row+48)*0.02237753984f+pose.get(row+49)*0.01363710533f+pose.get(row+50)*0.003776670833f+pose.get(row+51)*0.1156429919f+pose.get(row+72)*0.1805196794f+pose.get(row+73)*0.05765740829f+pose.get(row+74)*0.045986453f+pose.get(row+75)*0.8843570106f:pose.get(row+120)*-0.01364020906f+pose.get(row+121)*0.009852397815f+pose.get(row+122)*0.001662975914f+pose.get(row+123)*0.0759932438f+pose.get(row+144)*-0.1897854378f+pose.get(row+145)*0.04278228955f+pose.get(row+146)*0.05211852856f+pose.get(row+147)*0.9240067557f;}
  void animate(Mesh m,Rig.Draw d){
   Clip c=m.clips.get(d.clip);if(c==null)throw new IllegalStateException(m.name+" "+d.clip);
   float t=(d.phase-(float)Math.floor(d.phase))*(c.frames-1);int stride=m.bones*12;
@@ -713,14 +711,6 @@ final class Stage implements GLSurfaceView.Renderer {
      int at=k+7-12*q;pose.put(at,pose.get(at)+offset*(1-q*.25f));
     }
    }
-  }
-  if(d.index==0&&m.name.equals("travel")&&app.profile&&app.getIntent().getBooleanExtra("footCheck",false)){
-   String line="SOLE "+System.nanoTime()+" "+(d.clip.equals("Crouch")&&d.legs>=0?"LowWalk":d.clip)+" "+(d.legs>=0?d.legs:d.phase)+" "+mix+" "+d.x+" "+d.z;
-   for(int foot=0;foot<2;foot++){
-    float x=soleMean(foot==0,0),y=soleMean(foot==0,4),z=soleMean(foot==0,8);
-    line+=" "+(model[12]+model[0]*x+model[4]*y+model[8]*z)+" "+(model[14]+model[2]*x+model[6]*y+model[10]*z);
-   }
-   Log.i("Dhara",line);
   }
   pose.flip();
   long uploadStart=app.profile?System.nanoTime():0;

@@ -183,7 +183,7 @@ final class Stage implements GLSurfaceView.Renderer {
  static final String[] scans={"grass_ground","brown_mud_03","grass_path_2","rocky_terrain_02","ganges_river_pebbles"};
  static final class Clip {int frames;float[] keys;}
  static final class Image {int id,refs;long payload;}
- volatile boolean terrainBlocks;
+ volatile boolean terrainBlocks,weightBlocks;
  static final int ETC_RGBA=0x9278; // GLES 3 GL_COMPRESSED_RGBA8_ETC2_EAC
  static boolean blockSupport(){
   int[] n=new int[1];glGetIntegerv(GL_NUM_COMPRESSED_TEXTURE_FORMATS,n,0);
@@ -227,6 +227,10 @@ final class Stage implements GLSurfaceView.Renderer {
  static String string(ByteBuffer b){byte[] a=new byte[b.getInt()];b.get(a);return new String(a,java.nio.charset.StandardCharsets.US_ASCII);}
  static ByteBuffer chunk(ByteBuffer b,int n){ByteBuffer out=ByteBuffer.allocateDirect(n).order(ByteOrder.nativeOrder());out.put(b.array(),b.position(),n);out.flip();b.position(b.position()+n);return out;}
  Transfer pixels(String key,boolean mask){
+  if(weightBlocks&&mask){
+   try{return loadPixels(key+".weights",true,true);}
+   catch(IllegalStateException missing){Log.w("Dhara","Weight fallback "+key);}
+  }
   if(terrainBlocks&&!mask)for(String scan:scans)if(scan.equals(key)){
    try{Transfer blocks=loadPixels(key+".etc",false,true);if(app.profile)Log.i("Dhara","BLOCK_CHAIN "+key+" "+blocks.payload);return blocks;}
    catch(IllegalStateException missing){Log.w("Dhara","Terrain fallback "+key);break;}
@@ -235,7 +239,7 @@ final class Stage implements GLSurfaceView.Renderer {
  }
  Transfer loadPixels(String key,boolean mask,boolean compressed){
   Transfer t=new Transfer();t.compressed=compressed;
-  if(mask){
+  if(mask&&!compressed){
    byte[] raw=app.bytes(key);
    Bitmap b=BitmapFactory.decodeByteArray(raw,0,raw.length);
    t.w=b.getWidth();t.h=b.getHeight();t.levels=1;
@@ -245,10 +249,10 @@ final class Stage implements GLSurfaceView.Renderer {
   }
   try(java.io.DataInputStream in=new java.io.DataInputStream(app.getAssets().open(key))){
    t.w=Integer.reverseBytes(in.readInt());t.h=Integer.reverseBytes(in.readInt());
-   if(compressed&&(t.w!=1024||t.h!=1024))throw new IllegalStateException(key);
+   if(compressed&&(t.w!=t.h||(mask?t.w!=256&&t.w!=512:t.w!=1024)))throw new IllegalStateException(key);
    int size=0;
    for(int w=t.w,h=t.h;;w=Math.max(1,w/2),h=Math.max(1,h/2)){
-    t.levels++;size+=t.size(w,h);if(w==1&&h==1)break;
+    t.levels++;size+=t.size(w,h);if(mask||w==1&&h==1)break;
    }
    t.bytes=ByteBuffer.allocateDirect(size);
    byte[] block=new byte[Math.min(65536,size)];
@@ -395,6 +399,7 @@ final class Stage implements GLSurfaceView.Renderer {
    glTexStorage2D(GL_TEXTURE_2D,t.levels,t.format(),t.w,t.h);
    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,t.levels==1?GL_LINEAR:GL_LINEAR_MIPMAP_LINEAR);
    if(mask){
+    if(t.compressed)glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_SWIZZLE_B,GL_ALPHA);
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
    }
@@ -482,6 +487,7 @@ final class Stage implements GLSurfaceView.Renderer {
    }
    if(t.id==0){
     int[] id=new int[1];Stage.genTextures(1,id,0);t.id=id[0];Stage.bind2D(t.id);
+    if(t.compressed&&m.masks.contains(key))glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_SWIZZLE_B,GL_ALPHA);
     glTexStorage2D(GL_TEXTURE_2D,t.levels,t.format(),t.w,t.h);
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,t.levels==1?GL_LINEAR:GL_LINEAR_MIPMAP_LINEAR);
    }else if(t.level<t.levels)Stage.bind2D(t.id);
@@ -560,6 +566,8 @@ final class Stage implements GLSurfaceView.Renderer {
   if(old!=null)io.execute(old::close);
   transfer=new TransferContext();
   terrainBlocks=!(app.profile&&app.getIntent().getBooleanExtra("rawTerrain",false))&&blockSupport();
+  weightBlocks=terrainBlocks&&!(app.profile&&app.getIntent().getBooleanExtra("rawWeights",false));
+  if(app.profile)Log.i("Dhara","WEIGHT_ETC "+weightBlocks);
   if(app.profile)Log.i("Dhara","TERRAIN_ETC "+terrainBlocks);
   localOnly=app.profile&&app.getIntent().getBooleanExtra("localTransfers",false);
   residentTextures=residentGeometry=0;backdrop=0;copyProgram=0;cacheValid=false;generation++;pending=null;known.clear();queued.clear();loading.clear();warming=null;images.clear();meshes.clear();ready=null;active=null;

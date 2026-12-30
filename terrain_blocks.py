@@ -22,3 +22,32 @@ def bake(path):
         print(path.name,inp.tell()-8,out.tell()-8)
 for name in ('grass_ground','brown_mud_03','grass_path_2','rocky_terrain_02','ganges_river_pebbles'):
     bake(Path('out/mobile')/name)
+
+# Splat weights are independent signals. Store illumination in the EAC alpha
+# block and swizzle B to A at texture creation. Preserve linear filtering and
+# the original pixel grid. No changes to terrain vertices or collision.
+from PIL import Image
+def bake_masks(folder):
+    seen=set()
+    for f in sorted(folder.glob('[0-9]*.mesh')):
+        data=f.read_bytes()
+        bones,clips,parts=struct.unpack_from('<3I',data)
+        assert not bones and not clips
+        i=12
+        for _ in range(parts):
+            kind,flag,n,count,l=struct.unpack_from('<5I',data,i)
+            name=data[i+20:i+20+l].decode('ascii')
+            i+=44+l+n*32+count*2
+            if kind!=2 or name in seen:continue
+            seen.add(name)
+            with Image.open(folder/name) as im:
+                assert im.mode=='RGB' and im.width==im.height and im.width in (256,512)
+                r,g,b=im.split()
+                pixels=Image.merge('RGBA',(r,g,b,b)).tobytes()
+                blocks=etcpak.compress_etc2_rgba(pixels,*im.size)
+                assert len(blocks)==im.width*im.height
+                (folder/(name+'.weights')).write_bytes(struct.pack('<II',*im.size)+blocks)
+        assert i==len(data)
+    print('Terrain weight tiles',len(seen))
+    assert len(seen)>250
+bake_masks(Path('out/mobile'))

@@ -11,7 +11,7 @@ permissions:
 jobs:
   render:
     runs-on: ubuntu-24.04
-    timeout-minutes: 85
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -50,7 +50,7 @@ jobs:
           bash build.sh
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 442bb6e689f6d5f8b6e79daf86ebaf2a8dbb27e8
+          ref: a3cc44060edaef4725f3e37eb52de560258b78c6
           persist-credentials: false
           path: out/baseline
       - name: Rebuild the pinned control for the continuous movement comparison
@@ -58,6 +58,7 @@ jobs:
           cd out/baseline
           "$GITHUB_WORKSPACE/out/venv/bin/python" pack.py
           "$GITHUB_WORKSPACE/out/venv/bin/python" mobile.py
+          "$GITHUB_WORKSPACE/out/venv/bin/python" terrain_blocks.py
           python3 "$GITHUB_WORKSPACE/street.py"
           "$GITHUB_WORKSPACE/out/venv/bin/python" "$GITHUB_WORKSPACE/footprobe.py"
           bash build.sh

@@ -76,6 +76,26 @@ for version in control Dhara;do
  fi
  python3 rail.py out/$version-rail.txt
  adb shell am force-stop game.dhara
+ # Same binary, no changes to tier, ground scans, clip distances or route.
+ if [ "$version" = Dhara ];then
+  for mode in raw1 raw2 packed2;do
+   raw=true; if [ "$mode" = packed2 ];then raw=false;fi
+   adb shell pm clear game.dhara
+   adb logcat -c
+   adb shell am start -W -n game.dhara/.Main --ez profile true --ez rawWeights "$raw"
+   for j in {1..45};do if adb logcat -d -s Dhara|grep FRAME_OK;then break;fi;sleep 1;done
+   adb logcat -s Dhara >out/$mode-rail.txt &
+   tracepid=$!
+   adb shell input tap 104 485
+   for j in {1..90};do if adb logcat -d -s Dhara|grep TRIAL_DONE;then break;fi;sleep 1;done
+   sleep 1
+   kill "$tracepid" || true
+   wait "$tracepid" || true
+   grep TRIAL_FILE_OK out/$mode-rail.txt
+   python3 rail.py out/$mode-rail.txt
+   adb shell am force-stop game.dhara
+  done
+ fi
  # Repeat with the same menu selections at Orchards. These taps are on
  # the launcher's normal site selector in both versions.
  adb shell pm clear game.dhara

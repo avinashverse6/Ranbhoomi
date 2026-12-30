@@ -6,7 +6,7 @@ source="""import java.nio.*;
 import java.nio.file.*;
 import java.util.*;
 class LayerCheck {
- static class Rig {static class Draw{int index;String clip="ArcHold";float phase,legs=-1;boolean walkLegs;}}
+ static class Rig {static class Draw{int index;String clip="ArcHold";float turnCycle,turnWeight,phase,legs=-1;boolean walkLegs;}}
  static class Clip{int frames;float[] keys;}
  static class Mesh{
   String name;int bones;Map<String,Clip> clips=new HashMap<>();
@@ -60,6 +60,6 @@ class LayerCheck {
 """
 with tempfile.TemporaryDirectory() as d:
     p=pathlib.Path(d)/'LayerCheck.java'
-    p.write_text(source)
+    p.write_text(source+pathlib.Path("src/game/dhara/Pivot.java").read_text().replace("package game.dhara;",""))
     subprocess.run([*(sys.argv[1:] or ['javac']),'-d',d,str(p)],check=True)
     subprocess.run(['java','-ea','-cp',d,'LayerCheck'],check=True)

@@ -688,11 +688,11 @@ final class Stage implements GLSurfaceView.Renderer {
     float angle=Pivot.turn(phase)*d.turnWeight;
     float lift=Pivot.lift(phase)*d.turnWeight;
     for(int q=0;q<4;q++){
-     float f=1-q*.25f,c=(float)Math.cos(angle*f),s=(float)Math.sin(angle*f);
+     float f=1-q*.25f,cosine=(float)Math.cos(angle*f),s=(float)Math.sin(angle*f);
      int k=12*(j-q);
      for(int col=k;col<k+4;col++){
       float x=pose.get(col),z=pose.get(col+8);
-      pose.put(col,c*x+s*z);pose.put(col+8,c*z-s*x);
+      pose.put(col,cosine*x+s*z);pose.put(col+8,cosine*z-s*x);
      }
      pose.put(k+7,pose.get(k+7)+lift*f);
     }

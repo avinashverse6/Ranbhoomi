@@ -87,7 +87,11 @@ final class Rig {
      float cross=g.glideX*f.dz-g.glideZ*f.dx;
      sail.roll=max(-5f,min(5f,cross*.32f))*sail.inflation*min(1,g.alt*.4f);
     }
-    if(!ship)f.add("travel",h.x,y,h.z,g.yaw+3.14159f,1).animate("Seated",clock*.5f,-1,0);
+    if(!ship){
+     Draw pilot=f.add("travel",h.x,y,h.z,g.yaw+3.14159f,1);
+     if(g.approach&&g.alt<2.8f)pilot.animate("JumpLand",.80f-.22f*g.alt/2.8f,-1,0);
+     else pilot.animate("Seated",clock*.5f,-1,0);
+    }
     for(int i=1;i<g.units.length;i++){
      Match.Unit rival=g.units[i];float t=max(0,1-g.airTime/(7+i%7));
      if(t>0&&rival.dist(h.x,h.z)<62){
@@ -95,10 +99,35 @@ final class Rig {
       f.add(bots[i%3],rival.x,g.b.floor(rival.x,rival.z)+28*t,rival.z,0,1).animate("Idle",clock*.5f,-1,i);
      }
     }
-    float reach=ship?14.5f:8;
-    f.fov=61;
-    Matrix.setLookAtM(f.view,0,h.x-f.dx*reach+(ship?4*f.dz:0),y+(ship?10:8.9f),-h.z+f.dz*reach+(ship?4*f.dx:0),h.x,y+(ship?-3f:1.4f),-h.z,0,1,0);
-    ground=g.b.floor(h.x,h.z);arm=1;return;
+    ground=g.b.floor(h.x,h.z);arm=1;heading=g.yaw;
+    if(ship){
+     f.fov=61;
+     Matrix.setLookAtM(f.view,0,h.x-f.dx*14.5f+4*f.dz,y+10,-h.z+f.dz*14.5f+4*f.dx,h.x,y-3,-h.z,0,1,0);
+    }else{
+     // Ease into the actual follow boom before contact. Blend lens position
+     // and sightline separately so the horizon does not swing at the end.
+     float t=max(0,min(1,1-g.alt/10));
+     t=t*t*(3-2*t);
+     float reach=8+(1.58f*Match.cosf(g.pitch)-8)*t;
+     float side=.52f*t,up=8.9f+(1.425f+1.58f*Match.sinf(g.pitch)-8.9f)*t;
+     float ox=-f.dx*reach+side*f.dz,oz=-f.dz*reach-side*f.dx;
+     float drop=.9375f+((float)tan(g.pitch)-.9375f)*t;
+     if(t>0){
+      float clear=0;
+      for(int j=1;j<=24;j++){
+       float u=j/24f,x=h.x+u*ox,z=h.z+u*oz;
+       float above=y+1.425f+u*(up-1.425f)-g.b.floor(x,z);
+       if(above<.16f||above<8&&g.b.blocked(x,z,.18f))break;
+       clear=u;
+      }
+      arm=clear;
+      up=1.425f+(up-1.425f)*arm+.89f*max(0,1-arm/.64f);
+     }
+     float ex=h.x+arm*ox,ez=-h.z-arm*oz;
+     f.fov=61-8*t;
+     Matrix.setLookAtM(f.view,0,ex,y+up,ez,ex+f.dx,y+up-drop,ez-f.dz,0,1,0);
+    }
+    return;
    }
    float lag=f.camp?0:g.lag(),shiftX=(g.prevX-h.x)*lag,shiftZ=(g.prevZ-h.z)*lag;
    float shiftY=(g.prevFloor-g.b.floor(h.x,h.z)-h.level)*lag,shiftJump=(g.prevJump-h.jump)*lag;

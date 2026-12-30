@@ -74,6 +74,7 @@ jobs:
           fi
       - run: bash smoke.sh
         env:
+          WEIGHT_PAIR: ${{ contains(github.event.head_commit.message, '[weight]') }}
           LONG_CHECK: ${{ contains(github.event.head_commit.message, '[soak]') }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()

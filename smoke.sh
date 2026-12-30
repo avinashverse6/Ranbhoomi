@@ -61,11 +61,13 @@ for version in control Dhara;do
  adb shell pm clear game.dhara
  adb logcat -c
  adb shell am start -W -n game.dhara/.Main --ez profile true
- for j in {1..45};do if adb logcat -d -s Dhara|grep FRAME_OK;then break;fi;sleep 1;done
- adb logcat -s Dhara >out/$version-rail.txt &
+ benchpid=$(adb shell pidof game.dhara | tr -d "\r")
+ test -n "$benchpid"
+ for j in {1..45};do if adb logcat -d --pid="$benchpid" -s Dhara|grep FRAME_OK;then break;fi;sleep 1;done
+ adb logcat --pid="$benchpid" -s Dhara >out/$version-rail.txt &
  tracepid=$!
  adb shell input tap 104 485
- for j in {1..90};do if adb logcat -d -s Dhara|grep TRIAL_DONE;then break;fi;sleep 1;done
+ for j in {1..90};do if adb logcat -d --pid="$benchpid" -s Dhara|grep TRIAL_DONE;then break;fi;sleep 1;done
  sleep 1
  kill "$tracepid" || true
  wait "$tracepid" || true
@@ -83,15 +85,18 @@ for version in control Dhara;do
    adb shell pm clear game.dhara
    adb logcat -c
    adb shell am start -W -n game.dhara/.Main --ez profile true --ez rawWeights "$raw"
-   for j in {1..45};do if adb logcat -d -s Dhara|grep FRAME_OK;then break;fi;sleep 1;done
-   adb logcat -s Dhara >out/$mode-rail.txt &
+   benchpid=$(adb shell pidof game.dhara | tr -d "\r")
+   test -n "$benchpid"
+   for j in {1..45};do if adb logcat -d --pid="$benchpid" -s Dhara|grep FRAME_OK;then break;fi;sleep 1;done
+   adb logcat --pid="$benchpid" -s Dhara >out/$mode-rail.txt &
    tracepid=$!
    adb shell input tap 104 485
-   for j in {1..90};do if adb logcat -d -s Dhara|grep TRIAL_DONE;then break;fi;sleep 1;done
+   for j in {1..90};do if adb logcat -d --pid="$benchpid" -s Dhara|grep TRIAL_DONE;then break;fi;sleep 1;done
    sleep 1
    kill "$tracepid" || true
    wait "$tracepid" || true
    grep TRIAL_FILE_OK out/$mode-rail.txt
+   if [ "$raw" = true ];then grep "WEIGHT_ETC false" out/$mode-rail.txt;else grep "WEIGHT_ETC true" out/$mode-rail.txt;fi
    python3 rail.py out/$mode-rail.txt
    adb shell am force-stop game.dhara
   done
@@ -345,6 +350,9 @@ adb shell input tap 756 418
 await_event 'PAGE 2'
 sleep 2
 adb exec-out screencap -p >out/ferry.png
+adb shell screenrecord --size 960x540 --bit-rate 3000000 --time-limit 13 /sdcard/drop.mp4 >out/drop.log 2>&1 &
+drop_record=$!
+sleep 1
 adb shell input tap 840 377
 await_event CANOPY
  adb exec-out screencap -p >out/deploy.png
@@ -353,6 +361,7 @@ adb exec-out screencap -p >out/glide.png
 adb shell input swipe 105 400 130 290 950
 await_event "LANDED alive=80"
 adb exec-out screencap -p >out/touchdown.png
+if wait "$drop_record";then adb pull /sdcard/drop.mp4 out/drop.mp4;else echo "Drop video unavailable";fi
 for route in pin shore;do
 # Replay an explicitly marked destination using the map touch surface.
 adb shell am force-stop game.dhara
@@ -500,7 +509,15 @@ for mode in gada loft slowloft merchant;do
   record=$!
   sleep 1
   adb shell input swipe 105 401 105 260 1950
+  # Software video encoding can consume part of a timed swipe. Only continue
+  # when the live avatar has actually climbed part of this same staircase.
+  stairpid=$(adb shell pidof game.dhara | tr -d "\r")
   sleep 1
+  if ! adb logcat -d --pid="$stairpid" -s Dhara | grep -q UPSTAIRS;then
+   adb logcat -d --pid="$stairpid" -s Dhara | grep 'STAIR_HEIGHT' | tail -1
+   adb shell input swipe 105 401 105 260 1150
+   sleep 1
+  fi
   adb exec-out screencap -p >out/landing.png
   adb logcat -d -s Dhara | grep STAIR_HEIGHT | tail -6 || true
   await_event UPSTAIRS

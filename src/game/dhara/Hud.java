@@ -326,7 +326,7 @@ final class Hud extends View {
    }
    if(page==SETTINGS){
     if(button("Move controls",C+160,125,162,46,false)){enter(EDIT);return;}
-    if(quality>=1&&button("Batch "+(batch?"On":"Off"),C-324,125,162,46,false))batch=!batch;
+    if(button("Batch "+(batch?"On":"Off"),C-324,125,162,46,false))batch=!batch;
     if(quality==2&&surfaces){
      if(button("Mirror "+((effects&1)!=0?"On":"Off"),C-324,188,162,46,false))effects^=1;
      if(button("Bloom "+((effects&2)!=0?"On":"Off"),C-324,251,162,46,false))effects^=2;

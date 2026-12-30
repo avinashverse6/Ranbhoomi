@@ -5,27 +5,35 @@ import java.nio.ByteBuffer;
 /** Temporary surface for in-flight cell requests. No placement or physics changes. */
 final class SurveyCover {
  static final String KEY="elevation";
- static Stage.Transfer encode(Basin basin){
+ static Stage.Transfer encode(byte[] src){
   Stage.Transfer out=new Stage.Transfer();
-  out.w=out.h=501;out.levels=1;out.payload=501*501*4;
-  ByteBuffer data=out.bytes=ByteBuffer.allocateDirect(out.payload);
-  byte[] src=basin.map;
-  for(int i=4;i<4+501*501*7;i+=7){
-   data.put(src[i]).put(src[i+1]).put(src[i+3]).put(src[i+5]);
-  }
-  data.flip();return out;
+  out.w=1002;out.h=501;out.levels=1;out.payload=out.w*out.h*4;
+  if(src.length!=out.payload)throw new IllegalArgumentException("cover-field");
+  out.bytes=ByteBuffer.allocateDirect(out.payload);out.bytes.put(src).flip();return out;
  }
- static final String VS="uniform highp sampler2D survey;uniform ivec2 origin;uniform mat4 viewProjection;out vec3 point;out vec2 material;"+
+ static final String VS="uniform highp sampler2D survey;uniform ivec2 origin;uniform mat4 viewProjection;out vec3 world;out vec2 st;out vec4 color;out float fog;out float slope;"+
   "void main(){int t=gl_VertexID/6;int c=gl_VertexID%6;"+
   "ivec2 p=origin+ivec2(t%25,t/25)+ivec2(c==1||c==3||c==4?1:0,c==2||c>=4?1:0);"+
   "vec4 a=texelFetch(survey,p,0);vec2 pair=floor(a.rg*255.+.5);float h=dot(pair,vec2(1.,256.));"+
-  "if(h>=32768.)h-=65536.;vec2 xz=vec2(p)*4.-1000.;point=vec3(xz.x,h*.01,-xz.y);"+
-  "material=vec2(a.b,abs(a.a*255.-1.)<.5?1.:0.);gl_Position=viewProjection*vec4(point.x,max(0.,point.y),point.z,1.);}";
- static final String FS="precision highp float;uniform sampler2D field,road;in vec3 point;in vec2 material;out vec4 result;"+
-  "void main(){vec3 g=texture(field,point.xz*.16).rgb*vec3(.82,.89,.58);"+
-  "vec3 r=texture(road,point.xz*.20).rgb*vec3(1.13,.96,.74);"+
-  "vec3 c=mix(g,r,material.y)*(.68+.64*material.x);if(point.y<0.)c=vec3(.18,.4,.41);"+
-  "result=vec4(mix(c,vec3(.76,.82,.86),smoothstep(29.,92.,1./gl_FragCoord.w)),1.);}";
+  "if(h>=32768.)h-=65536.;vec2 xz=vec2(p)*4.-1000.;world=vec3(xz.x,h*.01,-xz.y);"+
+  "vec4 b=texelFetch(survey,p+ivec2(501,0),0);st=a.ba;color=vec4(b.rgb*2.,1.);slope=b.a;"+
+  "gl_Position=viewProjection*vec4(world.x,max(0.,world.y),world.z,1.);fog=smoothstep(29.,92.,gl_Position.w);}";
+ static final String FS=Stage.FS+Stage.LAND.replace("texture(tex,st).rgb","vec3(st,1./1.13)")
+  .replace("result=vec4(mix(c*color.rgb*m.b*1.13","result=vec4(mix(world.y<0.?vec3(.18,.4,.41):c*color.rgb");
+ // Depth visibility before translucent geometry and HUD. No synchronous readback.
+ final boolean trace;
+ final int[] ids=new int[32],result=new int[1];
+ final String[] pending=new String[32];
+ int slot;
+ void poll(){
+  if(!trace)return;
+  for(int i=0;i<ids.length;i++)if(pending[i]!=null){
+   glGetQueryObjectuiv(ids[i],GL_QUERY_RESULT_AVAILABLE,result,0);
+   if(result[0]==0)continue;
+   glGetQueryObjectuiv(ids[i],GL_QUERY_RESULT,result,0);
+   android.util.Log.i("Dhara","COVER_DEPTH "+pending[i]+" "+result[0]);pending[i]=null;
+  }
+ }
  final int program,origin,matrix;
  final int[] gaps=new int[9]; int count,frames,close,submitted;
  SurveyCover(Stage s){
@@ -36,8 +44,11 @@ final class SurveyCover {
   if(status[0]==0)throw new IllegalStateException(glGetProgramInfoLog(program));
   origin=glGetUniformLocation(program,"origin");matrix=glGetUniformLocation(program,"viewProjection");
   glUseProgram(program);
-  glUniform1i(glGetUniformLocation(program,"field"),1);
-  glUniform1i(glGetUniformLocation(program,"road"),3);
+  String[] channels={"survey","grass","soil","track","stone","shore"};
+  for(int i=0;i<channels.length;i++)glUniform1i(glGetUniformLocation(program,channels[i]),i);
+  glUniform1i(glGetUniformLocation(program,"coast"),15);
+  trace=s.app.profile&&s.app.getIntent().getBooleanExtra("traceCover",false);
+  if(trace)glGenQueries(ids.length,ids,0);
  }
  final float[] bounds=new float[6];
  void draw(Stage s,Rig f){
@@ -55,7 +66,14 @@ final class SurveyCover {
    }
    float dx=Math.max(0,Math.abs(f.hx-x-50)-50),dz=Math.max(0,Math.abs(f.hz-z-50)-50);
    near|=dx*dx+dz*dz<400;
+   boolean sample=trace&&pending[slot]==null;
+   if(sample){
+    float ahead=(x+50-f.hx)*f.dx+(z+50-f.hz)*f.dz;
+    pending[slot]=gaps[i]+" "+System.nanoTime()+" "+Math.sqrt(dx*dx+dz*dz)+" "+ahead+" "+f.hx+" "+f.hz;
+    glBeginQuery(GL_ANY_SAMPLES_PASSED,ids[slot]);
+   }else if(trace)android.util.Log.i("Dhara","COVER_OVERFLOW");
    glUniform2i(origin,col*25,row*25);glDrawArrays(GL_TRIANGLES,0,3750);
+   if(sample){glEndQuery(GL_ANY_SAMPLES_PASSED);slot=(slot+1)%ids.length;}
    s.draws++;s.triangles+=1250;submitted++;
   }
   if(any)frames++;

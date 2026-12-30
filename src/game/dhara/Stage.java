@@ -133,7 +133,7 @@ final class Stage implements GLSurfaceView.Renderer {
   int loc(String n){return glGetUniformLocation(id,n);}
  }
  int heroPass;
- Program transition;
+ Program transition,groupFade,groupStone;
  Program skinSolid,opaque,basic,actor,land,active,grouped,earth,water,halo,stone;
  static final String[] scans={"grass_ground","brown_mud_03","grass_path_2","rocky_terrain_02","ganges_river_pebbles"};
  static final class Clip {int frames;float[] keys;}
@@ -193,7 +193,7 @@ final class Stage implements GLSurfaceView.Renderer {
    m.images.put(n,pixels(n,false));m.parts=new Part[0];return m;
   }
   if(n.equals("ground")){
-   m.images.put(SurveyCover.KEY,SurveyCover.encode(app.basin));
+   m.images.put(SurveyCover.KEY,SurveyCover.encode(app.bytes("cover-field")));
    for(String key:scans)m.images.put(key,pixels(key,false));m.parts=new Part[0];return m;
   }
   if(app.profile)m.reading=System.nanoTime();
@@ -219,7 +219,7 @@ final class Stage implements GLSurfaceView.Renderer {
    }else{
     p.vertices=chunk(b,size*(m.bones>0?80:48));p.indices=chunk(b,p.count*4);
    }
-   if(cell&&p.kind==0)p.relief="relief-"+p.texture;
+   if((cell||n.startsWith("prop")||n.equals("Skiff"))&&p.kind==0)p.relief="relief-"+p.texture;
    if(p.kind==2)m.masks.add(p.texture);
    if(p.kind==2||!known.contains(p.texture)&&!m.images.containsKey(p.texture)){
     long stamp=app.profile?System.nanoTime():0;
@@ -451,6 +451,7 @@ final class Stage implements GLSurfaceView.Renderer {
   {
    long dispatch=m.dispatched==0?m.reading:m.dispatched;
    if(m.name.equals(warming))warming=null;
+   if(survey.trace)Log.i("Dhara","RESIDENT "+m.name+" "+System.nanoTime());
    Log.i("Dhara","CELL_PHASE "+m.name+" "+m.requested+" "+dispatch+" "+m.reading+" "+m.decoded+" "+m.staging+" "+m.prepared);
    Log.i("Dhara","CELL_SPLIT "+m.name+" "+(dispatch-m.requested)/1000+" "+(m.reading-dispatch)/1000+" "+(m.loaded-m.reading)/1000+" "+m.textureNs/1000+" "+(m.decoded-m.loaded-m.textureNs)/1000+" "+(m.staging-m.decoded)/1000+" "+(m.prepared-m.staging-m.fenceNs)/1000+" "+m.fenceNs/1000);
    Log.i("Dhara","CELL_WAIT "+m.name+" readyUs="+(m.prepared-m.requested)/1000+" queueToUseUs="+(System.nanoTime()-m.prepared)/1000);
@@ -485,8 +486,10 @@ final class Stage implements GLSurfaceView.Renderer {
   earth=water=stone=null;
   halo=new Program(false,false,false,false,HALO);
   // A separate program confines screen-door work to transitioning overlays.
-  transition=new Program(false,false,false,false,SURFACE.replace("void main(){",
-    "void main(){if(fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>=tile.x)discard;"));
+  String dissolve=SURFACE.replace("void main(){",
+    "void main(){if(fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>=tile.x)discard;");
+  transition=new Program(false,false,false,false,dissolve);
+  groupFade=new Program(false,false,false,true,dissolve);
   grouped=new Program(false,false,false,true);
   opaque=new Program(false,false,true);basic=new Program(false,false);actor=new Program(true,false);skinSolid=new Program(true,false,true);land=new Program(false,true);
   int[] id=new int[1];glGenBuffers(1,id,0);palette=id[0];glBindBuffer(GL_UNIFORM_BUFFER,palette);glBufferData(GL_UNIFORM_BUFFER,3840,null,GL_DYNAMIC_DRAW);glBindBufferBase(GL_UNIFORM_BUFFER,0,palette);
@@ -678,7 +681,7 @@ final class Stage implements GLSurfaceView.Renderer {
     glActiveTexture(GL_TEXTURE6);glBindTexture(GL_TEXTURE_2D,relief.id);glActiveTexture(GL_TEXTURE0);
     boundDetail=relief.id;
    }
-   Program use=d!=null&&d.coverage<1?transition:reflecting?reflected:relief!=null?stone:p.kind==9?opaque:p.kind==8?halo:p.kind==7&&premium&&app.probe!=16?water:p.kind==7&&app.probe!=16?river:p.kind==2&&premium?earth:copies>1?grouped:m.bones>0?(p.kind==0?skinSolid:actor):p.kind==2?land:p.kind==0?opaque:basic;
+   Program use=d!=null&&d.coverage<1?(copies>1?groupFade:transition):reflecting?reflected:relief!=null?(copies>1?groupStone:stone):p.kind==9?opaque:p.kind==8?halo:p.kind==7&&premium&&app.probe!=16?water:p.kind==7&&app.probe!=16?river:p.kind==2&&premium?earth:copies>1?grouped:m.bones>0?(p.kind==0?skinSolid:actor):p.kind==2?land:p.kind==0?opaque:basic;
    if(use!=active){
     glUseProgram(use.id);active=use;glUniformMatrix4fv(use.projection,1,false,vp,0);
     if(use==water)glUniform2f(use.loc("pixelScale"),mirrorActive?1f/width:0,1f/height);
@@ -703,7 +706,7 @@ final class Stage implements GLSurfaceView.Renderer {
    }else glVertexAttribPointer(2,4,GL_FLOAT,false,stride,p.vertexOffset+20);if(stride!=32)glVertexAttribPointer(3,3,GL_FLOAT,false,stride,p.vertexOffset+36);
    if(m.bones>0){glVertexAttribPointer(4,4,GL_FLOAT,false,stride,p.vertexOffset+48);glVertexAttribPointer(5,4,GL_FLOAT,false,stride,p.vertexOffset+64);}
    }else glBindVertexArray(p.vao);
-   if(use==transition){fading++;glUniform2f(use.tile,d.coverage,0);}
+   if(use==transition||use==groupFade){fading++;glUniform2f(use.tile,d.coverage,0);}
    if(p.kind==6)glUniform2f(use.tile,d.item,d.phase);
    if(p.kind==3||p.kind==6||p.kind==5){glEnable(GL_BLEND);glDepthMask(false);}
    if(p.kind==8){glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE);glDepthMask(false);}
@@ -851,6 +854,7 @@ final class Stage implements GLSurfaceView.Renderer {
    if(candidate!=null)want(candidate,true);
   }
   if(!meshes.containsKey("ground")||ready==null&&!ok)return;
+  survey.poll();
   if(run!=null)run.beginScene(this,survey.count);
   boolean fx=optics.prepare(f.surfaces&&!f.camp&&System.nanoTime()>=trimUntil?f.fx:0);
   for(int i=0;i<scans.length;i++){glActiveTexture(GL_TEXTURE1+i);glBindTexture(GL_TEXTURE_2D,images.get(scans[i]).id);}
@@ -862,6 +866,7 @@ final class Stage implements GLSurfaceView.Renderer {
   if(f.surfaces){
    if(earth==null){
     stone=new Program(false,false,false,false,STONE);
+    groupStone=new Program(false,false,false,true,STONE);
     earth=new Program(false,false,false,false,EARTH);
     water=new Program(false,false,false,false,WATER);active=null;
    }
@@ -953,10 +958,11 @@ final class Stage implements GLSurfaceView.Renderer {
    if(groupedAt[i])continue;if(hidden(d)){rejected++;continue;}
    if(d.name.startsWith("Far"))farCount++;
    copies=1;
-   if((f.quality>=1&&f.batch||probe==11)&&m!=null&&d.coverage==1&&d.name.startsWith("prop")){
+   // Only identical mesh and fade phase may share a vegetation draw.
+   if((f.batch||probe==11)&&m!=null&&d.name.startsWith("prop")){
     for(int j=i+1;j<f.count&&copies<24;j++){
      Rig.Draw other=f.list[j];
-     if(!groupedAt[j]&&other.coverage==1&&other.name.equals(d.name)&&!hidden(other)){
+     if(!groupedAt[j]&&other.coverage==d.coverage&&other.name.equals(d.name)&&!hidden(other)){
       if(copies==1)transform(d,0);
       transform(other,16*copies++);groupedAt[j]=true;
      }

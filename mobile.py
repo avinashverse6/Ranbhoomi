@@ -220,6 +220,8 @@ def model(path):
    v=np.column_stack(parts).astype('<f')
    assert np.isfinite(v).all() and idx.max()<size and len(idx)%3==0,(name,node.get("name"),size,idx.shape)
    if name.isdigit() and mat.get("name")=="Architecture":facades.add(tex)
+   # Dielectric rock, gate, boat timbers, crate, table, barrel and pottery.
+   if name in ('prop0','prop2','prop5','prop6','prop7','prop9','Skiff') and kind==0 and tex!=white:facades.add(tex)
    if name.isdigit():shell(name,mat.get("name"),kind,tex,v,idx)
    batches.append((kind,flag,tex,v,idx));total+=len(idx)//3
  if name=='Aura':
@@ -271,6 +273,17 @@ def model(path):
   if kind==2:
    # Bits describe whole-cell layers that contribute any colour.
    mask=Image.open(M/tex)
+   x=np.rint((1000+v[:,0])*.25).astype(int)
+   y=np.rint((1000-v[:,2])*.25).astype(int)
+   uv=np.clip(np.rint(v[:,3:5]*25),0,25).astype(int)
+   layers=np.asarray(mask.convert('RGB').resize((26,26),Image.Resampling.BILINEAR))[uv[:,1],uv[:,0]]
+   normal=v[:,9:12]/np.maximum(.001,np.linalg.norm(v[:,9:12],axis=1)[:,None])
+   sun=.78+.42*np.maximum(0,normal@[-.64,.67,.38])+.075*normal[:,1]
+   light=v[:,5:8]*sun[:,None]*[1.025,.992,.961]*layers[:,2:3]*1.13
+   cover[y,x,2:]=layers[:,:2]
+   cover[y,x+501,:3]=np.clip(np.rint(light*.5),0,255).astype(np.uint8)
+   cover[y,x+501,3]=np.clip(np.rint(normal[:,1]*255),0,255).astype(np.uint8)
+   covered[y,x]=True
    flag=int(v[:,1].min()<2.1)+2*int(v[:,10].min()<.98)+4*int(mask.getextrema()[1][1]>0)+8*int(mask.getextrema()[0][1]>0)
   if name.isdigit() and kind in (0,1) and len(idx)>(3900 if kind==0 else 1600):
    # Split large shared building batches by spatial cluster. Keep crossing
@@ -496,7 +509,15 @@ def model(path):
 shadows=[[] for _ in range(4)]
 drops=[[] for _ in range(4)]
 loose=[]
-for f in A.glob('*.glb'):model(f)
+# Share the exact height lattice with the resident preview. Bake the
+# streamed lighting and blend weights once per grid vertex, never per frame.
+cover=np.zeros((501,1002,4),np.uint8)
+cover[:,:501,:2]=np.frombuffer((M/'basin').read_bytes(),np.uint8,count=501*501*7,offset=4).reshape(501,501,7)[:,:,:2]
+covered=np.zeros((501,501),bool)
+for f in sorted(A.glob('*.glb')):model(f)
+assert covered.sum()>120000,covered.sum()
+(M/'cover-field').write_bytes(cover.tobytes())
+print('Preview land vertices',covered.sum())
 body=b''.join(b for _,b in sorted(shells,key=lambda p:p[0]))
 print("Continuity mesh",len(shells),len(body))
 assert shells and len(body)<12000000
@@ -548,7 +569,7 @@ with (M/"fortSurface").open("wb") as out:
 assert (M/"fortSurface").stat().st_size==1398108
 # Art-directed dielectric detail from existing licensed architecture. Luminance
 # relief is an estimate, never substitute it for a measured normal scan.
-assert 1<=len(facades)<=6
+assert 10<=len(facades)<=13
 (M/'relief-list').write_text(' '.join(sorted(facades)),encoding='ascii')
 for key in sorted(facades):
  with Image.open(M/key) as source:

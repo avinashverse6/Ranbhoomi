@@ -80,7 +80,7 @@ for version in control Dhara;do
  # the launcher's normal site selector in both versions.
  adb shell pm clear game.dhara
  adb logcat -c
- timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ez pairedRoute true --ei probe "$probe"
+ timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ez pairedRoute true --ez traceCover true --ei probe "$probe"
  for j in {1..45};do if adb logcat -d -s Dhara|grep FRAME_OK;then break;fi;sleep 1;done
  adb logcat -d -s Dhara|grep FRAME_OK
  adb shell input tap 756 233
@@ -100,6 +100,13 @@ for version in control Dhara;do
  grep SAMPLE out/$version-trees.txt | tail -6
  adb exec-out screencap -p >out/$version-orchard.png
  python3 frames.py out/$version-orchard.txt
+ # Keep diagnostic turns outside the measured straight traversal.
+ adb shell input swipe 650 265 355 265 1250
+ adb shell input swipe 105 401 105 265 5500
+ adb shell input swipe 355 265 650 265 1250
+ sleep 1
+ adb logcat -d --pid="$(adb shell pidof game.dhara | tr -d '\r')" -s Dhara >out/$version-turn.txt
+ adb exec-out screencap -p >out/$version-turn.png
  echo "Post-route memory $version"
  adb shell dumpsys meminfo game.dhara | grep TOTAL || true
  adb shell am force-stop game.dhara
@@ -301,7 +308,7 @@ adb exec-out screencap -p >out/touchdown.png
 # Replay an explicitly marked destination using the map touch surface.
 adb shell am force-stop game.dhara
 adb logcat -c
-adb shell am start -W -n game.dhara/.Main --ez profile true --ez flight true
+adb shell am start -W -n game.dhara/.Main --ez profile true --ez flight true --ez traceCover true
 await_event FRAME_OK
 sleep 1
 adb shell input tap 756 418
@@ -563,6 +570,19 @@ if [ "${LONG_CHECK:-false}" = true ];then
  adb shell input tap 756 418
  await_event 'PAGE 2'
  since=$SECONDS
+ # Opt in on the first round only. Leave the stick untouched until arrival.
+ adb shell input tap 67 67
+ await_event 'PAGE 4'
+ adb shell input tap 373 391
+ sleep 1
+ adb shell input tap 840 377
+ await_event CANOPY
+ for attempt in {1..180};do
+  if adb logcat -d --pid="$live" -s Dhara | grep CHART_LAND;then break;fi
+  sleep 1
+ done
+ await_event CHART_LAND
+ adb logcat -d --pid="$live" -s Dhara >out/soak-chart.txt
  sample=0
  while [ $((SECONDS-since)) -lt 1800 ];do
   test "$(timeout 10 adb shell pidof game.dhara | tr -d '\r')" = "$live"
@@ -586,7 +606,7 @@ if [ "${LONG_CHECK:-false}" = true ];then
  adb logcat -d -b events | grep -E 'am_(anr|crash).*game[.]dhara' >out/soak-errors.txt || true
  test ! -s out/soak-errors.txt
  grep -q MOVE_OK out/soak-events.txt
- grep -q LANDED out/soak-events.txt
+ grep -q FREE_LAND out/soak-events.txt
  grep 'MATCH_LOAD' out/soak-events.txt | tail -3
  echo "SOAK_OK seconds=$((SECONDS-since)) landed=$(grep -c LANDED out/soak-events.txt) rounds=$(grep -c MATCH_LOAD out/soak-events.txt)"
 fi

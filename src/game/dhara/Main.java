@@ -78,7 +78,8 @@ public final class Main extends Activity implements Choreographer.FrameCallback 
    if(profile&&game.feedback>before)android.util.Log.i("Dhara","IMPACT "+game.hero.weapon);
    if(profile&&level!=game.hero.level&&getIntent().getBooleanExtra("gallery",false))android.util.Log.i("Dhara","STAIR_HEIGHT "+game.hero.level);
    if(profile&&game.hero.level>=3.19f&&level<3.19f)android.util.Log.i("Dhara","UPSTAIRS");
-   if(prior!=0&&game.flight==0){hud.clear();android.util.Log.i("Dhara","LANDED alive="+game.alive);}
+   if(prior!=0&&game.flight==0){hud.clear();android.util.Log.i("Dhara","LANDED alive="+game.alive);
+    if(profile&&game.marked)android.util.Log.i("Dhara","PIN_ARRIVAL "+game.hero.dist(game.markX,game.markZ));}
    if(game.over())hud.result();
   }
   if(hud.page==Hud.LOAD&&stage.ready==game)hud.enter(Hud.PLAY);

@@ -242,9 +242,12 @@ done
 adb logcat -c
 timeout -k 5 60 adb shell am start -W -n game.dhara/.Main
 await_event(){
+ local livepid
+ livepid=$(adb shell pidof game.dhara | tr -d '\r')
+ test -n "$livepid"
  for j in {1..60};do
   if adb logcat -d -s Filament AndroidRuntime | grep -E "reason:|FATAL EXCEPTION";then exit 1;fi
-  if adb logcat -d -s Dhara | grep "$1";then return;fi
+  if adb logcat -d --pid="$livepid" -s Dhara | grep "$1";then return;fi
   sleep 1
  done
  exit 1
@@ -313,6 +316,10 @@ await_event CANOPY
 sleep 3
 adb exec-out screencap -p >out/pin-air.png
 await_event 'LANDED alive=80'
+await_event PIN_ARRIVAL
+adb logcat -d --pid="$(adb shell pidof game.dhara | tr -d '\r')" -s Dhara >out/pin-events.txt
+awk '/PIN_ARRIVAL/{n++;if ($NF+0>28)exit 1} END{if(n!=1)exit 1}' out/pin-events.txt
+sleep 1
 adb exec-out screencap -p >out/pin-land.png
 # Reset the QA route to the exact ground-start profile used by the paired run.
 adb shell am force-stop game.dhara

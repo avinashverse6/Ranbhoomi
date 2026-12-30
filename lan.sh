@@ -6,6 +6,7 @@ mkdir -p "$ANDROID_AVD_HOME"
 image='system-images;android-30;default;x86_64'
 timeout 240 sdkmanager "$image" emulator >/dev/null
 sudo chown "$(id -u)" /dev/kvm
+"$ANDROID_HOME/emulator/emulator" -version | head -2
 adb start-server
 a(){ timeout -k 5 120 adb -s "emulator-$1" "${@:2}"; }
 cleanup(){
@@ -25,7 +26,7 @@ event(){
 }
 for port in 5554 5556;do
  echo no|avdmanager create avd -n "lan$port" -k "$image"
- "$ANDROID_HOME/emulator/emulator" -avd "lan$port" -port "$port" -no-window -gpu swangle -no-audio -no-snapshot -no-boot-anim -cores 2 -memory 2048 >"out/lan$port.log" 2>&1 &
+ "$ANDROID_HOME/emulator/emulator" -feature WiFiPacketStream -avd "lan$port" -port "$port" -no-window -gpu swangle -no-audio -no-snapshot -no-boot-anim -cores 2 -memory 2048 >"out/lan$port.log" 2>&1 &
  timeout 90 adb -s "emulator-$port" wait-for-device
  for j in {1..100};do if [ "$(a "$port" shell getprop sys.boot_completed|tr -d '\r')" = 1 ];then break;fi;sleep 2;done
  a "$port" shell input keyevent 82
@@ -37,7 +38,7 @@ for port in 5554 5556;do
   sleep 1
  done
  a "$port" shell ip -4 addr show wlan0 | grep -q 'inet '
- a "$port" install out/Dhara.apk
+ a "$port" install --no-incremental out/Dhara.apk
  a "$port" shell am start -W -n game.dhara/.Main
  event "$port" FRAME_OK
 done

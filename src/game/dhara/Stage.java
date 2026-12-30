@@ -140,7 +140,7 @@ final class Stage implements GLSurfaceView.Renderer {
  static final class Transfer {int payload;ByteBuffer bytes;int w,h,id,row,level,levels;}
  Mesh pending;
  int uploadBytes;
- static final class Part {int vao,kind,flag,count,vbo,ibo,vertexOffset,indexOffset;float[] box=new float[6];String texture;ByteBuffer vertices,indices;}
+ static final class Part {int vao,kind,flag,count,vbo,ibo,vertexOffset,indexOffset;float[] box=new float[6];String texture,relief;ByteBuffer vertices,indices;}
  static final class Mesh {
   int[] boundaries;
   long dispatched,reading,loaded,decoded,staging,textureNs,fenceNs;
@@ -184,6 +184,11 @@ final class Stage implements GLSurfaceView.Renderer {
  Mesh read(String n){
   Mesh m=new Mesh();m.name=n;
   if(n.equals("fortSurface")){
+   String names=new String(app.bytes("relief-list"),java.nio.charset.StandardCharsets.US_ASCII);
+   for(String key:names.split(" ")){
+    String detail="relief-"+key;
+    m.images.put(detail,pixels(detail,false));
+   }
    m.images.put(n,pixels(n,false));m.parts=new Part[0];return m;
   }
   if(n.equals("ground")){
@@ -213,6 +218,7 @@ final class Stage implements GLSurfaceView.Renderer {
    }else{
     p.vertices=chunk(b,size*(m.bones>0?80:48));p.indices=chunk(b,p.count*4);
    }
+   if(cell&&p.kind==0)p.relief="relief-"+p.texture;
    if(p.kind==2)m.masks.add(p.texture);
    if(p.kind==2||!known.contains(p.texture)&&!m.images.containsKey(p.texture)){
     long stamp=app.profile?System.nanoTime():0;
@@ -467,7 +473,7 @@ final class Stage implements GLSurfaceView.Renderer {
   }
  }
  public void onSurfaceCreated(GL10 gl,EGLConfig cfg){
-  survey=new SurveyCover(this);coverTest=app.profile&&app.getIntent().getBooleanExtra("coverTest",false);
+  oldFacade=app.profile&&app.getIntent().getBooleanExtra("oldFacade",false);survey=new SurveyCover(this);coverTest=app.profile&&app.getIntent().getBooleanExtra("coverTest",false);
   river=new Program(false,false,false,false,RIVER);optics=new Optics(this);reflected=null;
   if(stopped)return;
   TransferContext old=transfer;
@@ -662,7 +668,13 @@ final class Stage implements GLSurfaceView.Renderer {
    if(heroPass==1&&p.kind!=0||heroPass==2&&p.kind==0)continue;
    boolean premium=current.surfaces;
    if(reflecting&&p.kind!=0&&p.kind!=9)continue;
-   Program use=reflecting?reflected:p.kind==9?(premium&&images.containsKey("fortSurface")?stone:opaque):p.kind==8?halo:p.kind==7&&premium&&app.probe!=16?water:p.kind==7&&app.probe!=16?river:p.kind==2&&premium?earth:copies>1?grouped:m.bones>0?(p.kind==0?skinSolid:actor):p.kind==2?land:p.kind==0?opaque:basic;
+   Image relief=premium&&!reflecting?(p.kind==9?images.get("fortSurface"):
+    p.relief!=null&&!oldFacade?images.get(p.relief):null):null;
+   if(relief!=null&&boundDetail!=relief.id){
+    glActiveTexture(GL_TEXTURE6);glBindTexture(GL_TEXTURE_2D,relief.id);glActiveTexture(GL_TEXTURE0);
+    boundDetail=relief.id;
+   }
+   Program use=reflecting?reflected:relief!=null?stone:p.kind==9?opaque:p.kind==8?halo:p.kind==7&&premium&&app.probe!=16?water:p.kind==7&&app.probe!=16?river:p.kind==2&&premium?earth:copies>1?grouped:m.bones>0?(p.kind==0?skinSolid:actor):p.kind==2?land:p.kind==0?opaque:basic;
    if(use!=active){
     glUseProgram(use.id);active=use;glUniformMatrix4fv(use.projection,1,false,vp,0);
     if(use==water)glUniform2f(use.loc("pixelScale"),mirrorActive?1f/width:0,1f/height);
@@ -712,6 +724,7 @@ final class Stage implements GLSurfaceView.Renderer {
  }
  final Residency ring=new Residency();
  volatile long trimUntil;
+ boolean oldFacade;int boundDetail;
  int gapTile,proxyCalls,proxyFaces,proxySkipped;
  // Keep the local architectural fallback through the full near-detail band.
  // Never reject a batch crossing the radius, including tile boundaries.
@@ -835,7 +848,7 @@ final class Stage implements GLSurfaceView.Renderer {
   if(run!=null)run.beginScene(this,survey.count);
   boolean fx=optics.prepare(f.surfaces&&!f.camp&&System.nanoTime()>=trimUntil?f.fx:0);
   for(int i=0;i<scans.length;i++){glActiveTexture(GL_TEXTURE1+i);glBindTexture(GL_TEXTURE_2D,images.get(scans[i]).id);}
-  if(f.surfaces&&images.containsKey("fortSurface")){glActiveTexture(GL_TEXTURE6);glBindTexture(GL_TEXTURE_2D,images.get("fortSurface").id);}
+  boundDetail=0;
   glActiveTexture(GL_TEXTURE0);
   Matrix.perspectiveM(projection,0,f.fov,aspect,.09f,96);
   // Camera inverse translation only, valid for an orthonormal look-at view.

@@ -117,6 +117,7 @@ def pack_cell(part):
  return pack(kind,flag,len(u),count)+part[16:start]+out.tobytes()+new.astype('<u2').tobytes()
 # Resident continuity mesh. All surviving faces retain their original atlas.
 shells=[]
+facades=set()
 def shell(tile,material,k,tex,v,idx):
  if (material=='Architecture' and k==0) or (material=='FortFace' and k==9):
   faces=idx.reshape(-1,3)
@@ -218,6 +219,7 @@ def model(path):
     else:parts+=[np.tile([len(joints)+extra.index(ni),0,0,0,1,0,0,0],(size,1))]
    v=np.column_stack(parts).astype('<f')
    assert np.isfinite(v).all() and idx.max()<size and len(idx)%3==0,(name,node.get("name"),size,idx.shape)
+   if name.isdigit() and mat.get("name")=="Architecture":facades.add(tex)
    if name.isdigit():shell(name,mat.get("name"),kind,tex,v,idx)
    batches.append((kind,flag,tex,v,idx));total+=len(idx)//3
  if name=='Aura':
@@ -518,6 +520,27 @@ with (M/"fortSurface").open("wb") as out:
   edge=512>>level
   out.write(Image.merge("RGBA",[a.resize((edge,edge),Image.Resampling.BILINEAR) for a in channels]).tobytes())
 assert (M/"fortSurface").stat().st_size==1398108
+# Art-directed dielectric detail from existing licensed architecture. Luminance
+# relief is an estimate, never substitute it for a measured normal scan.
+assert 1<=len(facades)<=6
+(M/'relief-list').write_text(' '.join(sorted(facades)),encoding='ascii')
+for key in sorted(facades):
+ with Image.open(M/key) as source:
+  grey=source.convert("L").resize((256,256),Image.Resampling.LANCZOS)
+ h=np.asarray(grey,dtype=np.float32)/255
+ band=h-np.asarray(grey.filter(ImageFilter.GaussianBlur(3)),dtype=np.float32)/255
+ x=(np.roll(h,1,1)-np.roll(h,-1,1))*.68
+ y=(np.roll(h,1,0)-np.roll(h,-1,0))*.68
+ scale=np.sqrt(1+x*x+y*y)
+ data=np.stack([.5+.5*x/scale,.5+.5*y/scale,np.clip(.965+band*.65,.69,1),np.clip(.79+abs(band)*.42-.17*h,.55,.97)],axis=2)
+ levels=Image.fromarray(np.rint(data*255).astype('B')).split()
+ with (M/('relief-'+key)).open('wb') as out:
+  out.write(pack(256,256))
+  for level in range(9):
+   edge=256>>level
+   out.write(Image.merge('RGBA',[ch.resize((edge,edge),Image.Resampling.BILINEAR) for ch in levels]).tobytes())
+ assert (M/('relief-'+key)).stat().st_size==349532
+print("Architectural relief maps",len(facades))
 # Offline mip filtering, RGBA8 transfer levels. Ground masks remain compact PNGs.
 # Original artistic roughness response over the licensed albedos. These are
 # estimates, not measured scan channels. Keep colour mip filtering independent.

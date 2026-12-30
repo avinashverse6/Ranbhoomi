@@ -204,3 +204,13 @@ print(statistics.median(map(sum, rows))/1000)
 ~~~
 
 Next isolate head-of-line blocking in the single decoder waiting on two permits held through transfer. Instrument demand versus speculative queue age and obsolete work at dispatch. Test current-cell priority with bounded staging and generation-safe cancellation before increasing worker count. Changing concurrency without that evidence risks more retained native memory and slower presentation. Restore recorder validation in a fresh emulator. No signing or delivery changes.
+
+## Prefetch causality check a70a70a
+
+[Run 52639467935](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52639467935) passed, artifact 18197280054. CELL_REQUEST logs the sole in-flight optional cell on admission, cleared at integration. Among 61 demand and 19 warm requests on Dhara-rail.txt, zero demand admissions overlapped a warm request. Dhara-route.txt had nine demand and six warm, also zero overlap. Rail median dispatch for demand 181.4 ms versus 0.30 ms for optional work. Nine-cell demand bursts follow diagnostic jumps. No justification here for speculative cancellation or extra threads. This does not detect subsequent promotion of a warming cell to the required set. The capture harness retries once only when exit 139 has screenrecord crash evidence and game process survives.
+
+442bb6e → diagnostic, paired software moving histogram 17.577 → 17.498 Hz, p95 122 → 122 ms, p99 142 → 146 ms, rail chunk p99 721 → 821 ms. Sampled max PSS 90,009 → 84,188 KiB. Keep preferred fallback.
+
+## Optional facade material experiment
+
+Five shared 256-square packed maps, nine levels each. Existing licensed albedo luminance provides estimated normals, cavity and roughness. High surfaces only, same texture unit as fort, no extra draw pass. These are artistic estimates and all five surfaces are dielectric. Compare oldFacade and wetLand using probe 15 with only the facade branch changed. See [glTF material model](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#materials) for linear parameter vs color treatment. No claim of full material coverage.

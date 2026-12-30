@@ -11,6 +11,19 @@ import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
 
 final class Stage implements GLSurfaceView.Renderer {
+ // Two EGL contexts share names. Keep texture registry mutations and binds
+ // mutually exclusive (including optional targets). Never hold during
+ // image transfer, buffer draw, shader compilation or any sync wait.
+ private static final Object textureRegistry=new Object();
+ static void bind2D(int id){
+  synchronized(textureRegistry){glBindTexture(GL_TEXTURE_2D,id);}
+ }
+ static void genTextures(int n,int[] names,int offset){
+  synchronized(textureRegistry){glGenTextures(n,names,offset);}
+ }
+ static void deleteTextures(int n,int[] names,int offset){
+  synchronized(textureRegistry){glDeleteTextures(n,names,offset);}
+ }
  final Main app; final Rig.Motion motion;
  volatile Match ready; volatile int fps;volatile boolean restarted=true;
  volatile long simMicros;
@@ -317,8 +330,8 @@ final class Stage implements GLSurfaceView.Renderer {
    Transfer t=e.getValue();
    boolean mask=m.masks.contains(e.getKey());
    if(!mask&&known.contains(e.getKey()))continue;
-   int[] ids=new int[1];glGenTextures(1,ids,0);
-   t.id=ids[0];glBindTexture(GL_TEXTURE_2D,t.id);
+   int[] ids=new int[1];Stage.genTextures(1,ids,0);
+   t.id=ids[0];Stage.bind2D(t.id);
    glTexStorage2D(GL_TEXTURE_2D,t.levels,GL_RGBA8,t.w,t.h);
    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,t.levels==1?GL_LINEAR:GL_LINEAR_MIPMAP_LINEAR);
    if(mask){
@@ -341,7 +354,7 @@ final class Stage implements GLSurfaceView.Renderer {
    bytes+=p.vertices.remaining()+p.indices.remaining();
    p.vbo=buffer(GL_ARRAY_BUFFER,p.vertices);p.ibo=buffer(GL_ELEMENT_ARRAY_BUFFER,p.indices);
   }
-  glBindBuffer(GL_ARRAY_BUFFER,0);glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,0);glBindTexture(GL_TEXTURE_2D,0);
+  glBindBuffer(GL_ARRAY_BUFFER,0);glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,0);Stage.bind2D(0);
   // The loader owns this sync. Do not publish an object until its producer
   // context has finished. Even a zero-timeout GL call can contend for a driver lock.
   long fence=glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE,0);
@@ -357,7 +370,7 @@ final class Stage implements GLSurfaceView.Renderer {
   }
   if(fence!=0)glDeleteSync(fence);
   if(status!=GL_ALREADY_SIGNALED&&status!=GL_CONDITION_SATISFIED){
-   for(Transfer t:m.images.values())if(t.id!=0)glDeleteTextures(1,new int[]{t.id},0);
+   for(Transfer t:m.images.values())if(t.id!=0)Stage.deleteTextures(1,new int[]{t.id},0);
    glDeleteBuffers(2,new int[]{m.vertexBuffer,m.indexBuffer},0);
    for(Part p:m.parts)glDeleteBuffers(2,new int[]{p.vbo,p.ibo},0);
    if(!stopped&&m.token==generation)transferFailure(m,err==GL_NO_ERROR?status:err);
@@ -405,14 +418,14 @@ final class Stage implements GLSurfaceView.Renderer {
    Map.Entry<String,Transfer> entry=it.next();
    String key=entry.getKey();Transfer t=entry.getValue();
    if(images.containsKey(key)){
-    if(t.id!=0)glDeleteTextures(1,new int[]{t.id},0);
+    if(t.id!=0)Stage.deleteTextures(1,new int[]{t.id},0);
     it.remove();continue;
    }
    if(t.id==0){
-    int[] id=new int[1];glGenTextures(1,id,0);t.id=id[0];glBindTexture(GL_TEXTURE_2D,t.id);
+    int[] id=new int[1];Stage.genTextures(1,id,0);t.id=id[0];Stage.bind2D(t.id);
     glTexStorage2D(GL_TEXTURE_2D,t.levels,GL_RGBA8,t.w,t.h);
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,t.levels==1?GL_LINEAR:GL_LINEAR_MIPMAP_LINEAR);
-   }else if(t.level<t.levels)glBindTexture(GL_TEXTURE_2D,t.id);
+   }else if(t.level<t.levels)Stage.bind2D(t.id);
    while(t.level<t.levels){
     int rows=t.h-t.row;
     if(ready!=null)rows=Math.min(rows,Math.max(1,131072/(t.w*4)));
@@ -446,9 +459,9 @@ final class Stage implements GLSurfaceView.Renderer {
    uploadBytes+=p.vertices.remaining()+p.indices.remaining();
    p.vbo=buffer(GL_ARRAY_BUFFER,p.vertices);p.ibo=buffer(GL_ELEMENT_ARRAY_BUFFER,p.indices);p.vertices=p.indices=null;}
    Image t=images.get(p.texture);t.refs++;if(p.kind==2)m.maskBytes+=t.payload;
-   if(p.kind==4){glBindTexture(GL_TEXTURE_2D,t.id);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);}
+   if(p.kind==4){Stage.bind2D(t.id);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);}
    if(p.kind==2&&!m.staged){
-    glBindTexture(GL_TEXTURE_2D,t.id);
+    Stage.bind2D(t.id);
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
    }
    if(budget(start))return false;
@@ -476,7 +489,7 @@ final class Stage implements GLSurfaceView.Renderer {
   for(Part p:m.parts){
    Image t=images.get(p.texture);
    if(--t.refs==0&&p.kind==2){
-    glDeleteTextures(1,new int[]{t.id},0);residentTextures-=t.payload;images.remove(p.texture);known.remove(p.texture);
+    Stage.deleteTextures(1,new int[]{t.id},0);residentTextures-=t.payload;images.remove(p.texture);known.remove(p.texture);
    }
   }
  }
@@ -515,14 +528,14 @@ final class Stage implements GLSurfaceView.Renderer {
  boolean cacheValid,unsupported,lastSurface;
  void disposeBackdrop(){
   cacheValid=false;still=0;
-  if(backdrop!=0){glDeleteTextures(2,layers,0);glDeleteFramebuffers(1,new int[]{backdrop},0);backdrop=0;}
+  if(backdrop!=0){Stage.deleteTextures(2,layers,0);glDeleteFramebuffers(1,new int[]{backdrop},0);backdrop=0;}
  }
  void initBackdrop(){
   if(unsupported||backdrop!=0)return;
   int[] id=new int[1];glGenFramebuffers(1,id,0);backdrop=id[0];
-  glBindFramebuffer(GL_FRAMEBUFFER,backdrop);glGenTextures(2,layers,0);
+  glBindFramebuffer(GL_FRAMEBUFFER,backdrop);Stage.genTextures(2,layers,0);
   for(int i=0;i<2;i++){
-   glBindTexture(GL_TEXTURE_2D,layers[i]);glTexStorage2D(GL_TEXTURE_2D,1,i==0?GL_RGBA8:GL_DEPTH_COMPONENT24,width,height);
+   Stage.bind2D(layers[i]);glTexStorage2D(GL_TEXTURE_2D,1,i==0?GL_RGBA8:GL_DEPTH_COMPONENT24,width,height);
    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
    glFramebufferTexture2D(GL_FRAMEBUFFER,i==0?GL_COLOR_ATTACHMENT0:GL_DEPTH_ATTACHMENT,GL_TEXTURE_2D,layers[i],0);
@@ -540,8 +553,8 @@ final class Stage implements GLSurfaceView.Renderer {
  }
  void restore(){
   glBindFramebuffer(GL_FRAMEBUFFER,0);glUseProgram(copyProgram);
-  glActiveTexture(GL_TEXTURE1);glBindTexture(GL_TEXTURE_2D,layers[1]);
-  glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,layers[0]);
+  glActiveTexture(GL_TEXTURE1);Stage.bind2D(layers[1]);
+  glActiveTexture(GL_TEXTURE0);Stage.bind2D(layers[0]);
   glDepthFunc(GL_ALWAYS);glDrawArrays(GL_TRIANGLES,0,3);draws++;triangles++;
   glDepthFunc(GL_LESS);active=null;
  }
@@ -711,7 +724,7 @@ final class Stage implements GLSurfaceView.Renderer {
    Image relief=premium&&!reflecting?(p.kind==9?images.get("fortSurface"):
     p.relief!=null&&!oldFacade?images.get(p.relief):null):null;
    if(relief!=null&&boundDetail!=relief.id){
-    glActiveTexture(GL_TEXTURE6);glBindTexture(GL_TEXTURE_2D,relief.id);glActiveTexture(GL_TEXTURE0);
+    glActiveTexture(GL_TEXTURE6);Stage.bind2D(relief.id);glActiveTexture(GL_TEXTURE0);
     boundDetail=relief.id;
    }
    Program use=p.kind==1&&p.flag==26&&m.boundaries==null?crownProgram:d!=null&&d.coverage<1?(copies>1?groupFade:transition):reflecting?reflected:relief!=null?(copies>1?groupStone:stone):p.kind==9?opaque:p.kind==8?halo:p.kind==7&&premium&&app.probe!=16?water:p.kind==7&&app.probe!=16?river:p.kind==2&&premium?earth:copies>1?grouped:m.bones>0?(p.kind==0?skinSolid:actor):p.kind==2?land:p.kind==0?opaque:basic;
@@ -726,7 +739,7 @@ final class Stage implements GLSurfaceView.Renderer {
    int style=d!=null&&d.index==0?current.style:0;
    float flash=d==null?0:d.flash;
    glUniform3f(use.dye,(style==2?1.12f:1)+flash*.65f,(style==2?.91f:1)+flash*.24f,style==1?1.16f:1);
-   glBindTexture(GL_TEXTURE_2D,images.get(p.texture).id);
+   Stage.bind2D(images.get(p.texture).id);
    if(p.vao==0){
     glGenVertexArrays(1,vaoScratch,0);p.vao=vaoScratch[0];
     glBindVertexArray(p.vao);
@@ -892,7 +905,7 @@ final class Stage implements GLSurfaceView.Renderer {
   survey.poll();
   if(run!=null)run.beginScene(this,survey.count);
   boolean fx=optics.prepare(f.surfaces&&!f.camp&&System.nanoTime()>=trimUntil?f.fx:0);
-  for(int i=0;i<scans.length;i++){glActiveTexture(GL_TEXTURE1+i);glBindTexture(GL_TEXTURE_2D,images.get(scans[i]).id);}
+  for(int i=0;i<scans.length;i++){glActiveTexture(GL_TEXTURE1+i);Stage.bind2D(images.get(scans[i]).id);}
   boundDetail=0;
   glActiveTexture(GL_TEXTURE0);
   Matrix.perspectiveM(projection,0,f.fov,aspect,.09f,96);
@@ -913,7 +926,7 @@ final class Stage implements GLSurfaceView.Renderer {
     if(f.source.b.wet(f.hx+a,f.hz+b)){mirrorActive=true;break;}
    if(mirrorActive){
     if(reflected==null)reflected=new Program(false,false,false,false,REFLECT);
-    glActiveTexture(GL_TEXTURE7);glBindTexture(GL_TEXTURE_2D,0);glActiveTexture(GL_TEXTURE0);
+    glActiveTexture(GL_TEXTURE7);Stage.bind2D(0);glActiveTexture(GL_TEXTURE0);
     optics.target(4);
     Matrix.multiplyMM(vp,0,projection,0,f.view,0);Matrix.scaleM(vp,0,1,-1,1);planes();
     active=null;reflecting=true;

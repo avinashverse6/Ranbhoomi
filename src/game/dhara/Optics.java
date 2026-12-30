@@ -44,11 +44,11 @@ final class Optics {
   return id;
  }
  void dispose(){
-  if(w!=0){glDeleteTextures(tex.length,tex,0);glDeleteFramebuffers(fb.length,fb,0);w=0;}
+  if(w!=0){Stage.deleteTextures(tex.length,tex,0);glDeleteFramebuffers(fb.length,fb,0);w=0;}
   enabled=0;
  }
  void attach(int n,int x,int y,boolean depth,boolean half){
-  glBindTexture(GL_TEXTURE_2D,tex[n]);
+  Stage.bind2D(tex[n]);
   glTexStorage2D(GL_TEXTURE_2D,1,depth?GL_DEPTH_COMPONENT24:half?GL_RGBA16F:GL_RGBA8,x,y);
   glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,depth?GL_NEAREST:GL_LINEAR);
   glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,depth?GL_NEAREST:GL_LINEAR);
@@ -60,7 +60,7 @@ final class Optics {
  boolean init(int mask){
   payload=0;
   w=s.width;h=s.height;qw=Math.max(1,w/4);qh=Math.max(1,h/4);
-  glGenTextures(tex.length,tex,0);glGenFramebuffers(fb.length,fb,0);
+  Stage.genTextures(tex.length,tex,0);glGenFramebuffers(fb.length,fb,0);
   for(int i=0;i<5;i++){
    if(i==0&&mask==MIRROR||i==4&&(mask&MIRROR)==0||i==3&&(mask&AIR)==0||
       (i==1||i==2)&&(mask&GLOW)==0)continue;
@@ -94,7 +94,7 @@ final class Optics {
   glBindFramebuffer(GL_FRAMEBUFFER,fb[index]);glViewport(0,0,index==0?w:qw,index==0?h:qh);
   glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
  }
- void texture(int unit,int idx){glActiveTexture(GL_TEXTURE0+unit);glBindTexture(GL_TEXTURE_2D,tex[idx]);}
+ void texture(int unit,int idx){glActiveTexture(GL_TEXTURE0+unit);Stage.bind2D(tex[idx]);}
  void pass(int id,int dest,int input,float u,float v){
   glBindFramebuffer(GL_FRAMEBUFFER,dest<0?0:fb[dest]);
   glViewport(0,0,dest<0?w:qw,dest<0?h:qh);

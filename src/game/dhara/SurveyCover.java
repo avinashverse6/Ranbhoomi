@@ -62,7 +62,7 @@ final class SurveyCover {
    if(!any){
     glBindVertexArray(0);glUseProgram(program);s.active=null;
     glUniformMatrix4fv(matrix,1,false,s.vp,0);
-    glBindTexture(GL_TEXTURE_2D,s.images.get(KEY).id);any=true;
+    Stage.bind2D(s.images.get(KEY).id);any=true;
    }
    float dx=Math.max(0,Math.abs(f.hx-x-50)-50),dz=Math.max(0,Math.abs(f.hz-z-50)-50);
    near|=dx*dx+dz*dz<400;

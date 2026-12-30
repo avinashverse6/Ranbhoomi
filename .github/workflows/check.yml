@@ -24,7 +24,7 @@ jobs:
           out/venv/bin/python pack.py
           out/venv/bin/python mobile.py
           out/venv/bin/pip install --only-binary=:all: --require-hashes -r terrain.txt
-          out/venv/bin/python terrain_blocks.py
+          WEIGHT_PAIR=${{ contains(github.event.head_commit.message, '[weight]') }} out/venv/bin/python terrain_blocks.py
           python3 layer_check.py
           out/venv/bin/python framing.py
           out/venv/bin/python cast/contact.py

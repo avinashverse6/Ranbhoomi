@@ -446,3 +446,29 @@ No release or compatible upgrade. Disposable 0.11 upgrade rejected with INSTALL_
 [Reference observations and limits](MOVEMENT_REVIEW.md). Verified on [isolated Android run 52793235985](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52793235985), preview artifact 18260954165. The Android launcher shows no site selector even in profiling. Volume replaces the old fixture row. Smaller status strip, Veteran and Standard selection, deploy/glide, active landing, stair climb, reset, shoulder views, all four mounts and 60 simulations (25 wins, 35 losses) passed. The 512 host descents check expansion, contact recovery and held input. Mixer accepted all four equipped cues, contact, walking, breath and hoof events. Speaker output is unverified. Review showed both deploy and glide stills already open, so record the sequence separately. The bow overlaps the opponent in the close frontal sample. The pilot is small and the horse and character are still the previous models.
 
 Software emulator control a3cc440 vs bf0fc6b moving histogram 14.27 vs 13.42 displays/s, p95 146 vs 200 ms. Orchard 18.12 vs 18.15, p95 134 vs 142 ms. Six-segment trial peak sampled PSS 90065 vs 84228 KiB, integration p99 0.210 vs 0.173 ms, chunk p99 1237 vs 853 ms. This does not establish a throughput gain. Previous run 52787404791 stopped partway upstairs during recording. Its raw1 and packed2 reused old log rows and are invalid. Scope every repeated rail to the live PID, verify the active mode and log a second stair swipe when required.
+
+## Camera and texture decision 8df0bd7
+
+### VERIFIED
+
+[Run 52803262598](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52803262598) passed, [internal preview](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52803262598/artifacts/18266895019). Reviewed drop.mp4 at 2 samples/s. The canopy expands, the distant framing closes over the last 10 vertical metres, and the avatar fills the lower part of the shot at touchdown. The lines leave frame at the top. The transport exit remains a camera cut. The sequence does not establish clearance at all roof edges. All 60 simulated matches and the launcher, flight, steering, indoor stairs, controls, rides, restart and sound stream checks passed.
+
+The following are **software emulator** EGL presentation gaps within six fixed segments, distinct PIDs and mode flags checked. Worst 1% uses reciprocal mean of the slowest intervals. PSS is peak of six samples in KiB.
+
+| Mode | Gaps | Hz | Worst 1% Hz | p50/95/99 ms | >50 ms | PSS |
+|---|---:|---:|---:|---|---:|---:|
+| a3cc440 |566|16.12|4.21|51.85/133.08/185.97|301|83434|
+| Packed A |562|15.89|4.07|51.06/122.77/214.85|300|95223|
+| Raw A |565|15.89|4.21|51.10/126.51/208.41|293|92632|
+| Raw B |567|16.22|4.61|50.27/138.36/184.81|291|95563|
+| Packed B |563|15.93|4.09|50.65/127.80/217.08|288|93520|
+
+ETC2/EAC weight masks saved 8,694,444 bytes peak payload but both packed runs had worse p99 and worst 1% than either raw. No consistent PSS win. Keep the regular mipmapped ETC2 ground photos and raw weights in normal builds. Reserve compressed masks for opt-in profiling. SurfaceFlinger histogram control vs candidate moving 10.04 vs 10.13 Hz and orchard 12.59 vs 12.36, both p95 200 ms. No sustained gain.
+
+### NEEDS PHONE TEST
+
+ARM timing, presentation latency and input response, perceived foot contact, speakers, memory under pressure and thermal stability. Disposable emulator again rejected upgrade, saved preference intact. No owner device changes. The old signing key remains unavailable.
+
+### NOT DONE
+
+This is an internal checkpoint. Keep the earlier timing fallback. No replacement adult or horse asset approved by visual review yet. Further work includes distinct release poses and arrow contrast, cockpit and flight silhouette, new fictional roster, contact drift/turn and surface-blur review, blend coverage, a fresh final soak and eventual isolated multi-device networking. Do not interpret cosmetic progression as adaptive AI. LAN remains separate.

@@ -73,6 +73,7 @@ for version in control Dhara;do
  wait "$tracepid" || true
  grep TRIAL_FILE_OK out/$version-rail.txt
  if [ "$version" = Dhara ];then
+  grep "WEIGHT_ETC false" out/$version-rail.txt
   grep -E 'warmCells=[1-7] ' out/$version-rail.txt | tail -2
   grep -qE 'warmCells=[1-7] ' out/$version-rail.txt
  fi
@@ -80,11 +81,11 @@ for version in control Dhara;do
  adb shell am force-stop game.dhara
  # Same binary, no changes to tier, ground scans, clip distances or route.
  if [ "$version" = Dhara ] && [ "${WEIGHT_PAIR:-false}" = true ];then
-  for mode in raw1 raw2 packed2;do
-   raw=true; if [ "$mode" = packed2 ];then raw=false;fi
+  for mode in packed1 packed2 raw2;do
+   packed=true; if [ "$mode" = raw2 ];then packed=false;fi
    adb shell pm clear game.dhara
    adb logcat -c
-   adb shell am start -W -n game.dhara/.Main --ez profile true --ez rawWeights "$raw"
+   adb shell am start -W -n game.dhara/.Main --ez profile true --ez packedWeights "$packed"
    benchpid=$(adb shell pidof game.dhara | tr -d "\r")
    test -n "$benchpid"
    for j in {1..45};do if adb logcat -d --pid="$benchpid" -s Dhara|grep FRAME_OK;then break;fi;sleep 1;done
@@ -96,7 +97,7 @@ for version in control Dhara;do
    kill "$tracepid" || true
    wait "$tracepid" || true
    grep TRIAL_FILE_OK out/$mode-rail.txt
-   if [ "$raw" = true ];then grep "WEIGHT_ETC false" out/$mode-rail.txt;else grep "WEIGHT_ETC true" out/$mode-rail.txt;fi
+   grep "WEIGHT_ETC $packed" out/$mode-rail.txt
    python3 rail.py out/$mode-rail.txt
    adb shell am force-stop game.dhara
   done

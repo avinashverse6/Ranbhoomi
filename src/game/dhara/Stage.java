@@ -566,7 +566,7 @@ final class Stage implements GLSurfaceView.Renderer {
   if(old!=null)io.execute(old::close);
   transfer=new TransferContext();
   terrainBlocks=!(app.profile&&app.getIntent().getBooleanExtra("rawTerrain",false))&&blockSupport();
-  weightBlocks=terrainBlocks&&!(app.profile&&app.getIntent().getBooleanExtra("rawWeights",false));
+  weightBlocks=terrainBlocks&&app.profile&&app.getIntent().getBooleanExtra("packedWeights",false);
   if(app.profile)Log.i("Dhara","WEIGHT_ETC "+weightBlocks);
   if(app.profile)Log.i("Dhara","TERRAIN_ETC "+terrainBlocks);
   localOnly=app.profile&&app.getIntent().getBooleanExtra("localTransfers",false);

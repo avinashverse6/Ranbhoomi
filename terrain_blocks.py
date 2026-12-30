@@ -50,4 +50,6 @@ def bake_masks(folder):
         assert i==len(data)
     print('Terrain weight tiles',len(seen))
     assert len(seen)>250
-bake_masks(Path('out/mobile'))
+import os
+if os.environ.get('WEIGHT_PAIR')=='true':
+    bake_masks(Path('out/mobile'))

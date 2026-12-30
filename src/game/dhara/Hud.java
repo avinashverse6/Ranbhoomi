@@ -439,7 +439,7 @@ final class Hud extends View {
     if(app.profile)android.util.Log.i("Dhara","RESONANCE "+ok+" hits="+g.pulseHits);
    }else if(h.riding)g.dismount();else if(attack<0){attack=finger;g.fire=true;g.attack(h);if(app.profile)android.util.Log.i("Dhara","PRIMARY "+h.weapon+" "+h.attack);}return;
   }
-  if(control("Aim",2,g.aim)){g.aim=!g.aim;return;}
+  if(control("Aim",2,g.aim)){g.aim=!g.aim;if(app.profile)android.util.Log.i("Dhara","AIM_VIEW "+g.aim);return;}
   if(control("Jump",3,false)){h.leap();if(app.profile)android.util.Log.i("Dhara","JUMP_V "+h.vy);return;}
   if(control("Low",4,h.low)){if(!h.riding){h.low=!h.low;g.sprint=false;if(app.profile)android.util.Log.i("Dhara","LOW_POSE "+h.low);}return;}
   if(control("Heal "+h.meds,5,h.heal>0)){h.remedy();return;}

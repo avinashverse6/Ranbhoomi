@@ -529,6 +529,19 @@ for item in 1 2 3 0;do
   echo "Recorder crashed. Replay the entire fixture once."
  fi
  done
+ if [ "$item" = 3 ];then
+  adb exec-out screencap -p >out/shoulder-base.png
+  adb shell input tap 881 246
+  await_event 'AIM_VIEW true'
+  sleep 1
+  adb exec-out screencap -p >out/shoulder-aim.png
+  adb shell input swipe 105 400 148 335 1550
+  await_event MOVE_OK
+  adb shell input tap 881 246
+  await_event 'AIM_VIEW false'
+  sleep 1
+  adb exec-out screencap -p >out/shoulder-return.png
+ fi
 done
 for ride in 0 1 2 3;do
  adb shell am force-stop game.dhara

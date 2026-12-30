@@ -246,6 +246,10 @@ final class Rig {
    actionRoom+=(space-actionRoom)*(1-(float)exp(-dt*(space>actionRoom?8:4)));
    if(!g.comparison)shoulder+=.195f*actionRoom*(1-zoom);
    float dx=f.dx,dz=f.dz,length=h.riding?6.8f-zoom*1.9f:g.comparison?2.87f-zoom*.92f:1.58f+.48f*actionRoom-zoom*.17f;
+   // Bound the projected shoulder offset as the aim FOV narrows.
+   // At 36 degrees the old fixed offset pushed the torso toward the HUD.
+   if(!g.comparison&&!h.riding)
+    shoulder=min(shoulder,length*(float)tan(f.fov*PI/360)*(.68f+.075f*actionRoom));
    float back=length*Match.cosf(g.pitch),ox=-dx*back+shoulder*dz,oz=-dz*back-shoulder*dx,oy=length*Match.sinf(g.pitch),k=0;
    Basin.Feature interior=g.b.gallery(h.x,h.z);
    for(int j=1;j<=24;j++){

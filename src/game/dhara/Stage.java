@@ -543,6 +543,11 @@ final class Stage implements GLSurfaceView.Renderer {
  final float[] model=new float[16],projection=new float[16],vp=new float[16];
  final float[][] outgoing=new float[80][960];
  final float[][] previous=new float[80][960];
+ // Upper-body clips can stay active across idle, walk and run. Keep their
+ // event clock and hand sockets independent of lower-body changes.
+ final Clip[] lastLegs=new Clip[80];
+ final float[] legProgress=new float[80];
+ final float[][] legSource=new float[80][144];
  final int[] lastBones=new int[80];final String[] lastClip=new String[80];final float[] fade=new float[80];
  int draws,triangles;long submitNs;float dt;
  void animate(Mesh m,Rig.Draw d){
@@ -552,13 +557,22 @@ final class Stage implements GLSurfaceView.Renderer {
   Clip legs=d.legs>=0?m.clips.get(d.walkLegs?"Walk":"Run"):null;
   float l=legs==null?0:(d.legs-(float)Math.floor(d.legs))*(legs.frames-1);
   int aLeg=(int)l;float fLeg=l-aLeg;
-  pose.clear();float mix=1;
+  pose.clear();float mix=1,legMix=1;
   if(d.index>=0){
    if(lastBones[d.index]!=m.bones){lastBones[d.index]=m.bones;lastClip[d.index]=null;}
    int slot=d.index;
    if(lastClip[slot]!=d.clip){
     if(lastClip[slot]!=null)System.arraycopy(previous[slot],0,outgoing[slot],0,stride);
+    legProgress[slot]=1;
     fade[slot]=lastClip[slot]==null?1:0;lastClip[slot]=d.clip;
+   }else if(m.bones==80&&legs!=lastLegs[slot]){
+    System.arraycopy(previous[slot],12,legSource[slot],0,144);
+    legProgress[slot]=0;
+   }
+   lastLegs[slot]=legs;
+   if(legProgress[slot]<1){
+    float r=legProgress[slot]=Math.min(1,legProgress[slot]+dt/.14f);
+    legMix=r*r*(3-2*r);
    }
    float duration=d.clip.equals("Idle")?.21f:d.clip.equals("Walk")||d.clip.equals("Run")?.16f:.102f;
    float q=fade[slot]=Math.min(1,fade[slot]+dt/duration);
@@ -570,7 +584,10 @@ final class Stage implements GLSurfaceView.Renderer {
     int k=aLeg*stride+i;float step=legs.keys[k]*(1-fLeg)+legs.keys[k+stride]*fLeg;
     v=d.clip.equals("Crouch")?v*.56f+step*.44f:step;
    }
-   if(d.index>=0){v=previous[d.index][i]=v*mix+outgoing[d.index][i]*(1-mix);}
+   if(legMix<1&&i>=12&&i<156){
+    // The captured pose includes any unfinished full-body fade already.
+    v=previous[d.index][i]=v*legMix+legSource[d.index][i-12]*(1-legMix);
+   }else if(d.index>=0){v=previous[d.index][i]=v*mix+outgoing[d.index][i]*(1-mix);}
    pose.put(v);
   }
   // Move each ankle toward the sampled ground plane and taper the offset

@@ -35,7 +35,7 @@ final class Optics {
  int program(String body){
   int id=glCreateProgram(),v=0,f=0;
   try{v=s.shader(GL_VERTEX_SHADER,VS);f=s.shader(GL_FRAGMENT_SHADER,FS+(body==FINISH?Stage.TRANSFER:"")+body);
-  glAttachShader(id,v);glAttachShader(id,f);glLinkProgram(id);glDeleteShader(v);glDeleteShader(f);
+  glAttachShader(id,v);glAttachShader(id,f);glLinkProgram(id);
   glGetProgramiv(id,GL_LINK_STATUS,check,0);
   if(check[0]==0)throw new IllegalStateException(glGetProgramInfoLog(id));
   }catch(IllegalStateException bad){glDeleteProgram(id);throw bad;}

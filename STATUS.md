@@ -511,3 +511,37 @@ Physical ARM frame pacing, working set, sustained thermal behavior, audio balanc
 ### NOT DONE
 
 No promotion. Inspect pasture once hints expire, check blended turns and crowded archery, diversify near rivals and isolate orchard submission cost before further rollout. Physical LAN remains separate. The disposable emulator rejected the update because the original certificate differs. The saved preference survived the rejected attempt. No compatible upgrade key is available. Leave existing installations and data untouched.
+
+## 670bb64 • alternate rival and riding review • internal experiment
+
+### VERIFIED
+
+[Android run](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52857783408) and [captures](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52857783408/artifacts/18287198874) compared against [d6cd0b2 views](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52844649645/artifacts/18284251891). The first compile caught a duplicate generated sole helper. Only the instrumentation script now injects it. The repeat passed the launcher, 60 host matches (30 wins, 30 losses, 1769 bot eliminations), Android traversal and restart checks. The 1804-second soak belongs to d6cd0b2.
+
+* pasture.png shows the boot below the blanket edge now that the steering hint sits above the rider. The original horse mesh has an extended face, higher crest, shaded eye, blaze and a looped tail rotation around the animated dock. The capture verifies the silhouette only. The underlying three gaits and simplified coat remain.
+* shoulder-motion.png shows Adult 07 on the nearby rival alongside the player's Adult 04. Both assets have Microsoft MIT notices and hashes in Provenance.md. Odd nearby rivals use a separate set of three surfaces sharing the pose and pack. No second skeleton evaluation. Contacts and player shadow sampling exclude the alternate mesh. Two appearances still repeat.
+* MOVEMENT_REVIEW.md calls for a clear central corridor. The bow-only camera eases sideways before obstruction checks. The sampled bow moves off the rival's head but overlaps the torso. The two captures are about a second apart, not identical keys. Compare pitch-bow-true-{base,down,up,move}.png. Extreme pitch still clips parts of the held silhouette. loft-game.png retains stair visibility. Settled projection tests passed. No new proof of door-edge or blended-pose clearance.
+
+### Paired software emulator observations
+
+The same runner rebuilt d6cd0b2. The crown shader uses its known cutout material directly, retaining threshold, colour, fog and near-tree rejection. No vegetation density or resolution changes. This is a combined build comparison and cannot isolate a shader gain.
+
+| Measure | d6cd0b2 | 670bb64 |
+|---|---:|---:|
+| Moving presentations/s |10.243|10.631|
+| Moving p50/95/99 histogram ms |86/200/350|78/200/300|
+| Orchard presentations/s |12.621|12.981|
+| Orchard p50/95/99 histogram ms |62/200/250|78/200/250|
+| Peak of six rail PSS samples KiB |93959|111332|
+| Chunk count and median/p99 ms |44, 308.8/1168.0|54, 462.6/1598.0|
+| Integration p99/max ms |0.275/43.622|2.501/15.911|
+
+Across 41 and 40 SUBMIT intervals in control-rail.txt and Dhara-rail.txt the median issueWall fell from 1241 to 857.5 while issueCpu rose from 496 to 541.5 and palette from 249 to 473 in raw log units. Pose median stayed 56. These are interval counters, not GPU timings. Different request counts and initial PSS make cold residency an important confounder. Retain d6cd0b2 as preferred over this experiment. Next isolate alternate texture residency with identical requests and continuous camera movement before considering promotion. No evidence here for a driver rewrite.
+
+### NEEDS PHONE TEST
+
+ARM graphics memory, frame pacing, sustained thermal load, audio quality and feel remain unverified.
+
+### NOT DONE
+
+No promotion or delivery. No post-change long soak, complete horse gait replacement, full camera clearance, photorealism or two-phone LAN validation. The disposable emulator rejected the signature mismatch again and retained its saved preference. The old key remains unavailable. Do not modify existing installations.

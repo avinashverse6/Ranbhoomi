@@ -23,7 +23,7 @@ p=src/'Stage.java'
 s=p.read_text().replace(' void animate(Mesh m,Rig.Draw d){','''
  float soleMean(boolean left,int row){return left?'''+terms[0]+':'+terms[1]+''';}
  void animate(Mesh m,Rig.Draw d){''')
-s=s.replace('  pose.flip();glBindBuffer','''  if(d.index==0&&m.name.equals("travel")&&app.profile&&app.getIntent().getBooleanExtra("footCheck",false)){
+s=s.replace('  pose.flip();','''  if(d.index==0&&m.name.equals("travel")&&app.profile&&app.getIntent().getBooleanExtra("footCheck",false)){
    String line="SOLE "+System.nanoTime()+" "+(d.clip.equals("Crouch")&&d.legs>=0?"LowWalk":d.clip)+" "+(d.legs>=0?d.legs:d.phase)+" "+mix+" "+d.x+" "+d.z;
    for(int foot=0;foot<2;foot++){
     float x=soleMean(foot==0,0),y=soleMean(foot==0,4),z=soleMean(foot==0,8);
@@ -31,7 +31,7 @@ s=s.replace('  pose.flip();glBindBuffer','''  if(d.index==0&&m.name.equals("trav
    }
    Log.i("Dhara",line);
   }
-  pose.flip();glBindBuffer''')
+  pose.flip();''')
 assert 'SOLE ' in s
 p.write_text(s)
 p=src/'Match.java'

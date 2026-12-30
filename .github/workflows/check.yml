@@ -51,7 +51,7 @@ jobs:
           bash build.sh
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: a3cc44060edaef4725f3e37eb52de560258b78c6
+          ref: d6cd0b213b712bb4818c9e80988120088996d3b5
           persist-credentials: false
           path: out/baseline
       - name: Rebuild the pinned control for the continuous movement comparison

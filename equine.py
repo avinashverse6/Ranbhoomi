@@ -9,7 +9,19 @@ def fit(pos,norm,tint,mat,idx):
  cheek=bell(z,1.305,.165)*bell(y,1.70,.15)
  p[:,0]*=1+.235*cheek-.105*bell(z,1,.17)*bell(y,1.59,.21)
  p[:,1]-=.068*cheek*ramp(1.82-y,0,.14)
+ # Match bridle, forelock and eye contours to the elongated poll.
+ mask=bell(y,1.72,.36)*ramp(z,.95,.28)
+ p[:,2]+=.067*mask
+ p[:,1]+=.039*mask-.042*ramp(z,1.46,.18)
+ if mat=='Field.Iris':
+  p[:,1]=1.783+(p[:,1]-1.783)*.69
+  tint[y>1.776,:3]=[.55,.50,.42]
  if mat=='Field.Bay':
+  # Warm narrow blaze and darker muzzle, model space across UV seams.
+  blaze=bell(x,.043,.044)*ramp(z,1.32,.21)*ramp(y,1.55,.1)
+  tint[:,:3]+=(blaze*.35)[:,None]
+  p[:,1]+=.036*bell(z,.923,.184)*ramp(y,1.46,.28)
+  p[:,0]*=1-.092*bell(z,1.479,.118)*ramp(y,1.36,.14)
   # Separate the crest of the hip and the muscular shoulder, taper the
   # barrel below the saddle, keep the underside of the hooves unchanged.
   hip=bell(z,-.681,.214)*bell(y,1.21,.36)
@@ -38,7 +50,7 @@ def fit(pos,norm,tint,mat,idx):
  out/=np.maximum(1e-10,mag[:,None])
  out[(out*norm).sum(1)<0]*=-1
  out[mag<1e-8]=norm[mag<1e-8]
- return p,out,tint
+ return p,out,np.clip(tint,0,1)
 
 def blanket():
  """One fitted saddle textile with two jacquard borders, on the Back joint."""

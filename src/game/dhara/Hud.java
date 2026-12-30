@@ -125,6 +125,9 @@ final class Hud extends View {
    }
    android.util.Log.i("Dhara","RIDING "+match.hero.riding+" "+match.hero.mount);
   }
+  match.lowCheck=app.profile&&app.getIntent().getBooleanExtra("lowCheck",false);
+  match.oldLow=match.lowCheck&&app.getIntent().getBooleanExtra("oldLow",false);
+  match.footCheck=app.profile&&app.getIntent().getBooleanExtra("footCheck",false);
   if(app.profile&&app.getIntent().getBooleanExtra("merchant",false)){
    for(Basin.Feature f:match.b.galleries)if(Math.abs(f.x+384.84f)<.2f&&Math.abs(f.z+216.79f)<.2f){
     match.hero.x=f.X(-3.8f,-1.6f);match.hero.z=f.Z(-3.8f,-1.6f);
@@ -511,8 +514,8 @@ final class Hud extends View {
   label("HP "+(int)ceil(h.hp)+"     STA "+(int)ceil(h.energy)+(h.vest?"    VEST":"")+(h.shield>0?"    ◇ "+(int)ceil(h.shield):""),C,446,15,PAPER);
   box(C-124,457,2.48f*h.hp,8,h.hp<30?RED:MINT);box(C-124,468,2.48f*h.energy,5,GOLD);
   if(h.heal>0||!h.bare&&h.weapon==3&&h.arrows==0||h.riding){
-   box(C-113,392,226,28,INK);
-   label(h.heal>0?"Healing":h.riding?(h.mount==3?"Steer  /  Exit to wade":h.mount!=2?"Drag stick to drive":g.recharge>0?"Pulse   "+(int)ceil(g.recharge)+" s":h.energy<22?"Recovering":"Steer   /   Pulse"):"No arrows  /  Swap weapon",C,406,13,GOLD);
+   float hintY=h.riding?100:406;box(C-113,hintY-14,226,28,INK);
+   label(h.heal>0?"Healing":h.riding?(h.mount==3?"Steer  /  Exit to wade":h.mount!=2?"Drag stick to drive":g.recharge>0?"Pulse   "+(int)ceil(g.recharge)+" s":h.energy<22?"Recovering":"Steer   /   Pulse"):"No arrows  /  Swap weapon",C,hintY,13,GOLD);
   }
   if(g.fire||h.delay>0){
    box(C-38,288,76,4,INK);box(C-38,288,76*(1-min(1,h.delay/h.recovery())),4,GOLD);

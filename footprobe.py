@@ -8,7 +8,7 @@ for _ in range(N):
  i+=4+struct.unpack_from('<I',d,i)[0]*B*48
 for _ in range(P):
  kind,flag,v,t,k=struct.unpack_from('<5I',d,i);i+=44+k
- if not flag:parts.append(np.frombuffer(d,'<f',v*20,i).reshape(v,20))
+ if flag in (0,100):parts.append(np.frombuffer(d,'<f',v*20,i).reshape(v,20))
  i+=v*80+t*4
 body=np.concatenate(parts)
 terms=[]

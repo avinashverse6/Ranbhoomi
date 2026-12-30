@@ -200,7 +200,7 @@ final class Rig {
      if(moving&&u.jump==0&&(u.settle>0||u.attack>0||u.low||clip.equals("ArcHold")||clip.equals("Equip")))p.legs=stride[i];
      if(i==0){p.turnCycle=feet.cycle;p.turnWeight=feet.weight;}
      p.walkLegs=moving&&!running[i];
-     if(u.low&&moving&&u.attack==0&&u.jump<=0){clip="LowWalk";phase=stride[i];p.legs=-1;}
+     if(u.low&&moving&&u.attack==0&&u.jump<=0){if(g.oldLow){clip="Crouch";phase=.5f;}else{clip="LowWalk";phase=stride[i];p.legs=-1;}}
      p.heldArrow=u.heldArrow();p.flash=u.hit*4;p.recoil=u.react;
      if(i==0&&!f.camp&&!u.riding)for(int side=-1;side<=1;side+=2){
       int id=side<0?u.other:u.bare?u.weapon:-1;
@@ -303,6 +303,9 @@ final class Rig {
    // At 36 degrees the old fixed offset pushed the torso toward the HUD.
    if(!g.comparison&&!h.riding)
     shoulder=min(shoulder,length*(float)tan(f.fov*PI/360)*(.68f+.075f*actionRoom));
+   // Additional parallax for the drawn silhouette. Obstruction tests below
+   // still shorten the entire arm, including the eased lateral shift.
+   shoulder+=tallFocus*(.17f+.04f*zoom);
    float back=length*Match.cosf(g.pitch),ox=-dx*back+shoulder*dz,oz=-dz*back-shoulder*dx,oy=length*Match.sinf(g.pitch),k=0;
    Basin.Feature interior=g.b.gallery(h.x,h.z);
    for(int j=1;j<=24;j++){

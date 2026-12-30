@@ -7,7 +7,7 @@ A=Path('assets');M=Path('out/mobile');M.mkdir(parents=True,exist_ok=True)
 for name in ('basin','placements','Notices.txt'):shutil.copyfile(A/name,M/name)
 with (M/'Notices.txt').open('ab') as n:
  n.write(b'\nPoly Haven CC0 1.0 - clay_roof_tiles_02 and wood_shutter, https://polyhaven.com/license\n')
- n.write(b'\nMicrosoft Rocketbox Adult 04, fitted and repacked\n'+Path('cast/Rocketbox.txt').read_bytes())
+ n.write(b'\nMicrosoft Rocketbox Adults 04 and 07, fitted and repacked\n'+Path('cast/Rocketbox.txt').read_bytes())
 def pack(*v):return struct.pack('<'+'I'*len(v),*v)
 def string(s):return pack(len(s))+s.encode('ascii')
 mipped=set()
@@ -272,6 +272,7 @@ def model(path):
   batches.append((8,0,texture(buf.getvalue()),v,np.array(ids)))
  if name in ('courier','travel'):
   assert nodes[joints[16]]['name']=='spine02'
+  skinStart=len(batches)
   with np.load('cast/traveller.npz') as fitted:
    for surface in ('body','head','opacity'):
     v=fitted[surface];indices=fitted[surface+'i']
@@ -297,6 +298,21 @@ def model(path):
   bones=sole[:,12:16].astype(int)
   def floor_y(pose):
    return np.min(((pose[bones,1]*toes[:,None,:]).sum(2)*sole[:,16:20]).sum(1))
+  if name=='travel':
+   # Tag after solving contacts so player motion and footprint remain identical.
+   for j in range(skinStart,skinStart+3):
+    kind,_,tex,v,idx=batches[j]
+    batches[j]=(kind,100,tex,v,idx)
+   with np.load('cast/adult.npz') as other:
+    for surface in ('body','head','opacity'):
+     v=other[surface];indices=other[surface+'i']
+     v[:,1]-=.046*np.clip((v[:,1]-1.434)/.124,0,1)
+     assert np.isfinite(v).all() and indices.max()<len(v) and np.allclose(v[:,16:].sum(1),1)
+     img=Image.open('cast/m013_'+surface+'.webp')
+     img.thumbnail((1024,1024),Image.Resampling.LANCZOS)
+     buf=io.BytesIO();img.save(buf,'PNG')
+     batches.append((int(surface=='opacity'),101,texture(buf.getvalue()),v,indices))
+     total+=len(indices)//3
  far=[]
  groups={}
  for kind,flag,tex,v,idx in batches:groups.setdefault((kind,flag,tex),[]).append((v,idx))
@@ -474,6 +490,16 @@ def model(path):
       xyzw=np.column_stack((body[:,:3],np.ones(len(body))))
       bones4=pose[body[:,12:16].astype(int)]
       shadows[row].append(((bones4*xyzw[:,None,None,:]).sum(3)*body[:,16:20,None]).sum(1))
+    if name=='Mare':
+     # Delayed tail sweep around the posed dock. Closed loop, no root motion.
+     assert nodes[joints[4]]['name']=='Tail'
+     phase=2*np.pi*time/duration
+     angle=(.09 if anim['name'].endswith('Rest') else .16)*np.sin(phase-.54)
+     c,s=np.cos(angle),np.sin(angle)
+     pivot=np.linalg.inv(inv[4])[:,3]
+     anchor=pose[4]@pivot
+     pose[4]=np.array([[c,-s,0],[s,c,0],[0,0,1]])@pose[4]
+     pose[4,:,3]+=anchor-pose[4]@pivot
     assert np.isfinite(pose).all();keys.append(pose.tobytes())
    if name in ('Mare','Rath','Tusker') and anim['name'].endswith('Rest'):
     parked(name,groups,np.frombuffer(keys[0],'<f').reshape(count,3,4))

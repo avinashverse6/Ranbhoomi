@@ -60,7 +60,7 @@ final class Stage implements GLSurfaceView.Renderer {
  static final String FS="precision highp float;in vec2 st;in vec4 color;in float fog;in vec3 world;in float slope;uniform sampler2D tex;uniform int kind;uniform vec3 dye;uniform vec2 tile;out vec4 result;";
  static final String SURFACE="void main(){vec4 a=texture(tex,st);if(kind==4){result=a;return;}if(kind==6){float shade=texture(tex,(tile+st)/vec2(16.,32.)).r;result=vec4(.065,.074,.095,shade*(1.-fog));return;}if(kind==5&&a.a<.12)discard;if(kind==1&&a.a<.38)discard;vec3 c=a.rgb*color.rgb*dye;result=vec4(mix(c,vec3(.76,.82,.86),fog),a.a*color.a);}";
  // Alpha stores a surveyed local tree index on this mesh only.
- static final String CROWN=SURFACE.replace("a.a*color.a","a.a");
+ static final String CROWN="void main(){vec4 a=texture(tex,st);if(a.a<.38)discard;result=vec4(mix(a.rgb*color.rgb*dye,vec3(.76,.82,.86),fog),a.a);}";
  static final String CULL_TREE="int treeId=int(tint.a*255.+.5);if((nearTrees[treeId/32]&(1u<<uint(treeId%32)))!=0u){gl_Position=vec4(2.,2.,2.,1.);return;}";
  static final String LAND="uniform sampler2D grass,soil,track,stone,shore;uniform int coast;void main(){vec3 m=texture(tex,st).rgb;vec2 p=world.xz;vec3 c=texture(grass,p*.16,-.38).rgb*vec3(.82,.89,.58);if((coast&4)!=0)c=mix(c,texture(soil,p*.17).rgb*vec3(.99,.77,.52),m.g);if((coast&2)!=0)c=mix(c,texture(stone,p*.13).rgb*.86,smoothstep(.02,.18,1.-slope));if((coast&1)!=0)c=mix(c,texture(shore,p*.22).rgb,1.-smoothstep(.1,2.1,world.y));if((coast&8)!=0)c=mix(c,texture(track,p*.20,-.32).rgb*vec3(1.13,.96,.74),m.r);result=vec4(mix(c*color.rgb*m.b*1.13,vec3(.76,.82,.86),fog),1.);}";
  // Sunlit dielectric GGX lobe over the existing diffuse lighting. No extra samples.
@@ -640,6 +640,8 @@ final class Stage implements GLSurfaceView.Renderer {
  final float[][] legSource=new float[80][144];
  final int[] lastBones=new int[80];final String[] lastClip=new String[80];final float[] fade=new float[80];
  int draws,triangles;long submitNs;float dt;
+
+ float soleMean(boolean left,int row){return left?pose.get(row+48)*0.02237753984f+pose.get(row+49)*0.01363710533f+pose.get(row+50)*0.003776670833f+pose.get(row+51)*0.1156429919f+pose.get(row+72)*0.1805196794f+pose.get(row+73)*0.05765740829f+pose.get(row+74)*0.045986453f+pose.get(row+75)*0.8843570106f:pose.get(row+120)*-0.01364020906f+pose.get(row+121)*0.009852397815f+pose.get(row+122)*0.001662975914f+pose.get(row+123)*0.0759932438f+pose.get(row+144)*-0.1897854378f+pose.get(row+145)*0.04278228955f+pose.get(row+146)*0.05211852856f+pose.get(row+147)*0.9240067557f;}
  void animate(Mesh m,Rig.Draw d){
   Clip c=m.clips.get(d.clip);if(c==null)throw new IllegalStateException(m.name+" "+d.clip);
   float t=(d.phase-(float)Math.floor(d.phase))*(c.frames-1);int stride=m.bones*12;
@@ -711,6 +713,14 @@ final class Stage implements GLSurfaceView.Renderer {
      int at=k+7-12*q;pose.put(at,pose.get(at)+offset*(1-q*.25f));
     }
    }
+  }
+  if(d.index==0&&m.name.equals("travel")&&app.profile&&app.getIntent().getBooleanExtra("footCheck",false)){
+   String line="SOLE "+System.nanoTime()+" "+(d.clip.equals("Crouch")&&d.legs>=0?"LowWalk":d.clip)+" "+(d.legs>=0?d.legs:d.phase)+" "+mix+" "+d.x+" "+d.z;
+   for(int foot=0;foot<2;foot++){
+    float x=soleMean(foot==0,0),y=soleMean(foot==0,4),z=soleMean(foot==0,8);
+    line+=" "+(model[12]+model[0]*x+model[4]*y+model[8]*z)+" "+(model[14]+model[2]*x+model[6]*y+model[10]*z);
+   }
+   Log.i("Dhara",line);
   }
   pose.flip();
   long uploadStart=app.profile?System.nanoTime():0;
@@ -818,7 +828,9 @@ final class Stage implements GLSurfaceView.Renderer {
     if(p.kind!=9&&distantProxy(p.box)){proxySkipped++;continue;}
     proxyCalls++;proxyFaces+=p.count/3;
    }
-   if(d!=null&&p.flag!=0&&(p.flag==5?!d.heldArrow:d.item!=p.flag-1))continue;
+   if(d!=null&&p.flag>=100){
+    if(p.flag!=(d.index>0&&(d.index&1)==1?101:100))continue;
+   }else if(d!=null&&p.flag!=0&&(p.flag==5?!d.heldArrow:d.item!=p.flag-1))continue;
    if(heroPass==1&&p.kind!=0||heroPass==2&&p.kind==0)continue;
    boolean premium=premiumFrame;
    if(reflecting&&p.kind!=0&&p.kind!=9)continue;

@@ -38,6 +38,7 @@ for model in ('travel','courier'):
                 dist=1.58+.48*room-.17*aim+(.19+.25*aim if flag in (2,11) else 0)
                 if experiment:dist+=.8*max(0,(.264-pitch)/.504,(pitch-.264)/.596)
                 offset=min(.4+(.12+.195*room)*(1-aim),dist*tan*(.68+.075*room))
+                if flag==4:offset+=.17+.04*aim
                 y=xyz[:,:,1]-1.4-.025*(1-aim)-.11*focus
                 if experiment:y-=.50*max(0,(pitch-.264)/.596)
                 z=xyz[:,:,2]

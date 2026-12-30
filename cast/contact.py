@@ -9,7 +9,7 @@ for name in ['travel','courier']:
   clips[c]=np.frombuffer(d,'<f',t*B*12,i).reshape(t,B,3,4);i+=t*B*48
  for _ in range(P):
   kind,flag,v,t,k=struct.unpack_from('<5I',d,i);i+=44+k
-  if not flag:parts.append(np.frombuffer(d,'<f',v*20,i).reshape(v,20))
+  if flag in (0,100):parts.append(np.frombuffer(d,'<f',v*20,i).reshape(v,20))
   i+=v*80+t*4
  body=np.concatenate(parts)
  for sign in (1,-1):

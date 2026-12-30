@@ -567,7 +567,7 @@ for item in 1 2 3 0;do
  fi
 done
 # Paired on one disposable emulator with identical graphics and assets.
-for legacy in true false; do
+for legacy in true; do
  for scene in room bow; do
   opts="--ei preview 3 --ez target true"
   if [ "$scene" = room ]; then opts="--ez merchant true --ei ward 4"; fi

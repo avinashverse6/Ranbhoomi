@@ -261,13 +261,6 @@ final class Rig {
    actionRoom+=(space-actionRoom)*(1-(float)exp(-dt*(space>actionRoom?8:4)));
    if(!g.comparison)shoulder+=.195f*actionRoom*(1-zoom);
    float dx=f.dx,dz=f.dz,length=h.riding?6.8f-zoom*1.9f:g.comparison?2.87f-zoom*.92f:1.58f+.48f*actionRoom-zoom*.17f+longFocus*(.19f+.19f*zoom);
-   // Extend along the existing look vector before probing the boom.
-   // Keep level framing unchanged and allow immediate wall retraction.
-   if(!g.comparison&&!h.riding&&!(hud.app.profile&&hud.app.getIntent().getBooleanExtra("legacyPitch",false))){
-    float down=max(0,(g.pitch-.264f)/.596f);
-    length+=.8f*max(down,(.264f-g.pitch)/.504f);
-    y+=.5f*down;
-   }
    // Bound the projected shoulder offset as the aim FOV narrows.
    // At 36 degrees the old fixed offset pushed the torso toward the HUD.
    if(!g.comparison&&!h.riding)

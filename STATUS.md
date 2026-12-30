@@ -377,3 +377,13 @@ No physical presentation, low-end thermal, RAM, GPU or device-specific input cla
 
 ### NEEDS PHONE TEST / NOT DONE
 - No new Android run. Local adb/KVM unavailable and existing smoke.sh uninstalls packages. Next use a fresh isolated AVD for each variant without uninstall or data clearing, skip the upgrade probe, and capture the existing shoulder sequence with full pitch sweeps, stairwell and doorway both directions. Compare baseline and experiment at equal player size near default pitch. Reject visible arm pumping, aim drift, clipping or excessive subject shrinkage before promotion. Preserve 0f0271a and the previous soak. Physical frame timing, hardware compression, remaining material coverage, LAN and the certificate blocker are unchanged.
+
+## Android pitch decision — reject the extended boom
+
+### VERIFIED
+- [9270936 run](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52736215146), [capture archive](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52736215146/artifacts/18236154185). Compare pitch-{bow,room}-{true,false}-{base,up,mid,down,move}.png. True is legacy. Same app, medium, 960x540 display, scripted touch and live play. Normal views looked similar. More upward room but the extended boom shrank the avatar. In pitch-bow-false-down the lower panel hid much of the player. Stair ascent succeeded but indoor pitch changed subject scale and showed no compelling improvement. The projection test omitted the lower HUD. Restore prior Rig.java. Retain the baseline gesture route and the experiment in history.
+- Earlier baseline recording failed with screenrecord SIGSEGV after UPSTAIRS. One retry now requires exit 139, recorder crash evidence, living game and successful ascent. Disposable CI only. Integrated rerun passed 60 matches (25 wins), Android traversal, restart and upgrade rejection with preference intact.
+- Software moving control versus experimental branch 12.968 vs 13.082 Hz, p50/95/99 bins 74/200/200 vs 74/200/250 ms. Peak sampled route PSS 85702 vs 91910 KiB. This compares entire builds, not isolated camera performance. Turn swap median 52.527 ms, nested dequeue 41.638 ms. No demonstrated performance gain.
+
+### NEEDS PHONE TEST / NOT DONE
+Physical performance, two-device LAN and same-key upgrade remain unverified or blocked. No new soak. Next camera work should constrain minimum torso size and bottom HUD overlap before changing distance, testing obstructed blends and indoor ceilings too. The paired run covers the legacy camera path, not a separate post-revert run.

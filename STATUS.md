@@ -251,3 +251,22 @@ Near plant and tree overlays now have bounded screen-door transitions, with at m
 ## Map selection experiment
 
 In flight the existing chart marker now chooses a glide destination. The player still chooses jump timing. Steering cancels guidance. The path advances continuously and uses the original clear landing search. No pin retains unassisted behavior. Host tests cover all nine regions from three exit phases, maximum landing adjustment 1.50 m on those site samples. Android touch replay pending. Not every chart point is safe land.
+
+## Integrated internal acceptance — 82aa559
+
+### VERIFIED
+
+- [Android run 52671784726](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52671784726) passed. Preview artifact 18208349804. Prior 286211d run incorrectly recognized a previous process's touchdown. Reject that observation. The corrected script scopes events to the live PID and requires a single measured arrival within 28 m. In pin-events.txt the same PID 5695 selected a chart destination, opened the canopy and landed 1.456 m from the marker with 80 alive. Reviewed pin-map, pin-air, pin-land, four ride views, layout and reset. The separate unassisted glide also landed. Host runs passed 27 ordinary and 27 guided arrivals, cancellation, 49 clear pasture horses, 24 moorings, three fort gates, 99 houses, 198 threshold and 216 gallery traversals, 54 cadence cases and 60 complete seeded matches (25 wins / 35 losses). Crouch contact drift replay 55.89 → 0.50 cm/m, 39 and 51 contact pairs.
+- Long emulator check at 5d06ae1 ran 1,802 seconds in one process. It predates chart guidance. The last build exercised chart selection separately. The normal player can still jump without placing a marker and steer manually. A direction input cancels automatic guidance. The natural boundary and clear-ground search take precedence over the marker.
+- Paired movement observations versus 442bb6e on software graphics. [52667056097](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52667056097) before PID test fix 17.241 → 17.544 Hz, p95 122 → 130 ms, p99 138 → 200 ms. Final run 11.116 → 10.895 Hz, p95 200 → 200 ms and p99 250 → 250 ms. Sampled rail max PSS 87,304 → 82,352 KiB in the final comparison. Final chunk p99 1308 → 1395 ms. No reliable improvement. Keep 442bb6e for performance comparisons. No resolution reduction.
+- Universal QA package size 156,848,352 bytes. Disposable Android upgrade attempt rejected, saved preference intact. No owner installation was touched.
+
+### NEEDS PHONE TEST
+
+Physical ARM frame pacing, long-session memory, GPU heat/throttling, mobile touch feel, real presentation latency, on-device material quality and context recovery remain unverified. Emulator software rendering cannot establish either 30 or 60 Hz acceptance.
+
+### NOT DONE
+
+- No seamless world claim. Two orchard samples still incomplete after 1.5 s following a discontinuous move (last 1.647 s). The proxy covers surveyed structural faces, not every prop or banner. Ground tint changes on arrival. Next compare near coverage to a per-cell mask-ready timestamp, separating required detail behind the camera from missing visible content. No speculative cancellation justified.
+- Latest guided path has no separate 30-minute soak. Arbitrary coast/obstacle markers may resolve farther away than the nine test sites. All poses and material combinations, compression variants, dynamic reflection coverage and full shadowed volumetrics remain incomplete. LAN stays isolated.
+- Signing incompatibility is a delivery blocker. 0.11 certificate 2f959ea37a6bdc7dc15f4bd3bbc031e8570c2188beedda233fc9af570f8228b8 versus this run 861096d54cd488cd679b8abb0d4ae3a3c4dc069736b37bc3c8b496ac99d7e5ee. No original runner key available. No replacement key or package migration authorized. No owner build distributed.

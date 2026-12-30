@@ -308,10 +308,13 @@ final class Hud extends View {
   }
   if(page==LOAD){if(draw){canvas.drawColor(INK);label("Entering Dhara Valley",C,267,24,GOLD);}return;}
   if(page==MAP){
-   if(draw){canvas.drawColor(INK);map(C-228,25,456,true);label("Tap to mark     /     Gold rides    ·    White caches    ·    Green refuge",C,506,15,PAPER);}
+   if(draw){canvas.drawColor(INK);map(C-228,25,456,true);label(g.flight!=0&&!g.approach?"Tap land to guide your glide    /    Steer to cancel":"Tap to mark     /     Gold rides    ·    White caches    ·    Green refuge",C,506,15,PAPER);}
    else if(hit(C-228,25,456,456)){
     float x=(tx-C)*2000/456,z=(253-ty)*2000/456;
-    if(g.b.sample(x,z,true)>6){g.marked=true;g.markX=x;g.markZ=z;}enter(PLAY);
+    if(g.flight!=0&&!g.approach){
+     g.mark(x,z);
+     if(app.profile&&g.guided)android.util.Log.i("Dhara","GLIDE_PIN");
+    }else if(g.b.sample(x,z,true)>6){g.marked=true;g.markX=x;g.markZ=z;}enter(PLAY);
    }
    if(button("Close",W-112,24,96,50,false))enter(PLAY);
    return;
@@ -384,7 +387,7 @@ final class Hud extends View {
     map(12,12,124,false);
     box(C-145,18,290,62,INK);
     label(g.flight==1?"PUSHPAK   /   Free drop":"GLIDE   /   "+(int)Math.ceil(g.alt)+" m",C,36,17,PAPER);
-    label(g.flight==1?"Auto exit in "+(int)Math.ceil(Match.TRIP-g.airTime)+" s":"Steer to a clear landing",C,61,14,MINT);
+    label(g.guided?(g.flight==1?"Jump to glide":"Steer to cancel")+" · "+(int)h.dist(g.markX,g.markZ)+" m":g.flight==1?"Auto exit in "+(int)Math.ceil(Match.TRIP-g.airTime)+" s":"Steer to a clear landing",C,61,14,MINT);
    }
    if(g.flight==1&&button("JUMP",left?35:W-203,347,168,72,true)){
     g.exitFerry();android.util.Log.i("Dhara","CANOPY");return;

@@ -143,6 +143,14 @@ final class Match {
   flight=1;hero.x=-span*sinf(yaw);hero.z=-span*cosf(yaw);
   cruise=b.floor(hero.x,hero.z)+34;alt=34;
  }
+ // A chart pin selects a destination, never a spawn. Leave steering manual
+ // unless explicitly marked on the flight map. Keep the original safety search.
+ boolean guided;
+ void mark(float x,float z){
+  if(abs(x)>=970||abs(z)>=970||b.sample(x,z,true)<=8)return;
+  marked=true;markX=x;markZ=z;
+  guided=flight!=0&&!approach;
+ }
  void exitFerry(){
   if(flight!=1)return;
   flight=2;glideX=5*sinf(routeYaw);glideZ=5*cosf(routeYaw);
@@ -166,6 +174,26 @@ final class Match {
    cruise+=min(1,dt*2)*(34+(floor+ahead)*.5f-cruise);
    alt=max(17,cruise-floor);
    if(airTime>=TRIP)exitFerry();return;
+  }
+  if(guided&&(moveX*moveX+moveZ*moveZ>.0256f||approach||airTime>150))guided=false;
+  if(guided){
+   float gap=hero.dist(markX,markZ);
+   if(gap>1.5f){
+    float rate=min(24f,gap*1.6f)/gap;
+    float dx=(markX-hero.x)*rate,dz=(markZ-hero.z)*rate;
+    glideX+=(dx-glideX)*min(1,dt*4);
+    glideZ+=(dz-glideZ)*min(1,dt*4);
+    float world=b.floor(hero.x,hero.z)+alt;
+    hero.x+=glideX*dt;hero.z+=glideZ*dt;
+    float floor=b.floor(hero.x,hero.z);
+    float ahead=b.floor(hero.x+glideX*.65f,hero.z+glideZ*.65f);
+    float target=max(floor,ahead)+min(27,13+gap*.20f);
+    world+=max(-6.5f*dt,min(9*dt,(target-world)*dt*2));
+    alt=max(12,world-floor);
+    fall=0;
+    return;
+   }
+   guided=false;glideX=glideZ=0;
   }
   float alpha=min(1,dt*3);
   glideX+=alpha*(15*(moveX*cosf(yaw)+moveZ*sinf(yaw))-glideX);

@@ -241,3 +241,13 @@ Combined 6.246 Hz and forced lower precision fallback 7.664. Keep off by default
 ### Performance gate still open
 
 Matched against 442bb6e, moving histograms in the two latest passing runs went 12.979 → 13.031 and 15.795 → 14.231 Hz. Corresponding p95 gaps 138 → 150 and 142 → 200 ms. Chunk p99 798 → 1233 and 965 → 919 ms, sampled rail max PSS 83,190 → 89,241 and 82,221 → 87,499 KiB. Different runners, no consistent performance gain. Both repeated the zero warm overlap result on the rail. No prefetch cancellation change. Preserve 442bb6e as performance fallback. Next test cold demand burst size and slot occupancy independently of High graphics, retain the gait fix, and assess resident proxy cost on physical hardware when available. Physical frame targets, ARM soak, all-stance contact and vegetation transitions remain open. LAN stays isolated. Signing plan requires approval before a durable install.
+
+## VERIFIED — 5d06ae1 long Android run
+
+[52657680826](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52657680826), preview 18205467840. Disposable x86_64 Android software emulator from normal Main entry without profile extras. 1,802 seconds, one PID, 10 launches into matches, 10 auto landings, nine result screens, 348 MOVE_OK events. No Android app crash or ANR entry found. Fifteen periodic dumps sampled 63,231–70,283 KiB PSS. Captures soak-0 through soak-1680 show repeated coastal landings with the scripted forward input. This is an endurance check, not full-map coverage or an ARM test. To rerun, include [soak] in a test commit message.
+
+Near plant and tree overlays now have bounded screen-door transitions, with at most five outgoing details. Existing survey silhouettes remain underneath. Fort masonry in a missing cell follows frustum and fog rather than the 47 m prop cutoff. Rail log 690 transition draws and 111 proxy draws. Normal moving log 44 transition draws and zero proxy draws. Cover test still shows the stone entrance. Trim and material transitions remain visible. Software control → experiment movement 15.96 → 14.82 Hz, histogram p95 138 → 200 ms, p99 both 200. Rail chunk p99 820 → 1055 ms. No performance promotion. Keep 442bb6e.
+
+## Map selection experiment
+
+In flight the existing chart marker now chooses a glide destination. The player still chooses jump timing. Steering cancels guidance. The path advances continuously and uses the original clear landing search. No pin retains unassisted behavior. Host tests cover all nine regions from three exit phases, maximum landing adjustment 1.50 m on those site samples. Android touch replay pending. Not every chart point is safe land.

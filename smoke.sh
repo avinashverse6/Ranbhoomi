@@ -295,6 +295,25 @@ adb exec-out screencap -p >out/glide.png
 adb shell input swipe 105 400 130 290 950
 await_event "LANDED alive=80"
 adb exec-out screencap -p >out/touchdown.png
+# Replay an explicitly marked destination using the map touch surface.
+adb shell am force-stop game.dhara
+adb logcat -c
+adb shell am start -W -n game.dhara/.Main --ez profile true --ez flight true
+await_event FRAME_OK
+sleep 1
+adb shell input tap 756 418
+await_event 'PAGE 2'
+adb shell input tap 67 67
+await_event 'PAGE 4'
+adb exec-out screencap -p >out/pin-map.png
+adb shell input tap 373 391
+await_event GLIDE_PIN
+adb shell input tap 840 377
+await_event CANOPY
+sleep 3
+adb exec-out screencap -p >out/pin-air.png
+await_event 'LANDED alive=80'
+adb exec-out screencap -p >out/pin-land.png
 # Reset the QA route to the exact ground-start profile used by the paired run.
 adb shell am force-stop game.dhara
 adb logcat -c

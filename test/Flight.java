@@ -29,6 +29,25 @@ public class Flight {
    assert m.flight==0&&m.alive==80&&m.time==0&&m.hero.hp==100;
    assert m.nearest(m.hero,2.7f)!=null;
   }
+  float worst=0;
+  for(int i=0;i<27;i++){
+   Match g=new Match(b,1347+i*1103,i%9,79);g.board();
+   float[] goal=Basin.sites[i%9];
+   g.mark(999,999);assert !g.guided;
+   g.mark(goal[0],goal[1]);assert g.guided;
+   for(int t=0;t<10800&&g.flight!=0;t++){
+    if(t==(i/9)*1020)g.exitFerry();
+    boolean ship=g.flight==1;
+    float x=g.hero.x,z=g.hero.z;
+    g.tick(1f/60);
+    assert g.hero.dist(x,z)<(ship?.90f:.405f);
+   }
+   float miss=g.hero.dist(goal[0],goal[1]);worst=Math.max(worst,miss);
+   assert g.flight==0&&g.alive==80&&g.landing(g.hero.x,g.hero.z)&&miss<28:i+" "+miss;
+  }
+  Match pin=new Match(b,71,0,79);pin.board();pin.mark(-350,-186);pin.exitFerry();
+  pin.moveX=.7f;pin.tick(1f/60);assert !pin.guided;
+  System.out.println("Guided arrival 27 checks, worst clearance adjustment "+worst);
   for(int id=0;id<4;id++){
    Match m=fight(b,1,id);m.attack(m.hero);
    assert m.units[1].hp==100;

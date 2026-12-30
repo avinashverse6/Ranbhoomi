@@ -23,6 +23,14 @@ def bake(path):
 for name in ('grass_ground','brown_mud_03','grass_path_2','rocky_terrain_02','ganges_river_pebbles'):
     bake(Path('out/mobile')/name)
 
+# Keep the complete, unmodified chain alongside each rival sidecar.
+rivals=sorted(Path('out/mobile').glob('rival_*'))
+rivals=[path for path in rivals if not path.suffix]
+assert len(rivals)==3
+for path in rivals:
+    bake(path)
+    assert path.with_suffix('.etc').stat().st_size==1398136
+
 # Splat weights are independent signals. Store illumination in the EAC alpha
 # block and swizzle B to A at texture creation. Preserve linear filtering and
 # the original pixel grid. No changes to terrain vertices or collision.

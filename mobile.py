@@ -11,8 +11,8 @@ with (M/'Notices.txt').open('ab') as n:
 def pack(*v):return struct.pack('<'+'I'*len(v),*v)
 def string(s):return pack(len(s))+s.encode('ascii')
 mipped=set()
-def texture(data,mask=False):
- name='t'+hashlib.sha256(data).hexdigest()[:24]
+def texture(data,mask=False,prefix="t"):
+ name=prefix+hashlib.sha256(data).hexdigest()[:24]
  if not mask:mipped.add(name)
  (M/name).write_bytes(data)
  return name
@@ -311,7 +311,7 @@ def model(path):
      img=Image.open('cast/m013_'+surface+'.webp')
      img.thumbnail((1024,1024),Image.Resampling.LANCZOS)
      buf=io.BytesIO();img.save(buf,'PNG')
-     batches.append((int(surface=='opacity'),101,texture(buf.getvalue()),v,indices))
+     batches.append((int(surface=='opacity'),101,texture(buf.getvalue(),prefix="rival_"),v,indices))
      total+=len(indices)//3
  far=[]
  groups={}

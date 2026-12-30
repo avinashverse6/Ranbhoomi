@@ -183,7 +183,7 @@ final class Stage implements GLSurfaceView.Renderer {
  static final String[] scans={"grass_ground","brown_mud_03","grass_path_2","rocky_terrain_02","ganges_river_pebbles"};
  static final class Clip {int frames;float[] keys;}
  static final class Image {int id,refs;long payload;}
- volatile boolean terrainBlocks,weightBlocks;
+ volatile boolean terrainBlocks,weightBlocks,rivalBlocks;
  static final int ETC_RGBA=0x9278; // GLES 3 GL_COMPRESSED_RGBA8_ETC2_EAC
  static boolean blockSupport(){
   int[] n=new int[1];glGetIntegerv(GL_NUM_COMPRESSED_TEXTURE_FORMATS,n,0);
@@ -230,6 +230,14 @@ final class Stage implements GLSurfaceView.Renderer {
   if(weightBlocks&&mask){
    try{return loadPixels(key+".weights",true,true);}
    catch(IllegalStateException missing){Log.w("Dhara","Weight fallback "+key);}
+  }
+  if(!mask&&key.startsWith("rival_")){
+   Transfer result=null;
+   if(rivalBlocks)try{result=loadPixels(key+".etc",false,true);}
+   catch(IllegalStateException missing){Log.w("Dhara","Rival fallback "+key);}
+   if(result==null)result=loadPixels(key,false,false);
+   if(app.profile)Log.i("Dhara","RIVAL_IMAGE "+result.compressed+" "+result.payload+" "+key);
+   return result;
   }
   if(terrainBlocks&&!mask)for(String scan:scans)if(scan.equals(key)){
    try{Transfer blocks=loadPixels(key+".etc",false,true);if(app.profile)Log.i("Dhara","BLOCK_CHAIN "+key+" "+blocks.payload);return blocks;}
@@ -566,6 +574,7 @@ final class Stage implements GLSurfaceView.Renderer {
   if(old!=null)io.execute(old::close);
   transfer=new TransferContext();
   terrainBlocks=!(app.profile&&app.getIntent().getBooleanExtra("rawTerrain",false))&&blockSupport();
+  rivalBlocks=terrainBlocks&&!(app.profile&&app.getIntent().getBooleanExtra("rawRival",false));
   weightBlocks=terrainBlocks&&app.profile&&app.getIntent().getBooleanExtra("packedWeights",false);
   if(app.profile)Log.i("Dhara","WEIGHT_ETC "+weightBlocks);
   if(app.profile)Log.i("Dhara","TERRAIN_ETC "+terrainBlocks);

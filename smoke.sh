@@ -102,6 +102,28 @@ for version in control Dhara;do
    adb shell am force-stop game.dhara
   done
  fi
+ if [ "$version" = Dhara ] && [ "${RIVAL_PAIR:-false}" = true ];then
+  for mode in rawA rawB blocksB;do
+   packed=false; raw=true; if [ "$mode" = blocksB ];then packed=true; raw=false;fi
+   adb shell pm clear game.dhara
+   adb logcat -c
+   adb shell am start -W -n game.dhara/.Main --ez profile true --ez rawRival "$raw"
+   benchpid=$(adb shell pidof game.dhara | tr -d "\r")
+   test -n "$benchpid"
+   for j in {1..45};do if adb logcat -d --pid="$benchpid" -s Dhara|grep FRAME_OK;then break;fi;sleep 1;done
+   adb logcat --pid="$benchpid" -s Dhara >out/$mode-rail.txt &
+   tracepid=$!
+   adb shell input tap 104 485
+   for j in {1..90};do if adb logcat -d --pid="$benchpid" -s Dhara|grep TRIAL_DONE;then break;fi;sleep 1;done
+   sleep 1
+   kill "$tracepid" || true
+   wait "$tracepid" || true
+   grep TRIAL_FILE_OK out/$mode-rail.txt
+   grep "RIVAL_IMAGE $packed" out/$mode-rail.txt
+   python3 rail.py out/$mode-rail.txt
+   adb shell am force-stop game.dhara
+  done
+ fi
  # Orchards is a diagnostic fixture only. The older control still uses taps.
  adb shell pm clear game.dhara
  adb logcat -c

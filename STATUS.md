@@ -270,3 +270,39 @@ Physical ARM frame pacing, long-session memory, GPU heat/throttling, mobile touc
 - No seamless world claim. Two orchard samples still incomplete after 1.5 s following a discontinuous move (last 1.647 s). The proxy covers surveyed structural faces, not every prop or banner. Ground tint changes on arrival. Next compare near coverage to a per-cell mask-ready timestamp, separating required detail behind the camera from missing visible content. No speculative cancellation justified.
 - Latest guided path has no separate 30-minute soak. Arbitrary coast/obstacle markers may resolve farther away than the nine test sites. All poses and material combinations, compression variants, dynamic reflection coverage and full shadowed volumetrics remain incomplete. LAN stays isolated.
 - Signing incompatibility is a delivery blocker. 0.11 certificate 2f959ea37a6bdc7dc15f4bd3bbc031e8570c2188beedda233fc9af570f8228b8 versus this run 861096d54cd488cd679b8abb0d4ae3a3c4dc069736b37bc3c8b496ac99d7e5ee. No original runner key available. No replacement key or package migration authorized. No owner build distributed.
+
+## Internal continuity and sustained play — d816446
+
+### VERIFIED
+
+[Android regression 52678046059](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52678046059) passed. [Capture archive 18213683130](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52678046059/artifacts/18213683130) includes genuine Android views, action videos, landing logs, rail, turn and soak evidence. Software x86_64 emulator only. No owner delivery.
+
+- A 1,804 s normal launcher session stayed in one process through ten 80-actor starts and touchdowns. One optional chart-assisted landing followed by nine unmarked rounds, movement events and no recorded crash or ANR. Maximum of 16 sampled total PSS readings 81,032 KiB, not a peak allocation or GPU budget. A separate seeded marker test landed 1.447 m away. No lobby location choice in normal play. Separate unassisted input test, four ride views including skiff, layout editor, stairs, loft, restart, report export and 60 host matches (25 wins, 35 losses) passed. The long session includes unattended auto-exits and does not simulate 30 minutes of expert input.
+- Replay with python3 cover_report.py followed by extracted preview directories from runs 52671784726 and 52678046059. The coarse resident surface now uses actual baked road and soil weights, lighting and slope at the 4 m lattice and the same five tiled materials. Extra resident storage 1,004,004 bytes. Comparing loaded redraw.png against forced missing coverTest.png, mean absolute RGB difference on the central-right ground patch fell from 16.34 to 4.03 levels, p95 from 32 to 9. Whole frame 12.56 to 7.05. Remaining differences include contact shading, banners, fine texture masks and furniture.
+- Asynchronous GLES depth probes count fallback terrain with any passing sample before later foliage and HUD. Orchard loading had 61 passing submissions of 92. Of those 61, 16 had centers behind the viewing direction, so a center-only test would be unsafe. Median time from passing sample to full cell publication 790 ms for centers ahead and 584 ms behind, behind the loading UI. No ring overflow. After play began, the orchard walk, turn, second walk and reverse turn crossed one tile with ten full-cell publications. Chart flight crossed six with 29 publications. All seven crossings were resident. Neither route required a terrain proxy in play. This does not test every vegetation overlay or prove an absence of pop-in. The abrupt rail orchard cut still needed 1.493 s for the last incomplete frame.
+- Identical repeating meshes at equal dissolve coverage now batch on Low too, with a manual settings override. Excluding the initial straddling counter window, orchard logs counted 6,430 avoided submissions over 403 frames. High surface shading now covers 12 shared dielectric detail maps including rock, timber, ceramics and skiff, plus the fort scan. Seven added derived maps cost 2,446,724 bytes on that path. Derived relief and roughness remain approximations. No new third-party assets.
+- Reviewed forced cover, orchard before/after turns, glide and arrival, action 0–3, four effects, combined view, stairs and rides. High water fixture (Hz) 9.833 unfiltered, 9.668 mirror, 5.262 bloom, 5.436 mist, 7.132 grade and 4.559 combined. High dry/wet material fixture 8.001 / 6.671. Keep expensive effects opt-in. No resolution cut.
+
+| Same-run SurfaceFlinger gap bins, ms | 442bb6e | d816446 |
+| --- | --- | --- |
+| Moving Hz / p50 / p95 / p99 | 11.680 / 74 / 200 / 250 | 11.390 / 74 / 200 / 300 |
+| Orchard straight Hz / p50 / p95 / p99 | 14.507 / 54 / 200 / 200 | 14.005 / 66 / 200 / 200 |
+| Rail chunk median / p95 / p99 | 372.6 / 1189 / 1262 | 383.2 / 918 / 1188 |
+| Largest sampled rail PSS KiB | 86,106 | 85,268 |
+
+Keep 442bb6e as performance fallback. No demonstrated overall speedup. App-stage measurements and geometry visibility are not presentation times. GPU samples unavailable. Diagnostic depth traces ran on the candidate orchard path. Rates vary across runs.
+
+### NEEDS PHONE TEST
+
+ARM frame intervals, real thermal stability, touch response, GPU memory, shader compatibility and visual pop-in across broader play remain unverified. Neither 30 nor 60 FPS has been established. A 30 Hz cap alone cannot guarantee p95 below 33 ms.
+
+### NOT DONE
+
+- No full metallic pipeline, all-pose overlap clearance, all-world visibility guarantee or full physical light scattering. Close opponents can overlap the player's held silhouette. Continuous testing covered one orchard route and one marked glide. Further work should measure transitions of the detailed vegetation layers separately from terrain.
+- Signing remains blocked. The 159,351,667 byte QA package certificate 20bf5bfa5d6fcc5683d92bab9fc6492a84dbd60d5269f763d9f05d66b4ed4ecc differs from delivered 0.11.0 certificate 2f959ea37a6bdc7dc15f4bd3bbc031e8570c2188beedda233fc9af570f8228b8. Android rejected the upgrade on a disposable emulator and preserved the saved preference. No access to the original runner key. Do not replace an installation or remove data.
+
+### Separate LAN lab only
+
+- The offline package has no LAN changes. Local JVM RoomTest using the isolated 27363ee source passed code rejection, host plus three guests, capacity rejection, stale snapshot handling, input and seat reconnect on loopback.
+- [Android emulator interconnection](https://developer.android.com/studio/run/emulator-networking-interconnect) describes shared virtual Wi-Fi on recent emulators. The earlier harness disabled Wi-Fi, assumed eth0 and waited indefinitely for a missing guest during cleanup. Isolated lab 54175de bounds cleanup, checks wlan0, rejects duplicate addresses and removes port redirection. [52689136733](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52689136733) and [52692772304](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52692772304) with explicit WiFiPacketStream at 2b65ce5 both reached FRAME_OK on two emulators and host peer count one. Both failed the distinct-address prerequisite. No verified guest join. Next use an emulator pair confirmed to have separate addresses on one virtual network and inspect emulator version and netsim association before launch. Do not count tunneling as Wi-Fi validation.
+- The prototype is a TCP movement trial with manual address, code, sequenced snapshots and a reconnect ticket. Missing NSD, UDP, interpolation, full match state synchronization, two-phone validation and newer Android permission testing. No deployment.

@@ -8,7 +8,7 @@ for file in sys.argv[1:]:
   rows.append((int(a[0]),a[1],*map(float,a[2:])))
  assert rows,file
  print(file,len(rows),'pose gap median ms',round(statistics.median((b[0]-a[0])/1e6 for a,b in zip(rows,rows[1:])),1))
- for clip,centre,width in [('Walk',11,9),('Run',4,4)]:
+ for clip,centre,width in [('Walk',11,9),('Run',4,4),('LowWalk',11,9)]:
   errors=[]
   for a,b in zip(rows,rows[1:]):
    if not a[1]==b[1]==clip or a[3]<.999 or b[3]<.999:continue

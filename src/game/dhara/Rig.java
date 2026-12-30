@@ -157,7 +157,7 @@ final class Rig {
      Draw p=f.add(i==0&&(f.camp||hud.quality==2)?"courier":"travel",u.x,height,u.z,face+3.141593f,1);
      if(moving&&u.jump==0&&(u.settle>0||u.attack>0||u.low||clip.equals("ArcHold")||clip.equals("Equip")))p.legs=stride[i];
      p.walkLegs=moving&&!running[i];
-     if(u.low&&moving&&u.attack==0&&u.jump<=0){clip="Crouch";phase=.5f;}
+     if(u.low&&moving&&u.attack==0&&u.jump<=0){clip="LowWalk";phase=stride[i];p.legs=-1;}
      p.heldArrow=u.heldArrow();p.flash=u.hit*4;p.recoil=u.react;
      if(i==0&&!f.camp&&!u.riding)for(int side=-1;side<=1;side+=2){
       int id=side<0?u.other:u.bare?u.weapon:-1;

@@ -24,7 +24,7 @@ s=p.read_text().replace(' void animate(Mesh m,Rig.Draw d){','''
  float soleMean(boolean left,int row){return left?'''+terms[0]+':'+terms[1]+''';}
  void animate(Mesh m,Rig.Draw d){''')
 s=s.replace('  pose.flip();glBindBuffer','''  if(d.index==0&&m.name.equals("travel")&&app.profile&&app.getIntent().getBooleanExtra("footCheck",false)){
-   String line="SOLE "+System.nanoTime()+" "+d.clip+" "+d.phase+" "+mix+" "+d.x+" "+d.z;
+   String line="SOLE "+System.nanoTime()+" "+(d.clip.equals("Crouch")&&d.legs>=0?"LowWalk":d.clip)+" "+(d.legs>=0?d.legs:d.phase)+" "+mix+" "+d.x+" "+d.z;
    for(int foot=0;foot<2;foot++){
     float x=soleMean(foot==0,0),y=soleMean(foot==0,4),z=soleMean(foot==0,8);
     line+=" "+(model[12]+model[0]*x+model[4]*y+model[8]*z)+" "+(model[14]+model[2]*x+model[6]*y+model[10]*z);
@@ -35,17 +35,25 @@ s=s.replace('  pose.flip();glBindBuffer','''  if(d.index==0&&m.name.equals("trav
 assert 'SOLE ' in s
 p.write_text(s)
 p=src/'Match.java'
-s=p.read_text().replace(' void tick(float dt){',''' boolean footCheck;
+s=p.read_text().replace(' void tick(float dt){',''' boolean footCheck,lowCheck,oldLow;
  void tick(float dt){
   if(footCheck){
    float t=time-2;
    moveZ=t<0?0:t<2.8f?.37f:t<3.3f?0:t<7?1:0;
+   if(lowCheck){hero.low=true;moveZ=t<0?0:t<7?.8f:0;}
    moveX=moveZ*.32f;
    if(t>=7.6f&&t<7.6166f)hero.leap();
   }''')
 p.write_text(s)
 p=src/'Hud.java'
-s=p.read_text().replace('  if(app.profile&&app.getIntent().getBooleanExtra("merchant",false)){','''  match.footCheck=app.profile&&app.getIntent().getBooleanExtra("footCheck",false);
+s=p.read_text().replace('  if(app.profile&&app.getIntent().getBooleanExtra("merchant",false)){','''  match.lowCheck=app.profile&&app.getIntent().getBooleanExtra("lowCheck",false);
+  match.oldLow=match.lowCheck&&app.getIntent().getBooleanExtra("oldLow",false);
+  match.footCheck=app.profile&&app.getIntent().getBooleanExtra("footCheck",false);
   if(app.profile&&app.getIntent().getBooleanExtra("merchant",false)){''')
 assert 'match.footCheck' in s
 p.write_text(s)
+
+p=src/'Rig.java'
+if 'clip="LowWalk"' in p.read_text():
+ s=p.read_text().replace('clip="LowWalk";phase=stride[i];p.legs=-1;', 'if(g.oldLow){clip="Crouch";phase=.5f;}else{clip="LowWalk";phase=stride[i];p.legs=-1;}')
+ p.write_text(s)

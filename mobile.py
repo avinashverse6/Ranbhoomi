@@ -315,7 +315,7 @@ def model(path):
    bounds=np.array([pickup[:,:3].min(0),pickup[:,:3].max(0)],'<f')
    drops[flag-1].append(pack(kind,0,len(v),len(idx))+string(tex)+bounds.tobytes()+pickup.tobytes()+idx.astype('<I').tobytes())
   batches.append((kind,pack(kind,flag,len(v),len(idx))+string(tex)+box.tobytes()+v.tobytes()+idx.astype('<I').tobytes()))
- clips=[]
+ clips=[];stances={}
  if count:
   inv=read(skin['inverseBindMatrices']).reshape(-1,4,4).transpose(0,2,1)
   parents={c:i for i,node in enumerate(nodes) for c in node.get('children',[])}
@@ -430,6 +430,8 @@ def model(path):
    if name in ('Mare','Rath','Tusker') and anim['name'].endswith('Rest'):
     parked(name,groups,np.frombuffer(keys[0],'<f').reshape(count,3,4))
    if human and anim["name"] in ("Walk","Run"):keys=gait.support(keys,sole,anim["name"])
+   if human and anim['name'] in ('Crouch','Walk'):
+    stances[anim['name']]=np.frombuffer(b''.join(keys),'<f').reshape(frames,count,3,4)
    clips.append(string(anim['name'])+pack(frames)+b''.join(keys))
    if human and anim['name'] in ('CrescentArc','BellRise','BowDraw','ReedReach'):
     # Secondary performance curves, preserving hand and socket transforms together.
@@ -459,6 +461,30 @@ def model(path):
      q[group,:,3]=(q[group,:,3]-center)@r.T+center
      q[group,:,:3]=r@q[group,:,:3]
     clips.append(string('Cast')+pack(frames)+take.tobytes())
+ if stances:
+  walk=stances['Walk']
+  low=stances['Crouch']
+  rest=(low[(len(low)-1)//2]+low[len(low)//2])*.5
+  poses=np.repeat(rest[None],len(walk),0)
+  poses[:,1:13]=rest[1:13]*.56+walk[:,1:13]*.44
+  # Retain the bent stance, recover lost horizontal support travel gradually
+  # along each leg. The pelvis and all item sockets remain in the low pose.
+  for side,ankle in enumerate((6,12)):
+   v=sole[(sole[:,0]*(1-2*side)>0)&(sole[:,1]<.17)]
+   def skin(q):
+    return ((q[:,v[:,12:16].astype(int)]*np.c_[v[:,:3],np.ones(len(v))][None,:,None,None,:]).sum(4)*v[None,:,16:20,None]).sum(2)
+   target=skin(walk)[:,:,2].mean(1)
+   def residual():
+    z=skin(poses)[:,:,2].mean(1)
+    return (target-target.mean())-(z-z.mean())
+   before=residual()
+   poses[:,ankle-3:ankle+1,2,3]+=before[:,None]*[.18,.48,.85,1.05]
+   after=residual()
+   print('Low support',name,side,'peak residual m',abs(before).max(),abs(after).max())
+   assert abs(after).max()<.01 and abs(before).max()<.23
+  for frame in poses:frame[:,1,3]-=floor_y(frame)
+  assert np.isfinite(poses).all() and np.allclose(poses[0],poses[-1])
+  clips.append(string('LowWalk')+pack(len(poses))+poses.tobytes())
  if far:
   reduced=sum(n for n,_ in far)
   assert count==11 and 120<reduced<total*.8

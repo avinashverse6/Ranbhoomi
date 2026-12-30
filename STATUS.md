@@ -306,3 +306,34 @@ ARM frame intervals, real thermal stability, touch response, GPU memory, shader 
 - The offline package has no LAN changes. Local JVM RoomTest using the isolated 27363ee source passed code rejection, host plus three guests, capacity rejection, stale snapshot handling, input and seat reconnect on loopback.
 - [Android emulator interconnection](https://developer.android.com/studio/run/emulator-networking-interconnect) describes shared virtual Wi-Fi on recent emulators. The earlier harness disabled Wi-Fi, assumed eth0 and waited indefinitely for a missing guest during cleanup. Isolated lab 54175de bounds cleanup, checks wlan0, rejects duplicate addresses and removes port redirection. [52689136733](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52689136733) and [52692772304](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52692772304) with explicit WiFiPacketStream at 2b65ce5 both reached FRAME_OK on two emulators and host peer count one. Both failed the distinct-address prerequisite. No verified guest join. Next use an emulator pair confirmed to have separate addresses on one virtual network and inspect emulator version and netsim association before launch. Do not count tunneling as Wi-Fi validation.
 - The prototype is a TCP movement trial with manual address, code, sequenced snapshots and a reconnect ticket. Missing NSD, UDP, interpolation, full match state synchronization, two-phone validation and newer Android permission testing. No deployment.
+
+## Layered locomotion and aim review — 5287ece
+
+### VERIFIED
+
+[891d67d replay](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52694201661) and [5287ece Android regression](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52699464741) passed. Compare [first captures](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52694201661/artifacts/18219711231) to [revised captures](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52699464741/artifacts/18220823992). Both are emulator runs. No change of package ID, signing policy, physics scale or world assets.
+
+- Same-clip leg substitutions used to replace the whole lower pose in a frame. The independent 140 ms fade uses the prior rendered joint transforms. Run python3 layer_check.py after mobile.py. Extracted runtime mixer on both real 80-bone meshes held upper rows unchanged across stationary / walking / running / stop. Largest first-frame fractions of the matrix change at 10/15/30/60 Hz were .802/.464/.143/.039. This does not measure joint angular velocity. In a separate mesh audit, every fourth idle key gave 1.759–1.769 m skinned vertical extent for both LODs. No speculative anatomical stretching. LowWalk median shoe drift 55.93 to 0.67 cm/m vs 442bb6e (35/48 contact pairs), mostly the earlier gait fix.
+- At 960×540 shoulder-aim.png cropped the bow at 36 degrees. Blending to 44 degrees for that held silhouette retains about 45 pixels above it. The head stays visible across shoulder-base, aim, motion and return. Motion nearly touches the top and intersects the translucent HUD. Camera and item framing are incomplete at extreme angles.
+- Final launch, touch aim on/off, movement, stair and indoor routes, mount tests, unmarked jump, optional marker (1.397 m landing error), restart, benchmark export, dual ABI packaging and 60 seeded matches passed. Seven of seven player tile crossings resident, no post-load terrain proxy during measured turn and glide. Cold orchard cut last incomplete 1.024 s. Previous 1,804 s soak applies to d816446 only.
+- Separate isolated Java loopback rerun of the LAN lab rejected an incorrect protocol magic before seat allocation and passed four-seat capacity, stale snapshots and reconnect. No network settings changed. Two-emulator duplicate address blocker persists.
+
+### Six graphics controls and cost
+
+On the frozen Low emulator view unbatched.png vs redraw.png gave 158 → 143 submissions at 127,932 triangles, image MAE 0.000903 normalized, 12.581 → 12.389 Hz. Instancing works with no demonstrated throughput win. High 1280×640 comparisons below use the same camera within each pair. Reproduce from extracted captures with python3 route_cost.py DIRECTORY. Differences include HUD time and cannot establish visual quality alone.
+
+| Setting | Image pair | Mean absolute RGB difference /255 | Hz off → on |
+|---|---|---:|---:|
+| Partial dielectric PBR | dryLand / wetLand | 2.401 | 7.521 → 5.31 |
+| Selected planar reflection | skyWater / mirror | 12.817 | 10.119 → 9.407 |
+| Bloom | skyWater / glow | 2.308 | 10.119 → 4.996 |
+| Depth-aware atmospheric approximation | skyWater / mist | 3.264 | 10.119 → 5.436 |
+| Grading | skyWater / grade | 5.128 | 10.119 → 7.631 |
+
+Combined 4.07 Hz. Keep optional effects disabled by default. Two moving comparisons vs 442bb6e showed 13.074 → 12.952 Hz and 10.228 → 10.230 Hz. Second run gap bins p50/p95/p99 86/200/300 → 90/200/250 ms, rail sampled max PSS 76,314 → 82,552 KiB, chunk p99 998 → 957 ms. First run chunk p99 regressed 827 → 1288 ms. Keep fallback.
+
+The last five one-second windows near each swipe separate motion from the stationary warm-up. Median per-frame object-stage wall time varied 1.379–13.184 ms across the two candidates, static scenery 0.745–1.197 ms, upload 0.007–0.016 ms. The object stage includes driver waits and resolve. Render-thread CPU 1.514–13.362 ms overlaps wall time. Neither the upload path nor HUD explains the bulk of presentation latency. Without GPU timings do not attribute the remainder to any single shader. Next instrument avatar palette updates, object submission and swap independently on hardware.
+
+### NEEDS PHONE TEST / NOT DONE
+
+Physical ARM frame pacing, heat, actual GPU pressure, mixed touch input and prolonged latest-version stability remain unknown. Full anatomy and all-pose clearance, true species-specific trees, fully physical materials, dynamic shadowed volumetrics and LAN integration remain open. No new owner delivery. QA certificate b7c80eb6ec3940a7db2ef065a6a77317ecb7c29b3cc3aeb6ad1fb771d2ef5ecc still mismatches 0.11.0. Disposable emulator rejected the update and retained its preference. No owner data touched.

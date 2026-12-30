@@ -59,3 +59,27 @@ def blanket():
  c=np.clip(c+np.random.default_rng(922).normal(0,5,(256,512,1)),0,255)
  buf=io.BytesIO();Image.fromarray(c.astype('B')).save(buf,'PNG')
  return np.array(v,'<f'),np.array(f,'<I'),buf.getvalue()
+
+def saddle(keys,inv):
+ """Two-link seated pose adjustment. Preserve each authored thigh and shin length."""
+ import gait
+ bind=np.linalg.inv(inv)[:,:3,3]
+ poses=np.frombuffer(b''.join(keys),'<f').reshape(len(keys),80,3,4).copy()
+ for pose in poses:
+  for side,hip in [(1,2),(-1,8)]:
+   def pt(i):return pose[i]@np.r_[bind[i],1.]
+   for root,goal in [(hip,[side*.458,.34,.167]),(hip+2,[side*.485,-.082,.08])]:
+    origin=pt(root)
+    bone=pt(root+2)-origin
+    rotation=gait.align(bone.copy(),np.asarray(goal)-origin)
+    indices=slice(root,hip+5)
+    pose[indices,:,3]=(pose[indices,:,3]-origin)@rotation.T+origin
+    pose[indices,:,:3]=rotation@pose[indices,:,:3]
+    assert abs(np.linalg.norm(pt(root+2)-origin)-np.linalg.norm(bone))<1e-5
+   # Keep boots upright instead of inheriting the spread of both parent bones.
+   foot=hip+4
+   ankle=pt(foot)
+   pose[foot,:,:3]=np.eye(3)
+   pose[foot,:,3]=ankle-bind[foot]
+   assert side*ankle[0]>.46
+ return poses

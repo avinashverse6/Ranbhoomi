@@ -481,6 +481,8 @@ def model(path):
    if human and anim['name'] in ('Crouch','Walk'):
     stances[anim['name']]=np.frombuffer(b''.join(keys),'<f').reshape(frames,count,3,4)
    clips.append(string(anim['name'])+pack(frames)+b''.join(keys))
+   if human and anim['name']=='Seated':
+    clips.append(string('Saddle')+pack(frames)+equine.saddle(keys,inv).tobytes())
    if human and anim['name'] in ('CrescentArc','BellRise','BowDraw','ReedReach'):
     # Secondary performance curves, preserving hand and socket transforms together.
     source=anim['name']

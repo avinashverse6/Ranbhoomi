@@ -32,3 +32,12 @@ for name in ['travel','courier']:
    alignment=np.sum(guide*samples[:,79,:,1],1)/np.linalg.norm(guide,axis=1)
    print(name,cue,len(samples),"max anchor error",drift.max(),"min direction agreement",alignment.min())
    assert drift.max()<.0001 and alignment.min()>.99
+ for side in (-1,1):
+  shoe=body[(body[:,1]<.17)&(side*body[:,0]>0)]
+  def skin(key):
+   matrices=clips[key][:,shoe[:,12:16].astype(int)]
+   return ((matrices*np.c_[shoe[:,:3],np.ones(len(shoe))][None,:,None,None,:]).sum(4)*shoe[None,:,16:20,None]).sum(2)
+  old=skin('Seated');new=skin('Saddle')
+  print(name,'Saddle',side,'minimum signed lateral shoe offset',np.min(old[:,:,0]*side),np.min(new[:,:,0]*side))
+  assert np.isfinite(new).all() and np.min(new[:,:,0]*side)>.394
+  assert np.max(np.abs(new[0]-new[-1]))<.003

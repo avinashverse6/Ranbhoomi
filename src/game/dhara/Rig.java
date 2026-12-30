@@ -189,7 +189,7 @@ final class Rig {
      face=f.camp?-.05f:u.riding?u.yaw:heading;
     }
     if(detailed){
-     String clip=f.camp?"Idle":u.riding?"Seated":u.attack>0?(u.bare?"FreeHands":u.weapon==9?(u.alternate?"Orbit":"Halo"):u.weapon==10?(u.alternate?"Eclipse":"Crest"):u.toss?"Cast":u.alternate?alternate[u.weapon]:action[u.weapon]):u.jump>0||u.settle>0&&!u.low?"JumpLand":u.low&&!moving?"Crouch":!u.bare&&u.weapon==3?"ArcHold":moving?(running[i]?"Run":"Walk"):"Idle";
+     String clip=f.camp?"Idle":u.riding?(u.mount==0?"Saddle":"Seated"):u.attack>0?(u.bare?"FreeHands":u.weapon==9?(u.alternate?"Orbit":"Halo"):u.weapon==10?(u.alternate?"Eclipse":"Crest"):u.toss?"Cast":u.alternate?alternate[u.weapon]:action[u.weapon]):u.jump>0||u.settle>0&&!u.low?"JumpLand":u.low&&!moving?"Crouch":!u.bare&&u.weapon==3?"ArcHold":moving?(running[i]?"Run":"Walk"):"Idle";
      float phase=u.attack>0?u.actionPhase():clip.equals("JumpLand")?u.jumpPhase():moving?stride[i]:clock*.5f;
      float height=y+u.jump+(u.riding?seats[u.mount]-.37f:0);
      if(u.riding)height+=min(1,u.speed*.25f)*(.017f*(float)sin(ridePhase*12.566f));

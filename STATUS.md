@@ -214,3 +214,30 @@ Next isolate head-of-line blocking in the single decoder waiting on two permits 
 ## Optional facade material experiment
 
 Five shared 256-square packed maps, nine levels each. Existing licensed albedo luminance provides estimated normals, cavity and roughness. High surfaces only, same texture unit as fort, no extra draw pass. These are artistic estimates and all five surfaces are dielectric. Compare oldFacade and wetLand using probe 15 with only the facade branch changed. See [glTF material model](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#materials) for linear parameter vs color treatment. No claim of full material coverage.
+
+## Integrated internal checkpoint d7feac6
+
+[Android run 52652118959](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52652118959) passed. Preview artifact 18200708497 contains low-step-{true,false}.png and .txt, four action movies, traversal and loft replays, and the toggle pairs below. The earlier emulator rebooted after the second foot recording. Both packages now start their video fixtures on equally fresh emulator boots. Replay outcome 25 wins, 35 losses, 1783 bot eliminations. No release. Signed APK as installed in emulator 156,844,256 bytes, no claim about total app storage. Original certificate mismatch remains.
+
+### Retain the low walk correction independently
+
+The moving crouch used 44% of ordinary walk while advancing full distance. A 41-frame offline clip preserves crouched upper body, recovers horizontal shoe travel through the lower leg, and normalizes floor contact per frame. No simulation speed change. Both skinned meshes pass loop and support bounds. The paired emulator replay compares the previous blend (oldLow true) with LowWalk. Run feet.py on the two low-step logs. Median horizontal contact drift fell from 55.91 cm/m (65 pairs) to 0.50 (75 pairs) on the scripted straight section. This samples the transformed means of shoe vertices at full clip blend, excluding turns, transitions and airborne poses. The shoulder camera crops the feet. The metric does not prove mesh clearance on stairs. Both stills show the torso and pack. Verify low stance turns and seams before general signoff.
+
+### Six graphics controls, measured separately
+
+API 30 software surface histograms, stationary redraws only. Refer to named PNGs in the artifact. No arithmetic comparison to a phone GPU. Optics and enhanced surfaces remain optional.
+
+| Control | Reference → enabled, Hz | Assessment |
+|---|---|---|
+| Repeated props | redraw 18.059 → instanced 17.987 | Grouping implemented, no reliable throughput win. Not all plants are instanced. |
+| Materials | dryLand 10.146 → oldFacade 9.45 → wetLand 9.38 | Partial. High dielectric surfaces and five new relief maps, 1,747,660 bytes total. Facade response subtle. No measured metal channels. |
+| Planar water | skyWater 15.63 → mirror 14.286 | Static mirrored scene, no actors or cutouts. |
+| Emissive bloom | skyWater → glow 7.668 | Bright pass and blur, expensive on software. |
+| Atmospheric light | skyWater → mist 7.838 | Depth-aware reduced-resolution approximation, no dynamic shadow shafts. |
+| Grading | skyWater → grade 9.719 | Tone and color curve. No LUT. |
+
+Combined 6.246 Hz and forced lower precision fallback 7.664. Keep off by default. [Earlier High comparison](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52644737966) artifact 18198193233 showed oldFacade 8.168 → wetLand 7.868. In that run HDR combined targets used 11,264,000 bytes versus 7,577,600 in the forced fallback. Individual timing differences are not isolated GPU costs.
+
+### Performance gate still open
+
+Matched against 442bb6e, moving histograms in the two latest passing runs went 12.979 → 13.031 and 15.795 → 14.231 Hz. Corresponding p95 gaps 138 → 150 and 142 → 200 ms. Chunk p99 798 → 1233 and 965 → 919 ms, sampled rail max PSS 83,190 → 89,241 and 82,221 → 87,499 KiB. Different runners, no consistent performance gain. Both repeated the zero warm overlap result on the rail. No prefetch cancellation change. Preserve 442bb6e as performance fallback. Next test cold demand burst size and slot occupancy independently of High graphics, retain the gait fix, and assess resident proxy cost on physical hardware when available. Physical frame targets, ARM soak, all-stance contact and vegetation transitions remain open. LAN stays isolated. Signing plan requires approval before a durable install.

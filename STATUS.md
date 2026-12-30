@@ -398,3 +398,45 @@ Physical performance, two-device LAN and same-key upgrade remain unverified or b
 
 ### NEEDS PHONE TEST / NOT DONE
 Validate ARM native block sampling and memory pressure, sustained presentation and thermal behavior. No 30/60 FPS claim. Further compression needs a same-build moving A/B including orchard residency and rock color error review before expansion. No ASTC rollout, full material coverage, universal pose clearance, LAN two-device validation or compatible signing key. No package or owner installation change.
+
+## Consolidated phase audit after 1b18e4a
+
+This section supersedes historical "next" lists above. Keep 002dced (delivered), 442bb6e (earlier timing control) and 1b18e4a (post-revert soak). No package, permissions or signing change in this pass.
+
+| Phase | Implemented or tested | Acceptance limits |
+|---|---|---|
+| 0. Measurement | In-app benchmark and local report, six seeded segments, frame IDs, EGL timestamps when available, separate render callbacks, CPU, geometry and residency counters, optional timer queries, PSS snapshots. | No per-frame OS PSS, physical GPU/thermal trace or guaranteed presentation timestamp availability. SurfaceFlinger histograms are binned. |
+| 1. Streaming | Directional warm neighbors, separate worker decode and transfer contexts, sliced local uploads, memory-trim handling, near instances and distant tree cards. Five 1024 RGBA ETC2/EAC mip chains with raw alternative. | Cache misses and preparation latency remain. No universal occlusion, guaranteed 3 ms whole-frame ceiling, zero-allocation proof or ASTC. No change to resolution. |
+| 2. Graphics | Instancing and surface controls plus four opt-in High effects. New error handling isolates material/reflection setup and lazy-loads only the selected post programs. Broken mist or bloom programs drop that bit. Incomplete targets fall back to the direct scene. | Material coverage limited to selected scans, stone and facades. Terrain roughness is authored. No complete metallic workflow. Reduced static planar scene excludes characters. Eight samples of height-dependent scattering with depth-aware reconstruction lack shadowed shafts. Color curve rather than LUT. Low and Medium skip the post chain. Default Low, manual selection, no new adaptive resolution. |
+| 3. Motion | Skinned avatar, locomotion phase from travel, animated equipment and legs, fixed tick and presentation interpolation, collision-aware shoulder boom, adjustable controls. | The wide pitch experiment remains rejected. No proof of all-pose clearance, fully planted IK on moving slopes or professional motion capture. |
+| 4. Play | Manual jump and steering by default, optional pin guidance, 80 actors, two slots, carried/stowed gear, unarmed and alternate actions, separate armor/shield, minimap hit cue, fort, houses and loft stairs, horses, elephant, chariot, river and boats. | Safe touchdown takes over near ground, including redirection from water. An unsafe coordinate is never an exact spawn promise. Trees are authored species interpretations. |
+| 5. LAN | Separate [lab commit](https://github.com/avinashverse6/Ranbhoomi/commit/7e1505226889f4794ed56ed5f7e1144971be563d) against the earlier network prototype. Three consecutive JVM runs passed host plus three guests on loopback, wrong version and full-room rejection, stale frames, wrapped heading, recovery and reconnect. Remote positions interpolate over 25–85 ms with no extrapolation. | Separate TCP movement trial only. No NSD, UDP snapshots, synced full match or two-phone validation. The earlier identical emulator Wi-Fi addresses remain a blocker. No network code in the offline package. |
+
+### Landing regression
+
+The old nine-site checks missed deep-water pins. On 512 randomized departures (256 manual, 256 guided) the original solver missed six wet pins by over 28 m, up to 238.23 m. Its final steering tick could also add an approach displacement in the same tick (0.428 m total). Coast.java repeats the seed. Water guidance now labels and marks a collision-checked bank found by a bounded radial search. A final approach never adds a second horizontal movement. The host run redirected 16 pins by up to 129 m. Max error **relative to the updated pin** was 24.22 m and max horizontal step 0.40004 m. The bank search is sampled, not a nearest-point guarantee.
+
+### VERIFIED — integrated a3cc440
+
+[CI 52772502642](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52772502642) / [emulator evidence](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52772502642/artifacts/18254952396). Disposable x86_64 AVD only. Android entry, map taps, unassisted landing, stairs, controls, vehicle probes, minimap feedback, lifecycle, restart, 60 seeded full matches (25 wins, 35 losses, 1,784 bot eliminations), 512 additional departures. Pin miss 1.484 m on land, 1.444 m relative to relocated shore marker. 1,803 s soak reported 13 match loads and 12 touchdowns, peak sampled total PSS 83,540 KiB. Observed all four action events. Action logging now checks a sequence counter across simulation steps because a 250 ms catch-up can exhaust the old 220 ms timer. Regression covers that case; the precise cause of the earlier missed log was not proven.
+
+Reviewed shore-air/land, pitch-room-true-move, combined, individual optics and injected fault images, plus samples from action-3, loft and traverse video. failMaterial preserved base rendering, failMist retained mirror + glow + grade (mask 11), failTarget kept the scene without post. No shader failure was suppressed by the tests. Earlier duplicate deletion caused GL errors and fallback during the mist check; fixed before this passing run. Aerial haze, close HUD overlap at extreme angles and stylized assets still limit realism.
+
+| Software surface, same run | Hz | p50 / p95 / p99 gap bins ms | Max sampled rail PSS KiB |
+|---|---:|---|---:|
+| Moving old 442bb6e | 10.626 | 82 / 250 / 250 | 86,439 |
+| Moving integrated | 10.357 | 86 / 200 / 250 | 81,489 |
+| Low stationary ETC2 | 19.334 | 50 / 66 / 98 | — |
+| Low stationary raw | 19.441 | 50 / 62 / 110 | — |
+
+Different runner speeds preclude cross-run comparisons. Turn EGL swap median 61.392 ms includes nested dequeue median 49.522 ms. Chunk request-to-ready p50 / p95 / max 315 / 973 / 1263 ms vs control 368 / 1081 / 1195. These are asynchronous delays, not frame durations. No demonstrated throughput gain. Frame-time targets unmet in software.
+
+Internal QA only. CI verified the signed archive. Independent ZIP CRC and checksum passed, 166,610,136 bytes, SHA-256 05181a4483361056636fecb6687ccdbb08ba6fb9873187a309127026040ec001. ELF class/machine checks confirmed ARM32 1/40, AArch64 2/183 and emulator x86_64 2/62.
+
+### NEEDS PHONE TEST
+
+Physical display cadence and thermal stability, GPU timings, ETC2 image quality, working set and touch latency, ARM execution and actual two-device room behavior remain unverified. No new owner testing requested.
+
+### NOT DONE
+
+No release or compatible upgrade. Disposable 0.11 upgrade rejected with INSTALL_FAILED_UPDATE_INCOMPATIBLE, saved preference intact. The historical runner key is unavailable. No key recovery, app replacement or data deletion on any owner device. Approval for a durable signing strategy is separate. Remaining asset, performance and network limitations are in the phase table above.

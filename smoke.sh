@@ -182,6 +182,14 @@ for version in control Dhara;do
  fi
  # Paired static shop and exterior, identical camera hook on both builds.
  for street in 1 2 3 4 5 6 7 8 9 10 11 12;do
+  # Isolate the street gallery after the stair video on both sides of the pair.
+  if [ "$street" = 5 ];then
+   timeout 12 adb emu kill
+   wait "$avd_pid" || true
+   boot_avd
+   sleep 15
+   adb shell pm path game.dhara | grep package:
+  fi
   for stairAttempt in 1 2; do
   # Hold both exterior views after two simulation seconds. The stair replay stays live.
   freeze=3

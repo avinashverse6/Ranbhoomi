@@ -158,6 +158,7 @@ for version in control Dhara;do
  fi
  # Paired static shop and exterior, identical camera hook on both builds.
  for street in 1 2 3 4 5 6 7 8 9 10 11 12;do
+  for stairAttempt in 1 2; do
   # Hold both exterior views after two simulation seconds. The stair replay stays live.
   freeze=3
   if [ "$street" = 4 ];then freeze=0;fi
@@ -179,12 +180,23 @@ for version in control Dhara;do
    rec=$!
    sleep 1
    adb shell input swipe 105 401 105 260 1950
-   wait "$rec"
+   wait "$rec" || {
+    rc=$?
+    if [ "$rc" != 139 ] || [ "$stairAttempt" != 1 ];then exit "$rc";fi
+    adb logcat -b crash -d | grep -F '>>> screenrecord <<<'
+    adb shell pidof game.dhara
+    adb logcat -d -s Dhara | grep UPSTAIRS
+    adb shell am force-stop game.dhara
+    echo "AVD recorder crashed after stair input. Replay one fresh stair fixture."
+    continue
+   }
    adb pull /sdcard/mill.mp4 out/$version-mill.mp4
    adb logcat -d -s Dhara | grep UPSTAIRS
    adb exec-out screencap -p >out/$version-mill.png
   fi
   adb shell am force-stop game.dhara
+  break
+  done
  done
  if [ "$version" = control ];then adb uninstall game.dhara;else adb shell pm clear game.dhara;fi
 done

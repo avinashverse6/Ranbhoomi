@@ -70,6 +70,21 @@ def build(Model):
    def fin(u,v):
     return side*(3.32+.47*v),.63+v*(2.18-.37*u),2.25+u*2.58+v*(1.48-u*1.27)
    quad(fin(q,0),fin(q+1/6,0),fin(q+1/6,1),fin(q,1),[174,87,48] if j not in (0,5) else [244,201,125])
+ # Layered swept feather bays with scalloped tips beyond the original wing.
+ for side in (-1,1):
+  for index in range(6):
+   u=index/6
+   def plume(s,t):
+    q=u+s/6
+    base=sail(side,2,1,q)
+    length=1.26+1.24*sin(pi*(.11+.89*u))
+    return (base[0]+side*t*length*(1-.08*abs(2*s-1)),
+            base[1]+t*(1.54-1.05*u)+.16*sin(t*pi),
+            base[2]+t*(.9+1.64*u)-.37*t*t)
+   for j in range(4):
+    for k in range(4):
+     quad(*[plume((j+a)/4,(k+b)/4) for a,b in ((0,0),(1,0),(1,1),(0,1))],
+          [215,165,92] if k==3 or j==0 else [39+index*5,92,103])
  flush('fabric_pattern_07_col_1.jpg')
  metal=[244,195,119];edge=[166,108,64]
  for side in (-1,1):
@@ -90,6 +105,12 @@ def build(Model):
  rings([(1.59,1.23,3.29,edge),(1.7,1.3,3.38,metal),(1.83,1.17,3.14,edge),(2.09,.6,2.04,metal),(2.13,.08,1.88,edge)],32,dome)
  for z in (-2.3,0,2.3):
   cable([0,1.93,z],[0,2.47,z],.065,metal)
+ # A fluted roof crown, brass lantern caps and rising split tail arc.
+ rings([(2.02,.74,.74,edge),(2.28,.83,.83,metal),(2.49,.71,.71,edge),(2.84,.35,.35,metal),(3.12,.065,.065,edge)],24,
+  lambda t,i,y,w,d,color:([cos(t)*w*(1+.08*(i%2)),y,sin(t)*d*(1+.08*(i%2))],color))
+ for side in (-1,1):
+  def arc(t):return [side*(.16+1.28*sin(t*pi*.72)),.46+2.94*t*t,4.51+2.35*t]
+  for i in range(10):cable(arc(i/10),arc((i+1)/10),.155-.086*i/10,metal)
  flush('brass_pot_01.jpg')
  rings([(.85,1.26,3.51,[18,38,48]),(1.39,1.15,3.29,[70,110,125]),(1.65,1.07,3.13,[32,63,76])],32,dome)
  shell.mesh(v,rgb,tri);shell.save('Pushpak');init()

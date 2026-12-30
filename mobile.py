@@ -1,5 +1,5 @@
 """Bake skinned poses and interleaved draw buffers from project glTF, never game logic."""
-import apparel,gait,district
+import apparel,gait,district,equine
 import numpy as np,struct,json,io,hashlib,shutil
 from pathlib import Path
 from PIL import Image,ImageFilter
@@ -7,7 +7,7 @@ A=Path('assets');M=Path('out/mobile');M.mkdir(parents=True,exist_ok=True)
 for name in ('basin','placements','Notices.txt'):shutil.copyfile(A/name,M/name)
 with (M/'Notices.txt').open('ab') as n:
  n.write(b'\nPoly Haven CC0 1.0 - clay_roof_tiles_02 and wood_shutter, https://polyhaven.com/license\n')
- n.write(b'\nMicrosoft Rocketbox Adult 07, fitted and repacked\n'+Path('cast/Rocketbox.txt').read_bytes())
+ n.write(b'\nMicrosoft Rocketbox Adult 04, fitted and repacked\n'+Path('cast/Rocketbox.txt').read_bytes())
 def pack(*v):return struct.pack('<'+'I'*len(v),*v)
 def string(s):return pack(len(s))+s.encode('ascii')
 mipped=set()
@@ -220,6 +220,9 @@ def model(path):
     pos[:,[0,2]]*=1+.69*crown[:,None]
     pos[:,1]+=.47*np.maximum(0,pos[:,1]-.116)
     tint[:,:3]*=.9-.24*crown[:,None]
+   if name=='Mare':
+    if mat['name'] in ('Field.Canvas','Field.Ivory','Field.Auburn'):continue
+    pos,normal,tint=equine.fit(pos,normal,tint,mat['name'],idx)
    parts=[pos,uv,tint,normal]
    if count:
     if 'skin' in node:
@@ -248,6 +251,9 @@ def model(path):
     flag=26
     cards[:,:,:,8]=np.arange(len(cards))[:,None,None]/255
    batches.append((kind,flag,tex,v,idx));total+=len(idx)//3
+ if name=='Mare':
+  cloth,faces,dyed=equine.blanket()
+  batches.append((0,0,texture(dyed),cloth,faces));total+=len(faces)//3
  if name=='Aura':
   # Soft additive falloff in a small annulus around the pulse. No screen copy.
   v=np.zeros((48*3,12),'<f');ids=[]
@@ -266,13 +272,11 @@ def model(path):
   batches.append((8,0,texture(buf.getvalue()),v,np.array(ids)))
  if name in ('courier','travel'):
   assert nodes[joints[16]]['name']=='spine02'
-  with np.load('cast/adult.npz') as fitted:
+  with np.load('cast/traveller.npz') as fitted:
    for surface in ('body','head','opacity'):
     v=fitted[surface];indices=fitted[surface+'i']
     assert np.isfinite(v).all() and indices.max()<len(v) and np.allclose(v[:,16:].sum(1),1)
-    # Compact the mismatched neck with a continuous collar-to-jaw blend.
-    v[:,1]-=.046*np.clip((v[:,1]-1.434)/.124,0,1)
-    img=Image.open('cast/m013_'+surface+'.webp')
+    img=Image.open('cast/m006_'+surface+'.webp')
     buf=io.BytesIO();img.save(buf,'PNG')
     batches.append((int(surface=='opacity'),0,texture(buf.getvalue()),v,indices))
     total+=len(indices)//3

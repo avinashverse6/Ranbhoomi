@@ -74,6 +74,21 @@ public class Flight {
   }
   // A single slow renderer callback can consume all 15 ticks, including
   // the event and the entire old 220ms diagnostic feedback timer.
+  for(boolean variant:new boolean[]{false,true}){
+   Match g=fight(b,1.9f,3);Match.Unit archer=g.hero;
+   archer.arrows=3;g.perform(archer,false,variant);
+   float prior=0;boolean swapped=false;
+   for(int tick=0;tick<46;tick++){
+    boolean held=archer.heldArrow();
+    archer.attack-=1f/60;g.contact(archer,1f/60);
+    float phase=archer.actionPhase();
+    assert phase>=prior;prior=phase;
+    if(held&&!archer.heldArrow()){
+     assert archer.inFlight()&&Math.abs(phase*49-32)<1;swapped=true;
+    }
+   }
+   assert swapped;
+  }
   Match stalled=fight(b,1.9f,2);
   Match.Unit actor=stalled.hero;
   stalled.units[1].tx=stalled.units[1].x;stalled.units[1].tz=stalled.units[1].z;

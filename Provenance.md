@@ -234,3 +234,16 @@ crop colliders, increased vegetation slots or screen-space passes.
 Street comparisons 1–3 are Orchards, Ox Road and Mill. View 4 is the live
 loft replay. Views 5–11 show Bastion, Fishers, Quarry, Pass, Watch, Dyers
 Lane and the orchard field. Both builds use the same QA camera script.
+
+### Traveller and field mount
+
+[Microsoft Rocketbox Adult 04](https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_04), Microsoft 2020, MIT. The upstream LICENSE.md matched cast/Rocketbox.txt byte for byte. The same notice is included in mobile Notices.txt. Verified upstream tree blob IDs and SHA-256. Only the clothed mesh, skin weights and matching colour surfaces are used. No Rocketbox animations. Blender 4.3.2 fit via cast/fit04.py with animations disabled, mapped onto existing travel bind landmarks. The three colour textures are 2048 square WebP conversions (Pillow quality 91 method 6). The fitted skin has 8,684 triangles excluding equipment, 1.80 m bind height. Previous Adult 07 preserved. No face morph playback.
+
+```
+04bf2ad65a5a8b8c377b29df1ae2b9c6a97d87376ed647ded0abb4e91d57665d Male_Adult_04_facial.fbx
+8dd7a0a1de383bd295f9f6f42b4ab484b2afa4ab920521a161bd18b18c3aae0f m006_body_color.tga
+e889edd96192a396efec0bf0baed370fdff4a8d3b2efdc3809722eb19cd21941 m006_head_color.tga
+3c5656dbad4872676c9469f6da09690c0e891148394165dda11b265cb2b014c0 m006_opacity_color.tga
+```
+
+equine.py uses the project's Mare skin, not a third-party animal scan. Original rest-shape displacement, coat variation and one continuous woven saddle panel replace overlapping layers. The previous 20-joint rig and three animal clips are retained. New wing panels, roof finial and split tail arc use the existing ferry materials. All are visual assets.

@@ -157,7 +157,7 @@ final class Rig {
      Draw dart=f.add(u.toss?"gear1":"Ash",x,height,z,(float)atan2(u.shotX-u.originX,u.shotZ-u.originZ),1);
      dart.localArrow=i==0&&!u.toss;dart.missile=true;dart.phase=t;
      if(!u.toss&&t>.08f){
-      Draw glint=f.add("Glint",x,height,z,dart.yaw,1);
+      Draw glint=f.add("Glint",x,height,z,dart.yaw,i==0?1+.27f*Match.sinf(t*3.14159f):1);
       glint.missile=true;glint.phase=t;
      }
     }
@@ -187,7 +187,7 @@ final class Rig {
     }
     if(detailed){
      String clip=f.camp?"Idle":u.riding?"Seated":u.attack>0?(u.bare?"FreeHands":u.toss?"Cast":u.alternate?alternate[u.weapon]:action[u.weapon]):u.jump>0||u.settle>0&&!u.low?"JumpLand":u.low&&!moving?"Crouch":!u.bare&&u.weapon==3?"ArcHold":moving?(running[i]?"Run":"Walk"):"Idle";
-     float phase=u.attack>0?min(.998f,1-u.attack/u.span()):clip.equals("JumpLand")?u.jumpPhase():moving?stride[i]:clock*.5f;
+     float phase=u.attack>0?u.actionPhase():clip.equals("JumpLand")?u.jumpPhase():moving?stride[i]:clock*.5f;
      float height=y+u.jump+(u.riding?seats[u.mount]-.37f:0);
      if(u.riding)height+=min(1,u.speed*.25f)*(.017f*(float)sin(ridePhase*12.566f));
      if(i==0&&equip>0&&u.attack==0&&!u.riding&&u.jump==0&&u.settle==0&&!u.low){
@@ -287,14 +287,14 @@ final class Rig {
    f.fov=field-(field-36-8*(tallFocus+wideFocus)-12*longFocus)*zoom;
    y+=.11f*tallFocus*zoom;
    if(!h.riding)y-=(g.comparison?.47f:-.025f)*(1-zoom);
-   float shoulder=h.riding?.46f:g.comparison?.46f+.20f*(1-zoom):.40f+.12f*(1-zoom);
+   float shoulder=h.riding?(h.mount==0?.79f:.46f):g.comparison?.46f+.20f*(1-zoom):.40f+.12f*(1-zoom);
    // Don't pump the camera between consecutive animations. Keep the
    // equipped silhouette clear of the backpack, then ease to the idle view.
    linger=h.attack>0?.38f:max(0,linger-dt);
    float space=h.riding?0:!h.bare&&(h.weapon==3||h.weapon==1&&!g.comparison)?1:linger>0?.80f:0;
    actionRoom+=(space-actionRoom)*(1-(float)exp(-dt*(space>actionRoom?8:4)));
    if(!g.comparison)shoulder+=.195f*actionRoom*(1-zoom);
-   float dx=f.dx,dz=f.dz,length=h.riding?6.8f-zoom*1.9f:g.comparison?2.87f-zoom*.92f:1.58f+.48f*actionRoom-zoom*.17f+longFocus*(.19f+.19f*zoom);
+   float dx=f.dx,dz=f.dz,length=h.riding?(h.mount==0?4.7f:6.8f)-zoom*1.9f:g.comparison?2.87f-zoom*.92f:1.58f+.48f*actionRoom-zoom*.17f+longFocus*(.19f+.25f*zoom);
    // Bound the projected shoulder offset as the aim FOV narrows.
    // At 36 degrees the old fixed offset pushed the torso toward the HUD.
    if(!g.comparison&&!h.riding)

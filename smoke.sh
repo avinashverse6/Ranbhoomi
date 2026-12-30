@@ -692,6 +692,11 @@ for ride in 0 1 2 3;do
  await_event MOVE_OK
  if [ "$ride" = 0 ];then await_event 'FOLEY_STREAM 7';await_event 'FOLEY_STREAM 1';fi
  adb exec-out screencap -p >out/ride-$ride.png
+ if [ "$ride" = 0 ];then
+  adb shell input swipe 305 220 845 220 800
+  sleep 1
+  adb exec-out screencap -p >out/mare-side.png
+ fi
 done
 
 # Optional sustained normal entry on our disposable emulator. No profiling intent,

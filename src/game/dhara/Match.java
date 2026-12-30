@@ -10,6 +10,7 @@ final class Match {
  static final String[] names={"Crescent","Thorn","Gada","Reed bow","Remedy","Vest","Quiver","Suncrest","Ward"};
  static final float[] reach={2.8f,4.1f,2.6f,78};
  static final float[] cooldown={.48f,.81f,1.02f,1.08f};
+ static final float BOW_CONTACT=.70f;
  static final float[] duration={.46f,.68f,.86f,.78f};
  static final float[] power={26,36,48,34};
  static final class Unit {
@@ -35,6 +36,14 @@ final class Match {
   void cancel(){pending=null;alternate=toss=false;attack=event=0;}
   float travelWindow(){return toss?.39f:.27f;}
   boolean inFlight(){return !bare&&(toss||weapon==3)&&event>0&&event<=travelWindow();}
+  // Key 32 is the last extended silhouette in both 50-key clips.
+  // Match the visual release to the same event that exchanges held/loose art.
+  float actionPhase(){
+   float t=min(.998f,max(0,1-attack/span()));
+   if(bare||weapon!=3)return t;
+   float handoff=(BOW_CONTACT-travelWindow())/span(),peak=32f/49;
+   return t<handoff?t*peak/handoff:peak+(t-handoff)*(1-peak)/(1-handoff);
+  }
   boolean heldArrow(){return !bare&&weapon==3&&attack>0&&event>travelWindow();}
   float span(){return bare?.52f:toss?.96f:duration[weapon];}
   float recovery(){return bare?.61f:toss?1.46f:cooldown[weapon];}
@@ -395,7 +404,7 @@ final class Match {
    victim=u;best=d;
   }
   a.delay=a.recovery()*(a==hero?1:veteran?1.25f:1.45f);a.attack=a.span();
-  a.event=toss?.73f:id==3?.70f:id==2?.54f:id==1?.33f:.19f;
+  a.event=toss?.73f:id==3?BOW_CONTACT:id==2?.54f:id==1?.33f:.19f;
   if(a!=hero&&id==3&&rng.nextFloat()<.38f)victim=null;
   a.shotX=victim==null?a.x+dx*best:victim.x;a.shotZ=victim==null?a.z+dz*best:victim.z;
   a.pending=victim;

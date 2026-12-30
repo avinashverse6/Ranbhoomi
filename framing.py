@@ -35,7 +35,7 @@ for model in ('travel','courier'):
                 room=1 if flag in (2,4) else .8
                 focus=aim*int(flag==4)
                 tan=np.tan(np.radians((53-17*aim+8*focus+aim*(12 if flag==2 else 8 if flag==3 else 0))/2))
-                dist=1.58+.48*room-.17*aim+(.19+.19*aim if flag==2 else 0)
+                dist=1.58+.48*room-.17*aim+(.19+.25*aim if flag==2 else 0)
                 if experiment:dist+=.8*max(0,(.264-pitch)/.504,(pitch-.264)/.596)
                 offset=min(.4+(.12+.195*room)*(1-aim),dist*tan*(.68+.075*room))
                 y=xyz[:,:,1]-1.4-.025*(1-aim)-.11*focus

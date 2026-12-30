@@ -118,6 +118,7 @@ def pack_cell(part):
 # Resident continuity mesh. All surviving faces retain their original atlas.
 shells=[]
 facades=set()
+finishBias={}
 def shell(tile,material,k,tex,v,idx):
  if (material=='Architecture' and k==0) or (material=='FortFace' and k==9):
   faces=idx.reshape(-1,3)
@@ -222,6 +223,9 @@ def model(path):
    if name.isdigit() and mat.get("name")=="Architecture":facades.add(tex)
    # Dielectric rock, gate, boat timbers, crate, table, barrel and pottery.
    if name in ('prop0','prop2','prop5','prop6','prop7','prop9','Skiff') and kind==0 and tex!=white:facades.add(tex)
+   if tex in facades and name in ('prop0','prop2','prop5','prop6','prop7','prop9','Skiff'):
+    # Artistic matte stone, waxed timber and glazed ceramic. Linear perceptual roughness.
+    finishBias[tex]={'prop0':.04,'prop2':-.09,'prop5':-.04,'prop6':-.06,'prop7':-.21,'prop9':.13,'Skiff':-.035}[name]
    if name.isdigit():shell(name,mat.get("name"),kind,tex,v,idx)
    batches.append((kind,flag,tex,v,idx));total+=len(idx)//3
  if name=='Aura':
@@ -579,7 +583,7 @@ for key in sorted(facades):
  x=(np.roll(h,1,1)-np.roll(h,-1,1))*.68
  y=(np.roll(h,1,0)-np.roll(h,-1,0))*.68
  scale=np.sqrt(1+x*x+y*y)
- data=np.stack([.5+.5*x/scale,.5+.5*y/scale,np.clip(.965+band*.65,.69,1),np.clip(.79+abs(band)*.42-.17*h,.55,.97)],axis=2)
+ data=np.stack([.5+.5*x/scale,.5+.5*y/scale,np.clip(.965+band*.65,.69,1),np.clip(.79+finishBias.get(key,0)+abs(band)*.42-.17*h,.38,.97)],axis=2)
  levels=Image.fromarray(np.rint(data*255).astype('B')).split()
  with (M/('relief-'+key)).open('wb') as out:
   out.write(pack(256,256))

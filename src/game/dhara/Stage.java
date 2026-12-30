@@ -604,7 +604,10 @@ final class Stage implements GLSurfaceView.Renderer {
     }
    }
   }
-  pose.flip();glBindBuffer(GL_UNIFORM_BUFFER,palette);glBufferSubData(GL_UNIFORM_BUFFER,0,stride*4,pose);
+  pose.flip();
+  long uploadStart=app.profile?System.nanoTime():0;
+  glBindBuffer(GL_UNIFORM_BUFFER,palette);glBufferSubData(GL_UNIFORM_BUFFER,0,stride*4,pose);
+  if(app.profile){paletteNs+=System.nanoTime()-uploadStart;paletteCount++;}
  }
  // Test the positive support vertex against each world-space clip plane.
  final float[] planes=new float[24];
@@ -646,6 +649,7 @@ final class Stage implements GLSurfaceView.Renderer {
  boolean hidden(Rig.Draw d){
   if(d.missile||d.index==0||d.name.equals("shade"))return false;
   float pad=(d.name.startsWith("Park")||d.clip!=null&&d.index<0)?9:d.name.equals("Pushpak")||d.name.equals("Silk")?32:4;
+  if(d.name.equals("prop18"))pad=5.7f;else if(d.name.equals("prop10"))pad=4.4f;
   pad*=Math.max(1,d.scale);
   dynamicBounds[0]=d.x-pad;dynamicBounds[1]=d.y-pad;dynamicBounds[2]=-d.z-pad;
   dynamicBounds[3]=d.x+pad;dynamicBounds[4]=d.y+pad;dynamicBounds[5]=-d.z+pad;
@@ -676,7 +680,11 @@ final class Stage implements GLSurfaceView.Renderer {
     float pulse=(float)Math.sin(d.flash*Math.PI)*d.recoil;
     Matrix.rotateM(model,0,-10*pulse,1,0,.3f);
    }
-   if(heroPass!=2&&m.bones!=0&&!(app.profile&&app.probe==7))animate(m,d);
+   if(heroPass!=2&&m.bones!=0&&!(app.profile&&app.probe==7)){
+    long before=app.profile?System.nanoTime():0;
+    animate(m,d);
+    if(app.profile)animationNs+=System.nanoTime()-before;
+   }
    if(d.index==0&&m.bones==80&&heroPass!=2){rackPose();if(d.heldArrow)rememberArrow();}
   }
   int firstPart=m.boundaries==null?0:m.boundaries[gapTile];
@@ -736,6 +744,7 @@ final class Stage implements GLSurfaceView.Renderer {
    if(p.kind==3||p.kind==6||p.kind==5){glDepthMask(true);glDisable(GL_BLEND);}
   }
  }
+ long paletteNs,animationNs,issueNs,issueCpu,resolveNs;int paletteCount;
  long streamNs,landNs,staticNs,actorsNs,cpuNs,bytes,batches,faces,textureBytes;
  volatile long hudUs,rigUs;
  int copies=1,saved,farCount;
@@ -964,6 +973,7 @@ final class Stage implements GLSurfaceView.Renderer {
   }
   if(cacheValid){glBindVertexArray(0);restore();}
   long objects=app.profile?System.nanoTime():0;
+  long issueStart=app.profile?android.os.Debug.threadCpuTimeNanos():0;
   Arrays.fill(groupedAt,0,f.count,false);
   if(early>=0){
    Rig.Draw person=f.list[early];
@@ -989,7 +999,11 @@ final class Stage implements GLSurfaceView.Renderer {
    if(m!=null){shown+=copies;draw(m,d,false);}
    copies=1;
   }
-  copies=1;glBindVertexArray(0);if(composite)optics.resolve();
+  copies=1;glBindVertexArray(0);
+  long issued=app.profile?System.nanoTime():0;
+  if(app.profile){issueNs+=issued-objects;issueCpu+=android.os.Debug.threadCpuTimeNanos()-issueStart;}
+  if(composite)optics.resolve();
+  if(app.profile)resolveNs+=System.nanoTime()-issued;
   if(app.profile){
    staticNs+=objects-scenery;actorsNs+=System.nanoTime()-objects;
    cpuNs+=android.os.Debug.threadCpuTimeNanos()-cpu;batches+=draws;faces+=triangles;
@@ -1005,6 +1019,7 @@ final class Stage implements GLSurfaceView.Renderer {
    }
   }
   if(stamp==0){
+   paletteNs=animationNs=issueNs=issueCpu=resolveNs=paletteCount=0;
    stamp=start;submitNs=staticNs=landNs=actorsNs=cpuNs=streamNs=bytes=textureBytes=batches=faces=rigUs=hudUs=0;
   }
   else if(++frames>0&&start-stamp>=1000000000L){
@@ -1012,6 +1027,8 @@ final class Stage implements GLSurfaceView.Renderer {
    if(app.profile)Log.i("Dhara","SAMPLE drawHz="+fps+" renderUsAvg="+submitNs/1000/Math.max(1,frames)+" batches="+draws+" tris="+triangles+" peakUploadUs="+peak/1000+" simulationUs="+simMicros+" textures="+images.size()+" reuse="+cacheValid);
    if(app.profile){
     long us=frames*1000L;
+    Log.i("Dhara","SUBMIT tid="+android.os.Process.myTid()+" frames="+frames+" issueWall="+issueNs/us+" issueCpu="+issueCpu/us+" palette="+paletteNs/us+" paletteCount="+paletteCount+" pose="+(animationNs-paletteNs)/us+" resolve="+resolveNs/us);
+    paletteNs=animationNs=issueNs=issueCpu=resolveNs=paletteCount=0;
     Log.i("Dhara","COST frames="+frames+" glCpuUs="+cpuNs/us+" sceneryUs="+staticNs/us+" terrainSubsetUs="+landNs/us+" objectsUs="+actorsNs/us+" uploadUs="+streamNs/us+" texBytes="+textureBytes+" totalBytes="+bytes+" draws="+batches/frames+" tris="+faces/frames+" rigUsTotal="+rigUs+" hudUsTotal="+hudUs+" savedCalls="+saved+" farDraws="+farCount+" warmCells="+extraCells+" warmBytes="+speculative+" partialRegionFrames="+missingFrames+" coverFrames="+survey.frames+" nearCover="+survey.close+" coverCells="+survey.submitted+" fadeDraws="+fading+" proxyCalls="+proxyCalls+" proxyFaces="+proxyFaces+" skipped="+proxySkipped);fading=proxyCalls=proxyFaces=proxySkipped=0;missingFrames=survey.frames=survey.close=survey.submitted=0;
     saved=farCount=0;
     staticNs=landNs=actorsNs=cpuNs=streamNs=bytes=textureBytes=batches=faces=rigUs=hudUs=0;

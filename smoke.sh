@@ -100,12 +100,20 @@ for version in control Dhara;do
  grep SAMPLE out/$version-trees.txt | tail -6
  adb exec-out screencap -p >out/$version-orchard.png
  python3 frames.py out/$version-orchard.txt
+ if [ "$version" = Dhara ];then
+  # Trace only the added turn, outside the paired performance window.
+  timeout 8 adb shell atrace --async_start -b 8192 gfx view >/dev/null || true
+ fi
  # Keep diagnostic turns outside the measured straight traversal.
  adb shell input swipe 650 265 355 265 1250
  adb shell input swipe 105 401 105 265 5500
  adb shell input swipe 355 265 650 265 1250
  sleep 1
  adb logcat -d --pid="$(adb shell pidof game.dhara | tr -d '\r')" -s Dhara >out/$version-turn.txt
+ if [ "$version" = Dhara ];then
+  timeout 15 adb shell atrace --async_stop gfx view | python3 swap_trace.py out/$version-turn.txt >out/swap.txt
+  cat out/swap.txt
+ fi
  adb exec-out screencap -p >out/$version-turn.png
  echo "Post-route memory $version"
  adb shell dumpsys meminfo game.dhara | grep TOTAL || true
@@ -545,6 +553,17 @@ for item in 1 2 3 0;do
   sleep 1
   adb exec-out screencap -p >out/shoulder-return.png
  fi
+done
+for family in 10 17 18;do
+ adb shell am force-stop game.dhara
+ adb logcat -c
+ adb shell am start -W -n game.dhara/.Main --ez profile true --ei grove "$family" --ei probe 3
+ await_event FRAME_OK
+ adb shell input tap 756 418
+ await_event "GROVE_VIEW $family"
+ await_event 'PAGE 2'
+ sleep 4
+ adb exec-out screencap -p >out/grove-$family.png
 done
 for ride in 0 1 2 3;do
  adb shell am force-stop game.dhara

@@ -97,6 +97,22 @@ final class Hud extends View {
   if(app.profile&&(app.probe==16||app.probe==17)){
    match.hero.x=-97;match.hero.z=-92;match.yaw=1.57f;match.pitch=.27f;
   }
+  // Test-only sightlines through existing open terrain. No prop injection.
+  if(app.profile&&app.getIntent().hasExtra("grove")){
+   int family=app.getIntent().getIntExtra("grove",10);
+   java.nio.ByteBuffer data=java.nio.ByteBuffer.wrap(app.bytes("placements")).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+   while(data.hasRemaining()){
+    int kind=data.get()&255;float x=data.getFloat(),y=data.getFloat(),z=data.getFloat();
+    data.getFloat();float size=data.getFloat();
+    if(kind!=family||size<1.35f||size>1.9f||y<3||Math.abs(x)>660||Math.abs(z)>660)continue;
+    boolean clear=true;
+    for(int i=1;i<=15;i++)
+     if(match.b.blocked(x,z-i,.48f)||Math.abs(match.b.floor(x,z-i)-y)>1.1f)clear=false;
+    if(!clear)continue;
+    match.hero.x=x;match.hero.z=z-11;match.yaw=0;match.pitch=-.185f;
+    android.util.Log.i("Dhara","GROVE_VIEW "+family);break;
+   }
+  }
   if(app.profile&&app.getIntent().getBooleanExtra("target",false)){
    Match.Unit target=match.units[1];
    target.x=target.tx=match.hero.x;target.z=target.tz=match.hero.z+1.9f;
@@ -465,6 +481,12 @@ final class Hud extends View {
   boolean danger=h.dist(g.cx,g.cz)>g.radius;
   float px=g.marked&&!danger?g.markX:g.cx,pz=g.marked&&!danger?g.markZ:g.cz;
   float angle=(float)atan2(px-h.x,pz-h.z)-g.yaw;
+  // Stable right-hand dock leaves the upper silhouette clear through swaps.
+  // At narrower aspect ratios use a compact header beside the two menu keys.
+  canvas.save();
+  float compact=W>=900?.88f:.78f;
+  canvas.translate(W-189-144*compact-C*compact,0);
+  canvas.scale(compact,1);
   box(C-144,12,288,62,0xbb0a161f);
   box(C-144,12,3,62,danger?RED:MINT);
   label(g.alive+" ALIVE",C-88,30,17,PAPER);
@@ -473,11 +495,13 @@ final class Hud extends View {
   line(C-40,22,C-40,39,1,0x66ffffff);line(C+50,22,C+50,39,1,0x66ffffff);
   if(!danger&&(!g.marked||h.dist(px,pz)<3))label((g.marked?"Marker reached":"Inside refuge")+"   /   Radius "+(int)g.radius+"m",C,57,14,MINT);
   else label((danger?"OUTSIDE":g.marked?"Marker":"Refuge")+"   "+(cos(angle)>.94?"Ahead":sin(angle)>0?"Right":"Left")+" "+(int)h.dist(px,pz)+"m   R "+(int)g.radius,C,57,14,danger?RED:MINT);
-  if(stats){box(12,142,100,29,INK);label(fps+" draws/s",62,156,14,MINT);}
+
   int leftTime=(int)ceil(max(0,(g.time<45?45:g.time<245?245:325)-g.time));
   String phase=g.time<45?"Gather":g.time<245?"Closing":g.time<325?"Final circle":"Refuge closed";
   box(C-110,79,220,26,INK);
   label(phase+(leftTime>0?"   "+leftTime/60+":"+(leftTime%60<10?"0":"")+leftTime%60:""),C,92,15,danger?RED:GOLD);
+  canvas.restore();
+  if(stats){box(12,142,100,29,INK);label(fps+" draws/s",62,156,14,MINT);}
   box(C-131,435,262,41,0xe3091820);
   label("HP "+(int)ceil(h.hp)+"     STA "+(int)ceil(h.energy)+(h.vest?"    VEST":"")+(h.shield>0?"    ◇ "+(int)ceil(h.shield):""),C,446,15,PAPER);
   box(C-124,457,2.48f*h.hp,8,h.hp<30?RED:MINT);box(C-124,468,2.48f*h.energy,5,GOLD);

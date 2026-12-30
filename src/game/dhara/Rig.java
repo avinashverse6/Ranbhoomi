@@ -61,7 +61,7 @@ final class Rig {
   long last;Match old;
   final Districts districts;
   Motion(Main app){districts=new Districts(app.bytes("placements"));}
-  float actionRoom,linger,tallFocus;
+  float actionRoom,linger,tallFocus,longFocus,wideFocus;
   void capture(Rig f,Match g,Hud hud,long now){
    float dt=min(.15f,(now-last)*1e-9f);last=now;
    Match.Unit h=g.hero;
@@ -74,7 +74,7 @@ final class Rig {
    f.velocityZ=g.flight==1?cruise*Match.cosf(g.routeYaw):g.flight==2?g.glideZ:h.vz;
    f.tile=Districts.cell(h.x,h.z);
    f.dx=Match.sinf(g.yaw);f.dz=Match.cosf(g.yaw);
-   if(g!=old){actionRoom=linger=tallFocus=0;java.util.Arrays.fill(tracked,false);java.util.Arrays.fill(stride,0);java.util.Arrays.fill(running,false);java.util.Arrays.fill(far,false);java.util.Arrays.fill(near,false);old=g;lastTravel=0;ground=g.b.floor(h.x,h.z);arm=1;heading=g.yaw;zoom=clock=ridePhase=equip=0;item=h.weapon;}
+   if(g!=old){actionRoom=linger=tallFocus=longFocus=wideFocus=0;java.util.Arrays.fill(tracked,false);java.util.Arrays.fill(stride,0);java.util.Arrays.fill(running,false);java.util.Arrays.fill(far,false);java.util.Arrays.fill(near,false);old=g;lastTravel=0;ground=g.b.floor(h.x,h.z);arm=1;heading=g.yaw;zoom=clock=ridePhase=equip=0;item=h.weapon;}
    if(hud.page==Hud.PLAY||f.camp)clock+=dt;
    if(item!=(h.bare?-1:h.weapon)){item=h.bare?-1:h.weapon;equip=.52f;}
    if(hud.page==Hud.PLAY){equip=max(0,equip-dt);if(h.riding)ridePhase+=dt*(h.speed>.2f?min(1.65f,h.speed*.16f):.45f);}
@@ -143,7 +143,12 @@ final class Rig {
     float face=u.yaw;
     if(i==0){
      if(!g.aim&&moving&&u.attack==0)face=(float)atan2(u.vx,u.vz);
-     heading+=(float)atan2(sin(face-heading),cos(face-heading))*(1-(float)exp(-dt*(u.attack>0?30:15)));
+     // Use the shortest arc. Bound abrupt about-faces at sparse render cadence
+     // without changing collision or the reticle direction.
+     float turn=(float)atan2(sin(face-heading),cos(face-heading));
+     float step=turn*(1-(float)exp(-dt*(u.attack>0?30:15)));
+     float limit=(u.attack>0||g.aim?29f:11f)*dt;
+     heading+=max(-limit,min(limit,step));
      face=f.camp?-.05f:u.riding?u.yaw:heading;
     }
     if(detailed){
@@ -240,17 +245,22 @@ final class Rig {
    // Tall held silhouettes need more headroom during zoom. Blend across swaps
    // without changing reticle direction or the collision volume.
    boolean tall=!g.comparison&&!h.riding&&!h.bare&&h.weapon==3;
-   tallFocus+=((tall?1:0)-tallFocus)*(1-(float)exp(-dt*12));
-   f.fov=field-(field-36-8*tallFocus)*zoom;
+   boolean equipped=!g.comparison&&!h.riding&&!h.bare;
+   float blend=1-(float)exp(-dt*12);
+   tallFocus+=((tall?1:0)-tallFocus)*blend;
+   longFocus+=((equipped&&h.weapon==1?1:0)-longFocus)*blend;
+   wideFocus+=((equipped&&h.weapon==2?1:0)-wideFocus)*blend;
+   f.fov=field-(field-36-8*(tallFocus+wideFocus)-12*longFocus)*zoom;
+   y+=.11f*tallFocus*zoom;
    if(!h.riding)y-=(g.comparison?.47f:-.025f)*(1-zoom);
    float shoulder=h.riding?.46f:g.comparison?.46f+.20f*(1-zoom):.40f+.12f*(1-zoom);
    // Don't pump the camera between consecutive animations. Keep the
    // equipped silhouette clear of the backpack, then ease to the idle view.
    linger=h.attack>0?.38f:max(0,linger-dt);
-   float space=h.riding?0:!h.bare&&h.weapon==3?1:linger>0?.80f:0;
+   float space=h.riding?0:!h.bare&&(h.weapon==3||h.weapon==1&&!g.comparison)?1:linger>0?.80f:0;
    actionRoom+=(space-actionRoom)*(1-(float)exp(-dt*(space>actionRoom?8:4)));
    if(!g.comparison)shoulder+=.195f*actionRoom*(1-zoom);
-   float dx=f.dx,dz=f.dz,length=h.riding?6.8f-zoom*1.9f:g.comparison?2.87f-zoom*.92f:1.58f+.48f*actionRoom-zoom*.17f;
+   float dx=f.dx,dz=f.dz,length=h.riding?6.8f-zoom*1.9f:g.comparison?2.87f-zoom*.92f:1.58f+.48f*actionRoom-zoom*.17f+longFocus*(.19f+.19f*zoom);
    // Bound the projected shoulder offset as the aim FOV narrows.
    // At 36 degrees the old fixed offset pushed the torso toward the HUD.
    if(!g.comparison&&!h.riding)

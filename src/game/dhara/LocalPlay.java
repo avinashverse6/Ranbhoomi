@@ -60,7 +60,7 @@ final class LocalPlay {
    while(g.accum>=1f/60&&g.time<90){g.tick(1f/60);g.accum-=1f/60;}
    room.publish(g);
   }else{
-   room.input=new Room.Input(g.moveX,g.moveZ,g.yaw);room.apply(g);
+   room.input=new Room.Input(g.moveX,g.moveZ,g.yaw);room.display(g,dt,System.nanoTime());
    if(!moved&&g.hero.speed>.2f){moved=true;Log.i("Dhara","MOVE_CONFIRMED rttMs="+room.rtt);}
   }
   if(!logged&&room.sequence>1){logged=true;Log.i("Dhara","LOCAL_PLAY units="+g.units.length);}

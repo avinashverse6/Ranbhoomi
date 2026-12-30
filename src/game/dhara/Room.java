@@ -131,13 +131,14 @@ class Room implements AutoCloseable {
   status="Disconnected";
  }
  static boolean valid(byte[] data){
+  if(data==null||data.length!=SIZE||(data[1]&255)>80)return false;
   ByteBuffer b=ByteBuffer.wrap(data);
   if(b.get()!=1)return false;
   b.position(8);float time=b.getFloat();if(!(time>=0&&time<=360))return false;
   for(int i=0;i<80;i++){
    if(!(Math.abs(b.getFloat())<=1100&&Math.abs(b.getFloat())<=1100&&Math.abs(b.getFloat())<10000))return false;
    if((b.get()&255)>100||(b.get()&255)>3)return false;
-   b.position(b.position()+6);
+   if(Math.abs((int)b.getShort())>550||Math.abs((int)b.getShort())>4000||Math.abs((int)b.getShort())>300)return false;
   }
   return true;
  }
@@ -149,15 +150,43 @@ class Room implements AutoCloseable {
    .putShort((short)(u.level*100)).putShort((short)(u.speed*100)).putShort((short)(u.attack*100));
   latest=b.array();
  }
- boolean apply(Match g){
-  byte[] bytes=incoming.getAndSet(null);if(bytes==null)return false;
+ // Guest only. Immediate first sample and reconnection, then a bounded
+ // presentation interval. No collision or simulation is run on predicted data.
+ final float[] target=new float[80*4];
+ float remaining;
+ long lastArrival;
+ void display(Match g,float dt,long now){
+  if(remaining>0){
+   float step=Math.min(remaining,Math.max(0,dt)),t=step/remaining;
+   for(int i=0;i<80;i++){
+    Match.Unit u=g.units[i];int j=i*4;
+    u.x+=(target[j]-u.x)*t;u.z+=(target[j+1]-u.z)*t;
+    u.level+=(target[j+2]-u.level)*t;u.yaw+=(target[j+3]-u.yaw)*t;
+   }
+   remaining-=step;
+  }
+  apply(g,now);
+ }
+ boolean apply(Match g){return apply(g,System.nanoTime());}
+ boolean apply(Match g,long now){
+  byte[] bytes=incoming.getAndSet(null);if(!valid(bytes))return false;
   ByteBuffer b=ByteBuffer.wrap(bytes);int seq=b.getInt(4);if(seq<=sequence)return false;
+  long delta=now-lastArrival;
+  remaining=sequence!=0&&delta>0&&delta<200000000L?Math.min(.085f,Math.max(.025f,delta*1e-9f)):0;
+  lastArrival=now;
   sequence=seq;g.alive=bytes[1]&255;b.position(8);g.time=b.getFloat();
   g.radius=g.time<45?1600:g.time<245?1600-(g.time-45)*7.2f:Math.max(0,160-(g.time-245)*2);
   for(int i=0;i<80;i++){
-   Match.Unit u=g.units[i==slot?0:i==0?slot:i];
-   u.x=b.getFloat();u.z=b.getFloat();u.yaw=b.getFloat();u.hp=b.get()&255;u.weapon=b.get();
-   u.level=b.getShort()*.01f;u.speed=b.getShort()*.01f;u.attack=b.getShort()*.01f;
+   int index=i==slot?0:i==0?slot:i,j=index*4;
+   Match.Unit u=g.units[index];
+   float x=b.getFloat(),z=b.getFloat(),yaw=b.getFloat();u.hp=b.get()&255;u.weapon=b.get();
+   float level=b.getShort()*.01f;u.speed=b.getShort()*.01f;u.attack=b.getShort()*.01f;
+   if(remaining==0||u.hp<=0||u.dist(x,z)>1.25f||Math.abs(u.level-level)>.55f||
+      g.b.blocked((u.x+x)*.5f,(u.z+z)*.5f,.28f)){
+    u.x=x;u.z=z;u.level=level;u.yaw=yaw;
+   }
+   target[j]=x;target[j+1]=z;target[j+2]=level;
+   target[j+3]=u.yaw+(float)Math.IEEEremainder(yaw-u.yaw,2*Math.PI);
   }
   return true;
  }

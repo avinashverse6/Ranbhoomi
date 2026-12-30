@@ -554,6 +554,38 @@ for item in 1 2 3 0;do
   adb exec-out screencap -p >out/shoulder-return.png
  fi
 done
+# Paired on one disposable emulator with identical graphics and assets.
+for legacy in true false; do
+ for scene in room bow; do
+  opts="--ei preview 3 --ez target true"
+  if [ "$scene" = room ]; then opts="--ez merchant true --ei ward 4"; fi
+  adb shell am force-stop game.dhara
+  adb logcat -c
+  timeout 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ez legacyPitch "$legacy" --ei tier 1 $opts
+  await_event FRAME_OK
+  adb shell input tap 756 418
+  await_event 'PAGE 2'
+  sleep 3
+  prefix=out/pitch-$scene-$legacy
+  adb exec-out screencap -p >"$prefix-base.png"
+  adb shell input swipe 624 330 624 88 650
+  sleep 1
+  adb exec-out screencap -p >"$prefix-up.png"
+  adb shell input tap 881 246
+  await_event 'AIM_VIEW true'
+  adb shell input swipe 624 90 624 478 620
+  adb exec-out screencap -p >"$prefix-mid.png"
+  adb shell input swipe 624 90 624 478 620
+  sleep 1
+  adb exec-out screencap -p >"$prefix-down.png"
+  adb shell input tap 881 246
+  adb shell input swipe 624 340 624 170 620
+  adb shell input swipe 105 401 105 260 1950
+  adb exec-out screencap -p >"$prefix-move.png"
+  adb logcat -d -s Dhara >"$prefix.txt"
+  adb shell pidof game.dhara
+ done
+done
 for family in 10 17 18;do
  adb shell am force-stop game.dhara
  adb logcat -c

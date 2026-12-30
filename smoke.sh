@@ -520,6 +520,50 @@ for ride in 0 1 2 3;do
  adb exec-out screencap -p >out/ride-$ride.png
 done
 
+# Optional sustained normal entry on our disposable emulator. No profiling intent,
+# no data clear or restart of the app during the timed interval.
+if [ "${LONG_CHECK:-false}" = true ];then
+ adb shell am force-stop game.dhara
+ timeout 12 adb emu kill
+ wait "$avd_pid" || true
+ boot_avd
+ sleep 15
+ adb logcat -c
+ adb shell am start -W -n game.dhara/.Main
+ await_event FRAME_OK
+ sleep 2
+ live=$(adb shell pidof game.dhara | tr -d '\r')
+ test -n "$live"
+ adb shell input tap 756 418
+ await_event 'PAGE 2'
+ since=$SECONDS
+ sample=0
+ while [ $((SECONDS-since)) -lt 1800 ];do
+  test "$(timeout 10 adb shell pidof game.dhara | tr -d '\r')" = "$live"
+  page=$(adb logcat -d -s Dhara | awk '/PAGE [0-9]/{p=$NF} END{print p}' | tr -d '\r')
+  case "$page" in
+   6) adb shell input tap 480 269 ;;
+   2) timeout 12 adb shell input swipe 105 400 130 290 2050 ;;
+   1) sleep 1 ;;
+   *) echo "Unexpected soak state $page";exit 1 ;;
+  esac
+  if [ $((SECONDS-since)) -ge "$sample" ];then
+   echo "SOAK t=$((SECONDS-since)) page=$page"
+   adb shell dumpsys meminfo game.dhara | grep TOTAL | head -1 | tee -a out/soak-memory.txt
+   adb exec-out screencap -p >out/soak-$sample.png
+   sample=$((sample+120))
+  fi
+  sleep 2
+ done
+ test "$(adb shell pidof game.dhara | tr -d '\r')" = "$live"
+ adb logcat -d -s Dhara >out/soak-events.txt
+ adb logcat -d -b events | grep -E 'am_(anr|crash).*game[.]dhara' >out/soak-errors.txt || true
+ test ! -s out/soak-errors.txt
+ grep -q MOVE_OK out/soak-events.txt
+ grep -q LANDED out/soak-events.txt
+ grep 'MATCH_LOAD' out/soak-events.txt | tail -3
+ echo "SOAK_OK seconds=$((SECONDS-since)) landed=$(grep -c LANDED out/soak-events.txt) rounds=$(grep -c MATCH_LOAD out/soak-events.txt)"
+fi
 # Disposable emulator only. The exact signed fallback is verified separately
 # from the rebuilt instrumented control. Never replace a signing key.
 if [ -f out/delivered/Dhara.apk ] && [ "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1 ];then

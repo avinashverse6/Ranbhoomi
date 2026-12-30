@@ -7,7 +7,7 @@ final class Districts {
  static final String[] names=new String[256];
  static {for(int i=0;i<names.length;i++)names[i]="prop"+i;}
  static final class Detail {
-  String name;float x,y,z,yaw,size,distance;
+  boolean selected;float cover;String name;float x,y,z,yaw,size,distance;
   Detail(ByteBuffer b){name=names[b.get()&255];x=b.getFloat();y=b.getFloat();z=b.getFloat();yaw=b.getFloat();size=b.getFloat();}
  }
  final List<List<Detail>> cells=new ArrayList<>();final List<Detail> chosen=new ArrayList<>();
@@ -17,7 +17,9 @@ final class Districts {
   ByteBuffer b=ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN);
   while(b.hasRemaining()){Detail d=new Detail(b);cells.get(cell(d.x,d.z)).add(d);}
  }
- void add(Rig f,float a,float b,int q){
+ final ArrayList<Detail> active=new ArrayList<>(32);
+ void add(Rig f,float a,float b,int q,float dt){
+  for(int n=0;n<active.size();n++)active.get(n).selected=false;
   if(Math.abs(x-a)+Math.abs(z-b)>3||q!=quality){
    x=a;z=b;quality=q;chosen.clear();
    int c=cell(x,z);
@@ -46,8 +48,22 @@ final class Districts {
    }else if(d.name.equals("prop11")){
     if(shrubs--<=0&&!guaranteed&&d.distance>100)continue;
    }else if(budget--<=0&&!guaranteed&&d.distance>100)continue;
-   f.add(d.name,d.x,d.y,d.z,d.yaw,d.size);
+   if(grass||d.name.equals("prop11")||d.name.equals("prop10")||d.name.equals("prop17")||d.name.equals("prop18")){
+    if(d.cover==0)active.add(d);
+    d.selected=true;
+   }else f.add(d.name,d.x,d.y,d.z,d.yaw,d.size);
 
+  }
+
+  // The surveyed billboard survives underneath, including while assets load.
+  float step=Math.max(.001f,Math.min(.34f,dt*3.8f));
+  int outgoing=0;
+  for(int j=active.size()-1;j>=0;j--){
+   Detail d=active.get(j);
+   d.cover=d.selected?Math.min(1,d.cover+step):Math.max(0,d.cover-step);
+   if(!d.selected&&(!f.visible(d.x,d.z,49)||outgoing++>=5))d.cover=0;
+   if(d.cover==0){active.remove(j);continue;}
+   f.add(d.name,d.x,d.y,d.z,d.yaw,d.size).coverage=d.cover;
   }
  }
 }

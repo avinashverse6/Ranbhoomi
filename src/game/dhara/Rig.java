@@ -13,7 +13,7 @@ final class Rig {
  static final String[] action={"CrescentArc","ReedReach","BellRise","BowDraw"};
  static final float[] seats={1.618f,2.728f,1.006f,.76f};
  static class Draw {
-  float roll;int carry;boolean localArrow,heldArrow,missile,walkLegs;float recoil;String name,clip;float x,y,z,yaw,scale,phase,flash,legs,sx,sz;int item,index;
+  float coverage,roll;int carry;boolean localArrow,heldArrow,missile,walkLegs;float recoil;String name,clip;float x,y,z,yaw,scale,phase,flash,legs,sx,sz;int item,index;
   void animate(String name,float p,int equipped,int slot){clip=name;phase=p;item=equipped;index=slot;}
  }
  final Draw[] list=new Draw[512];int count,quality,tile,style;
@@ -22,7 +22,7 @@ final class Rig {
  float hx,hz,dx,dz,fov,velocityX,velocityZ;
  Rig(){for(int i=0;i<list.length;i++)list[i]=new Draw();}
  Draw add(String name,float x,float y,float z,float yaw,float scale){
-  Draw p=list[count++];p.roll=0;p.carry=0;p.legs=-1;p.sx=p.sz=0;p.flash=0;p.localArrow=false;p.heldArrow=false;p.missile=false;p.recoil=0;p.name=name;p.x=x;p.y=y;p.z=z;p.yaw=yaw;p.scale=scale;p.clip=null;p.item=-1;p.index=-1;return p;
+  Draw p=list[count++];p.coverage=1;p.roll=0;p.carry=0;p.legs=-1;p.sx=p.sz=0;p.flash=0;p.localArrow=false;p.heldArrow=false;p.missile=false;p.recoil=0;p.name=name;p.x=x;p.y=y;p.z=z;p.yaw=yaw;p.scale=scale;p.clip=null;p.item=-1;p.index=-1;return p;
  }
  boolean visible(float x,float z,float range){
   float a=x-hx,b=z-hz,r=a*a+b*b;
@@ -211,7 +211,7 @@ final class Rig {
      extra.animate(k%2==0?"Run":"Idle",clock*.5f+k*.21f,-1,-1);
     }
    }
-   districts.add(f,h.x,h.z,hud.quality);
+   districts.add(f,h.x,h.z,hud.quality,dt);
    if(!f.camp){
     if(hud.app.profile&&(hud.app.probe==18||hud.app.probe==17))f.add("Aura",h.x,g.b.floor(h.x,h.z),h.z,0,2.4f);
     if(g.wave>0)f.add("Aura",g.pulseX,g.pulseY,g.pulseZ,0,6-9*g.wave);

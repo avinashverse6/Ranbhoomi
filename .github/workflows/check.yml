@@ -11,7 +11,7 @@ permissions:
 jobs:
   render:
     runs-on: ubuntu-24.04
-    timeout-minutes: 46
+    timeout-minutes: 85
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -67,6 +67,8 @@ jobs:
             echo "Signed control unavailable. Skip upgrade test."
           fi
       - run: bash smoke.sh
+        env:
+          LONG_CHECK: ${{ contains(github.event.head_commit.message, '[soak]') }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

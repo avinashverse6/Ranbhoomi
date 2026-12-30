@@ -133,6 +133,7 @@ final class Stage implements GLSurfaceView.Renderer {
   int loc(String n){return glGetUniformLocation(id,n);}
  }
  int heroPass;
+ Program transition;
  Program skinSolid,opaque,basic,actor,land,active,grouped,earth,water,halo,stone;
  static final String[] scans={"grass_ground","brown_mud_03","grass_path_2","rocky_terrain_02","ganges_river_pebbles"};
  static final class Clip {int frames;float[] keys;}
@@ -483,6 +484,9 @@ final class Stage implements GLSurfaceView.Renderer {
   residentTextures=residentGeometry=0;backdrop=0;copyProgram=0;cacheValid=false;generation++;pending=null;known.clear();queued.clear();loading.clear();warming=null;images.clear();meshes.clear();ready=null;active=null;
   earth=water=stone=null;
   halo=new Program(false,false,false,false,HALO);
+  // A separate program confines screen-door work to transitioning overlays.
+  transition=new Program(false,false,false,false,SURFACE.replace("void main(){",
+    "void main(){if(fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>=tile.x)discard;"));
   grouped=new Program(false,false,false,true);
   opaque=new Program(false,false,true);basic=new Program(false,false);actor=new Program(true,false);skinSolid=new Program(true,false,true);land=new Program(false,true);
   int[] id=new int[1];glGenBuffers(1,id,0);palette=id[0];glBindBuffer(GL_UNIFORM_BUFFER,palette);glBufferData(GL_UNIFORM_BUFFER,3840,null,GL_DYNAMIC_DRAW);glBindBufferBase(GL_UNIFORM_BUFFER,0,palette);
@@ -661,7 +665,7 @@ final class Stage implements GLSurfaceView.Renderer {
    Part p=m.parts[pi];
    if(d==null&&(terrain!=(p.kind==2)||foliage!=(p.kind==1)||p.kind!=4&&outside(p.box)))continue;
    if(m.boundaries!=null){
-    if(distantProxy(p.box)){proxySkipped++;continue;}
+    if(p.kind!=9&&distantProxy(p.box)){proxySkipped++;continue;}
     proxyCalls++;proxyFaces+=p.count/3;
    }
    if(d!=null&&p.flag!=0&&(p.flag==5?!d.heldArrow:d.item!=p.flag-1))continue;
@@ -674,7 +678,7 @@ final class Stage implements GLSurfaceView.Renderer {
     glActiveTexture(GL_TEXTURE6);glBindTexture(GL_TEXTURE_2D,relief.id);glActiveTexture(GL_TEXTURE0);
     boundDetail=relief.id;
    }
-   Program use=reflecting?reflected:relief!=null?stone:p.kind==9?opaque:p.kind==8?halo:p.kind==7&&premium&&app.probe!=16?water:p.kind==7&&app.probe!=16?river:p.kind==2&&premium?earth:copies>1?grouped:m.bones>0?(p.kind==0?skinSolid:actor):p.kind==2?land:p.kind==0?opaque:basic;
+   Program use=d!=null&&d.coverage<1?transition:reflecting?reflected:relief!=null?stone:p.kind==9?opaque:p.kind==8?halo:p.kind==7&&premium&&app.probe!=16?water:p.kind==7&&app.probe!=16?river:p.kind==2&&premium?earth:copies>1?grouped:m.bones>0?(p.kind==0?skinSolid:actor):p.kind==2?land:p.kind==0?opaque:basic;
    if(use!=active){
     glUseProgram(use.id);active=use;glUniformMatrix4fv(use.projection,1,false,vp,0);
     if(use==water)glUniform2f(use.loc("pixelScale"),mirrorActive?1f/width:0,1f/height);
@@ -699,6 +703,7 @@ final class Stage implements GLSurfaceView.Renderer {
    }else glVertexAttribPointer(2,4,GL_FLOAT,false,stride,p.vertexOffset+20);if(stride!=32)glVertexAttribPointer(3,3,GL_FLOAT,false,stride,p.vertexOffset+36);
    if(m.bones>0){glVertexAttribPointer(4,4,GL_FLOAT,false,stride,p.vertexOffset+48);glVertexAttribPointer(5,4,GL_FLOAT,false,stride,p.vertexOffset+64);}
    }else glBindVertexArray(p.vao);
+   if(use==transition){fading++;glUniform2f(use.tile,d.coverage,0);}
    if(p.kind==6)glUniform2f(use.tile,d.item,d.phase);
    if(p.kind==3||p.kind==6||p.kind==5){glEnable(GL_BLEND);glDepthMask(false);}
    if(p.kind==8){glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE);glDepthMask(false);}
@@ -725,6 +730,7 @@ final class Stage implements GLSurfaceView.Renderer {
  final Residency ring=new Residency();
  volatile long trimUntil;
  boolean oldFacade;int boundDetail;
+ int fading;
  int gapTile,proxyCalls,proxyFaces,proxySkipped;
  // Keep the local architectural fallback through the full near-detail band.
  // Never reject a batch crossing the radius, including tile boundaries.
@@ -947,10 +953,10 @@ final class Stage implements GLSurfaceView.Renderer {
    if(groupedAt[i])continue;if(hidden(d)){rejected++;continue;}
    if(d.name.startsWith("Far"))farCount++;
    copies=1;
-   if((f.quality>=1&&f.batch||probe==11)&&m!=null&&d.name.startsWith("prop")){
+   if((f.quality>=1&&f.batch||probe==11)&&m!=null&&d.coverage==1&&d.name.startsWith("prop")){
     for(int j=i+1;j<f.count&&copies<24;j++){
      Rig.Draw other=f.list[j];
-     if(!groupedAt[j]&&other.name.equals(d.name)&&!hidden(other)){
+     if(!groupedAt[j]&&other.coverage==1&&other.name.equals(d.name)&&!hidden(other)){
       if(copies==1)transform(d,0);
       transform(other,16*copies++);groupedAt[j]=true;
      }
@@ -983,7 +989,7 @@ final class Stage implements GLSurfaceView.Renderer {
    if(app.profile)Log.i("Dhara","SAMPLE drawHz="+fps+" renderUsAvg="+submitNs/1000/Math.max(1,frames)+" batches="+draws+" tris="+triangles+" peakUploadUs="+peak/1000+" simulationUs="+simMicros+" textures="+images.size()+" reuse="+cacheValid);
    if(app.profile){
     long us=frames*1000L;
-    Log.i("Dhara","COST frames="+frames+" glCpuUs="+cpuNs/us+" sceneryUs="+staticNs/us+" terrainSubsetUs="+landNs/us+" objectsUs="+actorsNs/us+" uploadUs="+streamNs/us+" texBytes="+textureBytes+" totalBytes="+bytes+" draws="+batches/frames+" tris="+faces/frames+" rigUsTotal="+rigUs+" hudUsTotal="+hudUs+" savedCalls="+saved+" farDraws="+farCount+" warmCells="+extraCells+" warmBytes="+speculative+" partialRegionFrames="+missingFrames+" coverFrames="+survey.frames+" nearCover="+survey.close+" coverCells="+survey.submitted+" proxyCalls="+proxyCalls+" proxyFaces="+proxyFaces+" skipped="+proxySkipped);proxyCalls=proxyFaces=proxySkipped=0;missingFrames=survey.frames=survey.close=survey.submitted=0;
+    Log.i("Dhara","COST frames="+frames+" glCpuUs="+cpuNs/us+" sceneryUs="+staticNs/us+" terrainSubsetUs="+landNs/us+" objectsUs="+actorsNs/us+" uploadUs="+streamNs/us+" texBytes="+textureBytes+" totalBytes="+bytes+" draws="+batches/frames+" tris="+faces/frames+" rigUsTotal="+rigUs+" hudUsTotal="+hudUs+" savedCalls="+saved+" farDraws="+farCount+" warmCells="+extraCells+" warmBytes="+speculative+" partialRegionFrames="+missingFrames+" coverFrames="+survey.frames+" nearCover="+survey.close+" coverCells="+survey.submitted+" fadeDraws="+fading+" proxyCalls="+proxyCalls+" proxyFaces="+proxyFaces+" skipped="+proxySkipped);fading=proxyCalls=proxyFaces=proxySkipped=0;missingFrames=survey.frames=survey.close=survey.submitted=0;
     saved=farCount=0;
     staticNs=landNs=actorsNs=cpuNs=streamNs=bytes=textureBytes=batches=faces=rigUs=hudUs=0;
    }

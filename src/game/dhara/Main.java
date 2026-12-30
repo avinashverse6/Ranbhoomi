@@ -36,7 +36,7 @@ public final class Main extends Activity implements Choreographer.FrameCallback 
  protected void onCreate(Bundle state){
   super.onCreate(state);
   profile=android.os.Build.SUPPORTED_ABIS[0].equals("x86_64")&&getIntent().getBooleanExtra("profile",false);
-  basin=new Basin(bytes("basin"));game=new Match(basin,3,0,5);hud=new Hud(this);
+  basin=new Basin(bytes("basin"));game=new Match(basin,3,0,5);hud=new Hud(this);foley=new Foley(this);
   if(profile)probe=getIntent().getIntExtra("probe",0);
   if(profile)game.hero.weapon=previewItem();
   if(profile)hud.quality=Math.max(0,Math.min(2,getIntent().getIntExtra("tier",0)));
@@ -55,15 +55,17 @@ public final class Main extends Activity implements Choreographer.FrameCallback 
  }
  @Override public void onBackPressed(){if(trial!=null)trial.finish(false);else hud.back();}
  protected void onResume(){super.onResume();panel.onResume();last=due=paint=0;stage.restarted=true;Choreographer.getInstance().postFrameCallback(this);}
+ Foley foley;
  android.media.ToneGenerator tone;
  void chime(){
+  if(hud.volume==0)return;
   try{
-   if(tone==null)tone=new android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC,28);
+   if(tone==null)tone=new android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC,hud.volume*9);
    tone.startTone(android.media.ToneGenerator.TONE_PROP_ACK,130);
   }catch(RuntimeException unavailable){hud.playSoundEffect(android.view.SoundEffectConstants.CLICK);}
  }
- protected void onPause(){if(trial!=null)trial.finish(false);if(tone!=null){tone.release();tone=null;}Choreographer.getInstance().removeFrameCallback(this);hud.pause();panel.onPause();super.onPause();}
- protected void onDestroy(){stage.stop();super.onDestroy();}
+ protected void onPause(){if(trial!=null)trial.finish(false);if(tone!=null){tone.release();tone=null;}Choreographer.getInstance().removeFrameCallback(this);foley.pause();hud.pause();panel.onPause();super.onPause();}
+ protected void onDestroy(){foley.close();stage.stop();super.onDestroy();}
  public void doFrame(long now){
   Choreographer.getInstance().postFrameCallback(this);
   long elapsed=last==0?0:now-last;float dt=Math.min(.15f,elapsed*1e-9f);last=now;
@@ -74,11 +76,13 @@ public final class Main extends Activity implements Choreographer.FrameCallback 
    if(game.time>=36)trial.finish(true);
   }else if(hud.page==Hud.PLAY){
    int before=game.impactSequence;float level=game.hero.level;int prior=game.flight;
+   int contact=game.stepSerial,sound=game.soundSerial;
    steps=game.advance(elapsed,profile&&probe>=3&&probe<19);
+   foley.update(game,contact,sound,before);
    if(profile&&game.impactSequence!=before)android.util.Log.i("Dhara","IMPACT "+game.hero.weapon);
    if(profile&&level!=game.hero.level&&getIntent().getBooleanExtra("gallery",false))android.util.Log.i("Dhara","STAIR_HEIGHT "+game.hero.level);
    if(profile&&game.hero.level>=3.19f&&level<3.19f)android.util.Log.i("Dhara","UPSTAIRS");
-   if(prior!=0&&game.flight==0){hud.clear();android.util.Log.i("Dhara","LANDED alive="+game.alive);
+   if(prior!=0&&game.flight==0){hud.attack=-1;game.fire=false;android.util.Log.i("Dhara","LANDED alive="+game.alive);
     android.util.Log.i("Dhara",game.marked?"CHART_LAND":"FREE_LAND");
     if(profile&&game.marked)android.util.Log.i("Dhara","PIN_ARRIVAL "+game.hero.dist(game.markX,game.markZ));}
    if(game.over())hud.result();

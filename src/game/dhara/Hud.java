@@ -13,13 +13,13 @@ final class Hud extends View {
  static final int[] sizes={5,15,30,79},rates={30,60,90,120};
  final Main app;final SharedPreferences prefs;final Paint p=new Paint(3);
  final Bitmap chart=Bitmap.createBitmap(501,501,Bitmap.Config.ARGB_8888);
- int page,style,cap,site,count,sensitivity,played,wins,best,record,scale;
+ int page,style,cap,volume,count,sensitivity,played,wins,best,record,scale;
  boolean left,stats,portrait,surfaces,batch;int effects;
  int move=-1,look=-1,attack=-1;
  float W,C,mx,my,lx,ly,ratio,tx,ty;
  int fps,quality;
  float swapUntil;
- boolean relaxed;
+ boolean relaxed,veteran;
  final Match.Item[] choices=new Match.Item[3];
  String pickup(Match.Item p,Match.Unit h){
   if(p.kind==7)return p.rank==0?"Ride horse":p.rank==1?"Ride elephant":p.rank==3?"Board skiff":"Drive chariot";
@@ -41,7 +41,7 @@ final class Hud extends View {
   super(app);this.app=app;setFocusable(true);setClickable(true);
   prefs=app.getSharedPreferences("local",0);
   relaxed=prefs.getBoolean("relaxed",false);
-  count=prefs.getInt("count",3);style=prefs.getInt("style",0);site=prefs.getInt("site",0);scale=prefs.getInt("scale",1);
+  count=prefs.getInt("count",3);style=prefs.getInt("style",0);volume=prefs.getInt("volume",2);veteran=prefs.getBoolean("veteran",false);scale=prefs.getInt("scale",1);
   cap=prefs.getInt("cap",30);sensitivity=prefs.getInt("sensitivity",3);left=prefs.getBoolean("left",false);
   played=prefs.getInt("played",0);wins=prefs.getInt("wins",0);best=prefs.getInt("best",0);
   effects=prefs.getInt("effects",0)&15;batch=prefs.getBoolean("batch",true);quality=prefs.getInt("quality",0);surfaces=prefs.getBoolean("surfaces",false);stats=prefs.getBoolean("stats",false);
@@ -64,7 +64,7 @@ final class Hud extends View {
   SharedPreferences.Editor layout=prefs.edit();
   for(int i=0;i<padX.length;i++)layout.putFloat("padX"+i,padX[i]).putFloat("padY"+i,padY[i]);
   layout.apply();
-  prefs.edit().putInt("effects",effects).putBoolean("batch",batch).putBoolean("relaxed",relaxed).putBoolean("surfaces",surfaces).putInt("quality",quality).putInt("style",style).putInt("site",site).putInt("count",count).putInt("cap",cap)
+  prefs.edit().putInt("effects",effects).putBoolean("batch",batch).putBoolean("relaxed",relaxed).putBoolean("surfaces",surfaces).putInt("quality",quality).putInt("style",style).putInt("volume",volume).putBoolean("veteran",veteran).putInt("count",count).putInt("cap",cap)
     .putInt("scale",scale).putBoolean("stats",stats).putInt("sensitivity",sensitivity).putBoolean("left",left)
     .putInt("played",played).putInt("wins",wins).putInt("best",best).apply();
  }
@@ -83,8 +83,8 @@ final class Hud extends View {
  void camp(){app.game=new Match(app.basin,3,0,5);enter(CAMP);}
  int roundNumber;
  void start(){
-  swapUntil=0;save();app.game=new Match(app.basin,app.profile?71:new Random().nextInt(),app.profile?site:0,sizes[count]);enter(LOAD);
-  Match match=app.game;match.relaxed=relaxed;
+  swapUntil=0;save();app.game=new Match(app.basin,app.profile?71:new Random().nextInt(),app.profile&&app.getIntent().getBooleanExtra("orchard",false)?2:0,sizes[count]);enter(LOAD);
+  Match match=app.game;match.relaxed=relaxed;match.veteran=veteran;
   if(app.profile&&app.getIntent().getBooleanExtra("finishScene",false)){
    match.time=324.8f;match.hero.hp=5;
   }
@@ -304,8 +304,8 @@ final class Hud extends View {
   }
   if(page==CAMP){
    float x=W-346;
-   if(button(relaxed?"Rivals   /   Gentle":"Rivals   /   Standard",24,350,176,48,false)){
-    relaxed=!relaxed;save();android.util.Log.i("Dhara","GENTLE "+relaxed);return;
+   if(button(relaxed?"1   /   Gentle":veteran?"3   /   Veteran":"2   /   Standard",24,350,176,48,false)){
+    boolean next=relaxed;relaxed=!relaxed&&!veteran;veteran=next;save();invalidate();android.util.Log.i("Dhara","VETERAN "+veteran);android.util.Log.i("Dhara","GENTLE "+relaxed);return;
    }
    if(button("Last report",24,408,176,46,false)){Trial.reopen(app);return;}
    if(button("Benchmark",24,464,176,50,false)){new Trial(app).start();return;}
@@ -313,10 +313,10 @@ final class Hud extends View {
    if(draw){
     box(x-22,25,342,490,0xe8112429);
     label("DHARA",x+149,82,46,GOLD);label("VALLEY     /     SURVIVAL",x+149,126,16,PAPER);
-    label("Wins "+wins+"    Matches "+played+"    Best "+best,x+149,480,14,MINT);
+    label("Lv "+(1+(played+2*wins)/3)+"   Wins "+wins+"   Played "+played+"   Best "+best,x+149,480,14,MINT);
    }
    if(button("Palette    /    "+cast[style],x,158,298,46,false)){style=(style+1)%3;save();invalidate();}
-   if(app.profile&&button("Start    /    "+Basin.names[site],x,212,298,46,false)){site=(site+1)%9;save();invalidate();}
+   if(button("Game sounds    /    "+(volume==0?"Off":volume==1?"Soft":volume==2?"Normal":"Full"),x,212,298,46,false)){volume=(volume+1)%4;save();invalidate();app.foley.play(0,.6f);return;}
    if(button((sizes[count]+1)+" participants",x,266,298,46,false)){count=(count+1)%sizes.length;save();invalidate();}
    if(button("Controls & display",x,320,298,46,false))enter(SETTINGS);
    if(button("ENTER VALLEY",x,388,298,62,true))start();
@@ -368,7 +368,7 @@ final class Hud extends View {
     if(draw){
      label("Place  "+(g.won()?1:g.alive+1)+" / "+g.units.length+"     ·     "+(g.won()?"Valley secured":g.lostToCircle?"Outside the refuge":"Rival encounter"),C,120,21,PAPER);
      label(record+" eliminations      "+g.pickups+" pickups      "+(int)g.time+" s survived",C,162,17,MINT);
-     label("Dhara Valley"+(g.relaxed?"    /    Gentle":"    /    Standard"),C,201,16,GOLD);
+     label("Dhara Valley"+(g.relaxed?"    /    Gentle":g.veteran?"    /    Veteran":"    /    Standard"),C,201,16,GOLD);
     }
     if(row("Play again",2,true))start();
     if(row("Return to camp",3,false))camp();
@@ -484,9 +484,9 @@ final class Hud extends View {
   // Stable right-hand dock leaves the upper silhouette clear through swaps.
   // At narrower aspect ratios use a compact header beside the two menu keys.
   canvas.save();
-  float compact=W>=900?.88f:.78f;
+  float compact=W>=900?.76f:.73f;
   canvas.translate(W-189-144*compact-C*compact,0);
-  canvas.scale(compact,1);
+  canvas.scale(compact,.83f);
   box(C-144,12,288,62,0xbb0a161f);
   box(C-144,12,3,62,danger?RED:MINT);
   label(g.alive+" ALIVE",C-88,30,17,PAPER);

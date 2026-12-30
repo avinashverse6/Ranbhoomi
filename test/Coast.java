@@ -28,10 +28,13 @@ public class Coast {
     if(tick==jump)g.exitFerry();
     if(!pin&&g.flight==2){g.moveX=(float)Math.sin(n);g.moveZ=(float)Math.cos(n);}
     float x=g.hero.x,z=g.hero.z;boolean glide=g.flight==2;
-    g.tick(1f/60);
+    float open=g.inflation();g.tick(1f/60);
+    assert g.inflation()>=open&&g.inflation()<=1;
     if(glide)travel=Math.max(travel,g.hero.dist(x,z));
    }
    assert g.flight==0&&g.alt==0&&g.alive==80&&g.landing(g.hero.x,g.hero.z):n;
+   assert g.hero.settle>0&&g.inflation()==1;
+   if(!pin)assert Match.length(g.moveX,g.moveZ)>.99f;
    if(pin)worst=Math.max(worst,g.hero.dist(g.markX,g.markZ));
   }
   System.out.println("Free "+manual+" pinned "+pinned+" shore "+banks+" worst pin error "+worst+" max redirect "+redirect+" max glide step "+travel);

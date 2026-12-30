@@ -752,7 +752,14 @@ final class Stage implements GLSurfaceView.Renderer {
   if(d!=null){
    Matrix.translateM(model,0,d.x,d.y,-d.z);Matrix.rotateM(model,0,-d.yaw*57.29578f,0,1,0);Matrix.scaleM(model,0,d.scale,d.scale,d.scale);
    if(d.name.equals("shade")){model[1]=d.sx;model[9]=d.sz;}
-   if(d.roll!=0)Matrix.rotateM(model,0,d.roll,0,0,1);
+   if(d.inflation<1||d.roll!=0&&d.name.equals("Silk")){
+    // Pivot at the harness. Keep the canopy above the avatar during deployment.
+    Matrix.translateM(model,0,0,1.34f,0);
+    Matrix.rotateM(model,0,d.roll,0,0,1);
+    float width=.14f+.86f*d.inflation;
+    Matrix.scaleM(model,0,width,.47f+.53f*d.inflation,width);
+    Matrix.translateM(model,0,0,-1.34f,0);
+   }else if(d.roll!=0)Matrix.rotateM(model,0,d.roll,0,0,1);
    if(d.carry!=0){
     if(!rackReady)return;
     System.arraycopy(rack,0,model,0,16);

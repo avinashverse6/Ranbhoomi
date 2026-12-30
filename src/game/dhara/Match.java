@@ -130,8 +130,11 @@ final class Match {
    Item prize=new Item(f.X(0,2.55f),f.Z(0,2.55f),4,3);prize.level=3.2f;loot.add(prize);
   }
  }
+ int stepSerial,soundSerial,cue;float hoof;boolean veteran;
  boolean relaxed,lostToCircle,comparison;
  int pickups;
+ float deployment;
+ float inflation(){float t=min(1,deployment/.87f);return t*t*(3-2*t);}
  int flight;float pathX,pathZ,airTime,alt,fall,glideX,glideZ,routeYaw;
  float span,cruise;
  static final float TRIP=36;
@@ -168,7 +171,7 @@ final class Match {
  }
  void exitFerry(){
   if(flight!=1)return;
-  flight=2;glideX=5*sinf(routeYaw);glideZ=5*cosf(routeYaw);
+  deployment=0;flight=2;glideX=5*sinf(routeYaw);glideZ=5*cosf(routeYaw);
  }
  boolean landing(float x,float z){
   if(b.blocked(x,z,.75f)||b.wet(x,z)||b.gallery(x,z)!=null)return false;
@@ -190,6 +193,7 @@ final class Match {
    alt=max(17,cruise-floor);
    if(airTime>=TRIP)exitFerry();return;
   }
+  deployment+=dt;
   if(guided&&(moveX*moveX+moveZ*moveZ>.0256f||approach||airTime>150))guided=false;
   if(guided){
    float gap=hero.dist(markX,markZ);
@@ -241,7 +245,7 @@ final class Match {
   alt=max(0,alt-fall*dt);
   if(alt<=.001f&&approach&&hero.dist(landX,landZ)<.01f){
    hero.x=landX;hero.z=landZ;alt=0;
-   flight=0;hero.yaw=yaw;moveX=moveZ=0;
+   flight=0;hero.yaw=yaw;hero.settle=.15f;
    relocate(loot.get(0),hero.x,hero.z);
    for(int k=0;k<3;k++)loot.add(clear(hero.x+3*k-3,hero.z+3,k,1));
   }
@@ -363,7 +367,7 @@ final class Match {
  }
  void hurt(Unit a,float damage,Unit source){
   if(a.hp<=0)return;
-  if(source!=null){if(relaxed&&a==hero)damage*=.68f;a.hit=.25f;if(a.vest)damage*=.72f;
+  if(source!=null){if(a==hero)damage*=relaxed?.68f:veteran?1.12f:1;a.hit=.25f;if(a.vest)damage*=.72f;
    float block=min(a.shield,damage*.5f);damage-=block;a.shield-=block;
   }
   damage=min(damage,a.hp);
@@ -390,7 +394,7 @@ final class Match {
    if(d>best||(dx*(u.x-a.x)+dz*(u.z-a.z))<d*((id==3||toss)?(a==hero&&aim?.996f:.965f):-.15f)||!visible(a,u.x,u.z))continue;
    victim=u;best=d;
   }
-  a.delay=a.recovery()*(a==hero?1:1.45f);a.attack=a.span();
+  a.delay=a.recovery()*(a==hero?1:veteran?1.25f:1.45f);a.attack=a.span();
   a.event=toss?.73f:id==3?.70f:id==2?.54f:id==1?.33f:.19f;
   if(a!=hero&&id==3&&rng.nextFloat()<.38f)victim=null;
   a.shotX=victim==null?a.x+dx*best:victim.x;a.shotZ=victim==null?a.z+dz*best:victim.z;
@@ -399,6 +403,7 @@ final class Match {
  void contact(Unit a,float dt){
   if(a.event<=0)return;
   a.event-=dt;if(a.event>0)return;
+  if(a==hero){soundSerial++;cue=a.bare?2:3+a.weapon;}
   Unit v=a.pending;a.pending=null;
   if(v==null||v.hp<=0||abs(v.level-a.level)>.8f||!visible(a,v.x,v.z))return;
   if(!a.bare&&(a.toss||a.weapon==3)){
@@ -510,7 +515,7 @@ final class Match {
   for(int j=0;j<units.length;j++){
    Unit u=units[j];if(u==a||u.hp<=0||abs(u.level-a.level)>.75f)continue;
    float range=a.dist(u.x,u.z);
-   if(!(a.weapon==3&&a.arrows==0)&&range<d&&(!u.low||range<36)&&(u!=hero||time>(relaxed?36:24)||range<(relaxed?9:15))&&visible(a,u.x,u.z)){a.target=j;d=range;}
+   if(!(a.weapon==3&&a.arrows==0)&&range<d&&(!u.low||range<36)&&(u!=hero||time>(relaxed?36:veteran?14:24)||range<(relaxed?9:veteran?21:15))&&visible(a,u.x,u.z)){a.target=j;d=range;}
   }
   if(a.hp<56&&d>12)a.remedy();
   if(a.dist(cx,cz)>radius-26||a.dist(cx,cz)>145&&time>86&&d>42){
@@ -546,11 +551,16 @@ final class Match {
    float delta=hero.dist(prevX,prevZ);
    interpolate=air==0&&delta<.32f;
    phaseStep=0;
+   if(interpolate&&hero.riding&&(hero.mount==0||hero.mount==2)){
+    hoof+=delta;
+    if(hoof>=2.6f){hoof-=2.6f;stepSerial++;}
+   }
    if(interpolate&&hero.jump==0&&!hero.riding){
     travel+=delta;
     runningPose=!hero.low&&hero.speed>(runningPose?2.17f:2.62f);
     if(prevJump==0&&hero.speed>.12f){
      phaseStep=delta/(runningPose?4.86f:1.23f);
+     if((int)(2*supportPhase)!=(int)(2*(supportPhase+phaseStep)))stepSerial++;
      supportPhase=(supportPhase+phaseStep)%1;
     }
    }

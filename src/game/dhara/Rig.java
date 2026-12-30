@@ -13,7 +13,7 @@ final class Rig {
  static final String[] action={"CrescentArc","ReedReach","BellRise","BowDraw"};
  static final float[] seats={1.618f,2.728f,1.006f,.76f};
  static class Draw {
-  float coverage,roll;int carry;boolean localArrow,heldArrow,missile,walkLegs;float recoil;String name,clip;float x,y,z,yaw,scale,phase,flash,legs,sx,sz;int item,index,tree;
+  float inflation,coverage,roll;int carry;boolean localArrow,heldArrow,missile,walkLegs;float recoil;String name,clip;float x,y,z,yaw,scale,phase,flash,legs,sx,sz;int item,index,tree;
   void animate(String name,float p,int equipped,int slot){clip=name;phase=p;item=equipped;index=slot;}
  }
  final Draw[] list=new Draw[512];int count,quality,tile,style;
@@ -22,7 +22,7 @@ final class Rig {
  float hx,hz,dx,dz,fov,velocityX,velocityZ;
  Rig(){for(int i=0;i<list.length;i++)list[i]=new Draw();}
  Draw add(String name,float x,float y,float z,float yaw,float scale){
-  Draw p=list[count++];p.tree=-1;p.coverage=1;p.roll=0;p.carry=0;p.legs=-1;p.sx=p.sz=0;p.flash=0;p.localArrow=false;p.heldArrow=false;p.missile=false;p.recoil=0;p.name=name;p.x=x;p.y=y;p.z=z;p.yaw=yaw;p.scale=scale;p.clip=null;p.item=-1;p.index=-1;return p;
+  Draw p=list[count++];p.tree=-1;p.inflation=1;p.coverage=1;p.roll=0;p.carry=0;p.legs=-1;p.sx=p.sz=0;p.flash=0;p.localArrow=false;p.heldArrow=false;p.missile=false;p.recoil=0;p.name=name;p.x=x;p.y=y;p.z=z;p.yaw=yaw;p.scale=scale;p.clip=null;p.item=-1;p.index=-1;return p;
  }
  boolean visible(float x,float z,float range){
   float a=x-hx,b=z-hz,r=a*a+b*b;
@@ -81,7 +81,12 @@ final class Rig {
    if(g.flight!=0){
     boolean ship=g.flight==1;
     float y=g.b.floor(h.x,h.z)+g.alt;
-    f.add(ship?"Pushpak":"Silk",h.x,y,h.z,ship?g.routeYaw:g.yaw,1);
+    Draw sail=f.add(ship?"Pushpak":"Silk",h.x,y,h.z,ship?g.routeYaw:g.yaw,1);
+    if(!ship){
+     sail.inflation=g.inflation();
+     float cross=g.glideX*f.dz-g.glideZ*f.dx;
+     sail.roll=max(-5f,min(5f,cross*.32f))*sail.inflation*min(1,g.alt*.4f);
+    }
     if(!ship)f.add("travel",h.x,y,h.z,g.yaw+3.14159f,1).animate("Seated",clock*.5f,-1,0);
     for(int i=1;i<g.units.length;i++){
      Match.Unit rival=g.units[i];float t=max(0,1-g.airTime/(7+i%7));

@@ -77,7 +77,7 @@ for version in control Dhara;do
  python3 rail.py out/$version-rail.txt
  adb shell am force-stop game.dhara
  # Same binary, no changes to tier, ground scans, clip distances or route.
- if [ "$version" = Dhara ];then
+ if [ "$version" = Dhara ] && [ "${WEIGHT_PAIR:-false}" = true ];then
   for mode in raw1 raw2 packed2;do
    raw=true; if [ "$mode" = packed2 ];then raw=false;fi
    adb shell pm clear game.dhara
@@ -96,15 +96,13 @@ for version in control Dhara;do
    adb shell am force-stop game.dhara
   done
  fi
- # Repeat with the same menu selections at Orchards. These taps are on
- # the launcher's normal site selector in both versions.
+ # Orchards is a diagnostic fixture only. The older control still uses taps.
  adb shell pm clear game.dhara
  adb logcat -c
- timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ez pairedRoute true --ez traceCover true --ei probe "$probe"
+ timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ez orchard true --ez pairedRoute true --ez traceCover true --ei probe "$probe"
  for j in {1..45};do if adb logcat -d -s Dhara|grep FRAME_OK;then break;fi;sleep 1;done
  adb logcat -d -s Dhara|grep FRAME_OK
- adb shell input tap 756 233
- adb shell input tap 756 233
+ if [ "$version" != Dhara ];then adb shell input tap 756 233; adb shell input tap 756 233;fi
  sleep 1
  adb exec-out screencap -p >out/$version-site.png
  adb shell input tap 756 418
@@ -349,6 +347,7 @@ sleep 2
 adb exec-out screencap -p >out/ferry.png
 adb shell input tap 840 377
 await_event CANOPY
+ adb exec-out screencap -p >out/deploy.png
 sleep 1
 adb exec-out screencap -p >out/glide.png
 adb shell input swipe 105 400 130 290 950
@@ -375,6 +374,7 @@ else
 fi
 adb shell input tap 840 377
 await_event CANOPY
+ adb exec-out screencap -p >out/$route-deploy.png
 sleep 3
 adb exec-out screencap -p >out/$route-air.png
 await_event 'LANDED alive=80' 130
@@ -532,6 +532,9 @@ adb shell am start -W -n game.dhara/.Main --ez profile true --ez finishScene tru
 await_event FRAME_OK
 adb shell input tap 108 372
 await_event 'GENTLE false'
+await_event 'VETERAN true'
+adb shell input tap 108 372
+await_event 'VETERAN false'
 adb shell input tap 756 418
 await_event 'PAGE 6'
 sleep 1
@@ -564,6 +567,8 @@ for item in 1 2 3 0;do
  adb shell input tap 882 352
  await_event "PRIMARY $item"
  await_event "IMPACT $item"
+ await_event "FOLEY_STREAM $((3+item))"
+ await_event "FOLEY_STREAM 8"
  adb exec-out screencap -p >out/ping-$item.png
  if [ "$item" = 1 ];then
   sleep 1
@@ -595,6 +600,7 @@ for item in 1 2 3 0;do
   adb exec-out screencap -p >out/shoulder-motion.png
   adb shell input swipe 105 400 148 335 1550
   await_event MOVE_OK
+  await_event "FOLEY_STREAM 0"
   adb shell input tap 881 246
   await_event 'AIM_VIEW false'
   sleep 1
@@ -666,6 +672,7 @@ for ride in 0 1 2 3;do
  sleep 2
  adb shell input swipe 91 395 93 253 1300
  await_event MOVE_OK
+ if [ "$ride" = 0 ];then await_event 'FOLEY_STREAM 7';await_event 'FOLEY_STREAM 1';fi
  adb exec-out screencap -p >out/ride-$ride.png
 done
 

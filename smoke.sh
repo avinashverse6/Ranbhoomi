@@ -522,6 +522,7 @@ times=sorted(set(int(t[1]) for line in open('out/times.txt') if len(t:=line.spli
 if len(times)>2:print('EMU layer presents',len(times),'rate',(len(times)-1)*1e9/(times[-1]-times[0]))
 PYMETRIC
 fi
+adb exec-out screencap -p >out/ground-offer.png
 adb shell input tap 821 165
 await_event 'EQUIPPED 3'
 sleep 1

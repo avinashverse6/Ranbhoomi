@@ -21,12 +21,29 @@ final class Hud extends View {
  float swapUntil;
  boolean relaxed,veteran;
  final Match.Item[] choices=new Match.Item[3];
- String pickup(Match.Item p,Match.Unit h){
-  if(p.kind==7)return p.rank==0?"Ride horse":p.rank==1?"Ride elephant":p.rank==3?"Board skiff":"Drive chariot";
-  String verb=p.kind==h.weapon||p.kind==h.other?"Upgrade ":Match.equipable(p.kind)&&h.other>=0?"Replace with ":"Take ";
-  return verb+Match.names[p.kind]+(Match.equipable(p.kind)?" / "+ranks[p.rank]:"");
+ static final String[] icons={"Strike","Thrust","Gada","Fire","Heal","Vest","Quiver","Ride","Ward","Halo","Fan"};
+ static final String[] rides={"Horse","Elephant","Chariot","Skiff"};
+ // Touch and draw share these exact bounds in both the mirrored HUD and pack.
+ boolean offer(Match.Item it,Match.Unit h,float x,float y,float w,float ht){
+  if(canvas==null)return hit(x,y,w,ht);
+  int k=it.kind;
+  boolean ride=k==7,weapon=Match.equipable(k);
+  String title=ride?rides[it.rank]:Match.names[k];
+  String verb=ride?(it.rank==3?"Board":it.rank==2?"Drive":"Ride"):k==h.weapon||k==h.other?"Upgrade":weapon&&h.other>=0?"Replace":"Take";
+  int qty=k==6?Math.min(12,48-h.arrows):1;
+  float cy=y+ht*.5f;
+  box(x,y,w,ht,0xf4091922);box(x,y,4,ht,GOLD);
+  dot(x+27,cy,18,0xff28404b);
+  glyph(ride&&it.rank==3?"Boat":ride&&it.rank==2?"Wheel":ride&&it.rank==1?"Elephant":icons[k],x+27,cy,19,PAPER);
+  float mid=x+(w-18)*.5f;
+  label(title,mid,cy-9,16,PAPER);
+  label(weapon?ranks[it.rank]+" ×1":ride?"Mount":"×"+qty,mid,cy+10,13,MINT);
+  box(x+w-63,y+4,59,ht-8,GOLD);
+  glyph(ride?"Exit":"Collect",x+w-34,cy-7,15,INK);
+  label(verb,x+w-34,cy+10,13,INK);
+
+  return false;
  }
- static final String[] icons={"Strike","Thrust","Gada","Fire","","","","","","Halo","Fan"};
  void slot(int item,float x,boolean selected,int arrows){
   int ink=selected?GOLD:PAPER;
   box(x,481,128,49,0xee0a1a22);
@@ -155,6 +172,12 @@ final class Hud extends View {
  boolean hit(float x,float y,float w,float h){return tx>=x&&ty>=y&&tx<x+w&&ty<y+h;}
  boolean button(String s,float x,float y,float w,float h,boolean selected){
   if(canvas==null)return hit(x,y,w,h);
+  if(s.equals("JUMP")||s.equals("Riding  /  Exit")){
+   boolean air=s.equals("JUMP");
+   box(x,y,w,h,air?GOLD:INK);
+   glyph(air?"Canopy":"Exit",x+36,y+h/2,air?30:21,air?INK:PAPER);
+   label(air?"JUMP":"Dismount",x+w*.60f,y+h/2,17,air?INK:PAPER);return false;
+  }
   if(page==PLAY&&(s.equals("Pause")||s.equals("Pack"))){
    dot(x+w/2,y+h/2,23,0x940b1820);glyph(s,x+w/2,y+h/2,19,PAPER);return false;
   }
@@ -166,7 +189,46 @@ final class Hud extends View {
   canvas.save();canvas.translate(x,y);canvas.scale(size/24,size/24);
   p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);p.setColor(color);
   p.setStrokeWidth(2.7f);p.setStyle(Paint.Style.STROKE);
-  if(s.equals("Pause")){
+  if(s.equals("Jump")){
+   line(-15,14,13,14,2,color);
+   line(-13,6,-13,-10,2.7f,color);line(-18,-5,-13,-10,2.7f,color);line(-13,-10,-8,-5,2.7f,color);
+   p.setStyle(Paint.Style.FILL);dot(4,-13,3.6f,color);
+   line(2,-7,0,1,5.8f,color);line(2,-6,11,-9,3,color);line(11,-9,15,-16,3,color);
+   line(0,-6,-6,0,3,color);line(0,1,10,-1,4,color);line(10,-1,14,5,3.6f,color);
+   line(0,1,-2,7,4,color);line(-2,7,-8,8,3.6f,color);
+  }else if(s.equals("Canopy")){
+   canvas.drawArc(-16,-14,16,13,180,180,false,p);
+   line(-16,0,16,0,2,color);line(-16,0,0,14,2,color);line(16,0,0,14,2,color);
+   line(0,0,0,14,2,color);canvas.drawArc(-6,-14,6,13,180,180,false,p);
+  }else if(s.equals("Collect")){
+   line(-14,6,-14,13,3,color);line(-14,13,14,13,3,color);line(14,13,14,6,3,color);
+   line(0,5,0,-14,3,color);line(0,-14,-7,-7,3,color);line(0,-14,7,-7,3,color);
+  }else if(s.equals("Vest")||s.equals("Ward")){
+   mark.rewind();mark.moveTo(0,15);
+   if(s.equals("Ward")){
+    mark.quadTo(-14,7,-13,-10);mark.lineTo(0,-15);mark.lineTo(13,-10);mark.quadTo(14,7,0,15);
+   }else{
+    mark.lineTo(-12,15);mark.lineTo(-12,-2);mark.lineTo(-9,-14);mark.lineTo(-5,-14);
+    mark.quadTo(0,-4,5,-14);mark.lineTo(9,-14);mark.lineTo(12,-2);mark.lineTo(12,15);
+   }
+   mark.close();canvas.drawPath(mark,p);line(0,-6,0,10,2,color);
+  }else if(s.equals("Quiver")){
+   canvas.rotate(26);
+   for(int i=-8;i<=8;i+=8){line(i,-14,i,14,2.6f,color);line(i,-14,i-3,-8,2,color);line(i,-14,i+3,-8,2,color);}
+  }else if(s.equals("Elephant")){
+   canvas.drawOval(-15,-11,-4,5,p);canvas.drawOval(4,-11,15,5,p);
+   canvas.drawArc(-8,-14,8,3,180,180,false,p);
+   mark.rewind();mark.moveTo(-4,2);mark.lineTo(-4,10);mark.quadTo(0,18,7,11);
+   mark.lineTo(4,9);mark.lineTo(4,2);canvas.drawPath(mark,p);
+  }else if(s.equals("Ride")){
+   mark.rewind();mark.moveTo(-10,14);mark.lineTo(-3,0);mark.lineTo(-10,4);mark.lineTo(-15,0);
+   mark.lineTo(-5,-10);mark.lineTo(-5,-16);mark.quadTo(13,-12,12,14);mark.close();
+   canvas.drawPath(mark,p);dot(-3,-6,1,color);
+  }else if(s.equals("Boat")){
+   line(-16,0,16,0,3,color);line(-16,0,-9,9,3,color);line(16,0,9,9,3,color);line(-9,9,9,9,3,color);line(-5,0,8,-13,3,color);
+  }else if(s.equals("Wheel")){
+   dot(0,0,14,color);for(int j=0;j<3;j++){line(0,-14,0,14,2,color);canvas.rotate(60);}
+  }else if(s.equals("Pause")){
    line(-5,-9,-5,9,5,color);line(5,-9,5,9,5,color);
   }else if(s.equals("Pack")){
    canvas.drawRoundRect(-12,-11,12,14,5,5,p);canvas.drawRoundRect(-8,1,8,11,2,2,p);
@@ -206,14 +268,14 @@ final class Hud extends View {
   }else if(s.equals("Exit")){
    line(-7,-10,-7,10,3,color);line(-7,0,14,0,3,color);line(14,0,8,-6,3,color);line(14,0,8,6,3,color);
   }else{
-   boolean low=s.equals("Low"),jump=s.equals("Jump");
+   boolean low=s.equals("Low");
    if(low)canvas.translate(0,5);
    p.setStyle(Paint.Style.FILL);dot(5,-13,3.8f,color);
    line(1,-7,-5,low?0:3,6,color);line(-5,low?0:3,6,low?0:6,4,color);
-   line(6,low?0:6,jump?10:4,jump?1:low?10:15,3.5f,color);
+   line(6,low?0:6,4,low?10:15,3.5f,color);
    line(-5,low?0:3,low?-12:-8,low?8:11,4,color);
-   line(low?-12:-8,low?8:11,low?-4:-16,low?8:jump?12:7,3,color);
-   line(1,-7,7,-1,3,color);line(7,-1,14,jump?-13:-6,3,color);
+   line(low?-12:-8,low?8:11,low?-4:-16,low?8:7,3,color);
+   line(1,-7,7,-1,3,color);line(7,-1,14,-6,3,color);
    line(-1,-7,-9,-7,3,color);line(-9,-7,-14,-1,3,color);
    if(low)line(-15,11,14,11,2,color);
    if(s.equals("Sprint")){line(-20,-7,-14,-7,2,color);line(-19,-2,-17,-2,2,color);}
@@ -243,7 +305,7 @@ final class Hud extends View {
   float x=px(i),y=padY[i],r=pad(i);
   if(canvas==null)return hypot(tx-x,ty-y)<r+3;
   boolean primary=r>39;
-  dot(x,y,r,active?0xe8ae7327:0x84091620);
+  dot(x,y,r,active?0xe8ae7327:0xab091620);
   p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(primary?2.3f:1.35f);
   dot(x,y,r-1,active||primary?GOLD:0x90ffffff);
   if(primary){p.setStrokeWidth(1);dot(x,y,r-6,0x50fff6d1);}
@@ -398,7 +460,7 @@ final class Hud extends View {
     if(draw)label(n==0?"No usable items within reach":"NEARBY    /    "+n,C,283,15,GOLD);
     for(int j=0;j<n;j++){
      Match.Item item=choices[j];
-     if(button(pickup(item,h),C-212,305+j*48,424,44,false)){
+     if(offer(item,h,C-212,305+j*48,424,44)){
       g.take(h,item);if(!item.live){swapUntil=g.time+.8f;android.util.Log.i("Dhara","PACK_PICKUP "+item.kind);}
       invalidate();return;
      }
@@ -474,14 +536,11 @@ final class Hud extends View {
   Match.Item near=h.riding?null:g.nearest(h,2.78f);
   if(near!=null){
    float bx=left?18:W-238;
-   if(!draw&&hit(bx,136,220,54)){
+   if(offer(near,h,bx,136,220,54)){
     g.take(h,near);g.interpolate=false;if(!near.live&&Match.equipable(near.kind))swapUntil=g.time+.8f;
     android.util.Log.i("Dhara","EQUIPPED "+h.weapon);return;
    }
-   if(draw){
-    String prompt=pickup(near,h);
-    box(bx,136,220,54,GOLD);label(prompt,bx+110,162,prompt.length()>25?13:16,INK);
-   }
+
   }
   if(!draw){
    if((left?W-tx:tx)<W*.38f&&ty>263&&move<0){move=finger;mx=tx;my=ty;}

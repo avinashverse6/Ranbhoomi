@@ -51,7 +51,7 @@ jobs:
           bash build.sh
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 670bb64ddabd36b9c1c8f1bcdab70db668dd9422
+          ref: 226417c65c12b4149a9318166eadbe5588a025ce
           persist-credentials: false
           path: out/baseline
       - name: Rebuild the pinned control for the continuous movement comparison
@@ -76,6 +76,7 @@ jobs:
       - run: bash smoke.sh
         env:
           WEIGHT_PAIR: ${{ contains(github.event.head_commit.message, '[weight]') }}
+          QUEUE_PAIR: ${{ contains(github.event.head_commit.message, '[queue]') }}
           RIVAL_PAIR: ${{ contains(github.event.head_commit.message, '[rival]') }}
           LONG_CHECK: ${{ contains(github.event.head_commit.message, '[soak]') }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

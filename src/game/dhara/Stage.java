@@ -30,7 +30,10 @@ final class Stage implements GLSurfaceView.Renderer {
  final ArrayBlockingQueue<Rig> spare=new ArrayBlockingQueue<>(3);
  final java.util.concurrent.atomic.AtomicReference<Rig> next=new java.util.concurrent.atomic.AtomicReference<>();
  Rig current;Match lastSource;
- Stage(Main main){app=main;motion=new Rig.Motion(main);for(int i=0;i<3;i++)spare.add(new Rig());}
+ Stage(Main main){app=main;
+  tickets=app.profile&&app.getIntent().getBooleanExtra("thirdTicket",false)?3:2;
+  slots=new Semaphore(tickets);
+  motion=new Rig.Motion(main);for(int i=0;i<3;i++)spare.add(new Rig());}
  void submit(Match g,Hud h,long now){
   Rig f=spare.poll();if(f==null)return;
   motion.capture(f,g,h,now);Rig old=next.getAndSet(f);if(old!=null)spare.offer(old);
@@ -38,7 +41,29 @@ final class Stage implements GLSurfaceView.Renderer {
  final ExecutorService io=Executors.newSingleThreadExecutor();
  // At most one tile decoding ahead of the active producer. No GL calls here.
  final ExecutorService decoder=Executors.newSingleThreadExecutor();
- final Semaphore slots=new Semaphore(2);
+ final int tickets;
+ final Semaphore slots;
+ // Probe only. Depth includes running tasks. The IO and decoder lanes
+ // each preserve FIFO order. Every request keeps its original identity.
+ final java.util.concurrent.atomic.AtomicInteger ioDepth=new java.util.concurrent.atomic.AtomicInteger(),decodeDepth=new java.util.concurrent.atomic.AtomicInteger();
+ void schedule(String lane,String name,boolean warm,int token,long request,Runnable task){
+  boolean decode=lane.equals("decode");
+  ExecutorService executor=decode?decoder:io;
+  if(!app.profile){executor.execute(task);return;}
+  java.util.concurrent.atomic.AtomicInteger depth=decode?decodeDepth:ioDepth;
+  int ahead=depth.getAndIncrement();
+  long queuedAt=System.nanoTime();
+  executor.execute(()->{
+   long begin=System.nanoTime();
+   int free=slots.availablePermits(),pendingCount=queued.size();
+   try{task.run();}
+   finally{
+    long end=System.nanoTime();
+    depth.decrementAndGet();
+    Log.i("Dhara","QTRACE "+lane+" "+name+" "+request+" "+queuedAt+" "+begin+" "+end+" "+ahead+" "+free+" "+pendingCount+" "+tickets+" "+(warm?"warm":"demand")+" "+(stopped||generation!=token?"invalid":"live"));
+   }
+  });
+ }
  volatile TransferContext transfer;
  volatile boolean localOnly;
  volatile boolean stopped;
@@ -356,7 +381,7 @@ final class Stage implements GLSurfaceView.Renderer {
    // Keep startup on the existing path. No speculative global loading.
    boolean async=!localOnly&&ready!=null&&!name.equals("ground")&&!name.equals("dawn");
    if(async&&Character.isDigit(name.charAt(0))){
-    decoder.execute(()->{
+    schedule("decode",name,warm,token,requested,()->{
      boolean reserved=false;
      try{
       if(stopped||token!=generation)return;
@@ -365,7 +390,7 @@ final class Stage implements GLSurfaceView.Renderer {
       if(stopped||token!=generation)return;
       Mesh value=read(name);value.dispatched=dispatch;
       if(stopped||token!=generation)return;
-      io.execute(()->{
+      schedule("stage",name,warm,token,requested,()->{
        try{publish(value,worker,true,token,requested);}
        finally{slots.release();}
       });
@@ -374,7 +399,7 @@ final class Stage implements GLSurfaceView.Renderer {
      catch(RuntimeException e){if(!stopped&&token==generation)failure=e;}
      finally{if(reserved)slots.release();}
     });
-   }else io.execute(()->{
+   }else schedule("direct",name,warm,token,requested,()->{
     try{if(!stopped&&token==generation)publish(read(name),worker,async,token,requested);}
     catch(RuntimeException e){if(!stopped&&token==generation)failure=e;}
    });

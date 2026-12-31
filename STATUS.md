@@ -726,3 +726,30 @@ Rechecked paired graphics captures. Median submissions for batching 136 → 130,
 | Distribution | cb0ff12 packaging checks and disposable upgrade rejection above | Missing original private signing key blocks a compatible update. Preserve installed data. No delivery approved here. |
 
 Next compare a slow approach to the fort and a shallow-angle pan along the same facade with materials enabled versus cb0ff12. Check distant highlights, seams, base detail, thermal pacing and presentation gaps independently. Do not count this filter as a frame-rate improvement.
+
+### ddc21ee — integrated Android evidence and acceptance decision
+
+[Successful run 53045598864](https://github.com/avinashverse6/Ranbhoomi/actions/runs/53045598864) · [Emulator captures and traces](https://github.com/avinashverse6/Ranbhoomi/actions/runs/53045598864/artifacts/18365418892). Keep cb0ff12 as the preferred offline checkpoint. Retain ddc21ee for material testing only. No release.
+
+**VERIFIED** · 60 seeded outcomes (30 wins, 30 losses), 20 mounted gate checks, Android entry and scripted interactions. Universal DEX, GLES3 and native libraries for ARMv7, ARM64 and x86_64. Internal APK 175,483,598 bytes, SHA256 64434bd932172f05344c88a42e98e8d53d4c2d273f3c5bfa819e30397c31abfb. The 1,801 s soak belongs to cb0ff12. No new soak result in this run.
+
+| Software emulator, same seeded routes | Same-run 6e9a08d | ddc21ee |
+|---|---:|---:|
+| District presentations/s and p50/95/99 gap bins ms | 12.995 / 70 / 146 / 200 | 14.615 / 62 / 146 / 200 |
+| Orchard presentations/s and p50/95/99 gap bins ms | 15.847 / 62 / 146 / 200 | 16.339 / 44 / 150 / 200 |
+| District mean draws and triangles | 82 / 70,380 | 74 / 56,066 |
+| Orchard mean draws and triangles | 60 / 64,006 | 56 / 56,793 |
+| Rail intervals and rate Hz | 700 / 19.99 | 729 / 20.69 |
+| Rail p50/95/99 ms | 40.72 / 113.53 / 166.77 | 40.15 / 106.24 / 148.30 |
+| Rail 1% low Hz and gaps over 50 ms | 5.37 / 37.86% | 5.99 / 37.17% |
+| Peak sampled rail PSS KiB | 98,171 | 95,682 |
+| Chunk count and p95 ms | 52 / 852.261 | 48 / 976.312 |
+| Integration p99 ms | 0.205 | 0.199 |
+
+Within each rail phase, difference unique positive presentation timestamps. The 1% low is the reciprocal of the mean of the longest 1% of intervals rounded up. Previous cb0ff12 rail ran at 16.16 Hz with p95 134.36 ms, but even the unchanged district control rose from 9.918 to 12.995 presentations/s between jobs. The paired control predates the geometry culling change. No isolated pacing gain attributable to the mip filter.
+
+Reviewed wetLand, mare-side, Dhara-orchard and shoulder-aim against [cb0ff12 evidence](https://github.com/avinashverse6/Ranbhoomi/actions/runs/53033244407/artifacts/18361463682). The 1280 × 640 wetLand wall crop x [215,492), y [75,170) differed by only 0.00010 mean absolute RGB code units on a 0–255 scale. No convincing visible improvement there. Rider framing differs, so do not use that pair as a pixel benchmark. Aim remains separated in the static pose. Sampling action-3.mp4 at 4 Hz shows the bright release trace crossing the rival silhouette. This alone does not establish mesh penetration. Before changing animation, isolate prop, trace and target projections at release with the same camera.
+
+**NEEDS PHONE TEST** · ARM presentation and thermal stability, memory, sound and touch response. Two-device LAN remains unverified.
+
+**NOT DONE** · The phase table above still applies. No reliable frame-time target, comprehensive material or blended-pose clearance, or integrated LAN acceptance. The disposable update test rejected the mismatched certificate and retained its preference. Original signing key unavailable. No compatible in-place upgrade.

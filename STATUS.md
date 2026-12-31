@@ -650,3 +650,39 @@ Same run d0ff47c → c0868b3 district 14.659 → 14.710 presentations/s, p50/95/
 ### NEEDS PHONE TEST / NOT DONE
 
 The 30-minute soak predates this HUD-only change. Default landscape touch checked on the emulator. Exhaustive customized control widths, mirrored icon readability, screen-reader operation, long-run handset pacing, physical sound and two-client LAN remain unverified. Preserve prior fallbacks. Next inspect camera lines around overhead foliage, the fort gate banner and low roofs in the mounted recordings. Keep gameplay collision independent from camera visibility. No data or signing changes.
+
+## Mounted visibility, wardrobe and render cadence
+
+### VERIFIED • checkpoints before final canopy review
+
+- [5d42e2b](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52979267915) passed. [Capture set](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52979267915/artifacts/18342010161). The original licensed character now carries bind-space leather banding over a muted jacket, dark trousers and brown footwear. The garment material follows the existing UVs, without an extra texture sampler. The Mare and Rath share a raised neck profile and 360 additional opaque triangles bound to the neck. Human contact and framing, mounted stance, both ARM package checks and the Android gameplay suite passed. The soak ran 1804 seconds with 13 landings across 14 starts.
+- [92b44fe](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52993031294) passed. [Capture set](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52993031294/artifacts/18345842707). The close-actor lateral camera offset now persists through zoom for actors in line of sight, with a converging view toward the close scene. No aim input, game action, physics or hitbox changes. At 330 px comparison width the player and rival head centers in shoulder-aim.png separate by approximately 56 px versus 35 px at c0868b3. The full pose can still overlap during release. The independent new gait-roof.mp4 fixture exposed the boom lifting through eaves at 7.4 seconds, despite the first two-sided mesh checks passing. This checkpoint remains a fallback, not a solution to all camera obstruction.
+- The late callback scheduler now rephases missed 30 Hz slots rather than issuing an immediate catch-up request. It does not change fixed-step simulation or lower resolution. A synthetic 90 Hz trace with a late callback previously produced 22.2 ms intervals, a 120 Hz trace produced 25 ms. CadenceTest asserts no interval below 33 ms in interrupted 30 Hz request sequences plus steady count checks. Render requests and actual presented frames are different metrics. See [Android frame pacing](https://developer.android.com/games/sdk/frame-pacing) and [Choreographer timestamps](https://developer.android.com/reference/android/view/Choreographer.FrameCallback).
+- Matched d0ff47c → 92b44fe, SwANGLE. District 14.314 → 14.819 Hz and histogram p95/p99 146/200 → 142/200 ms. Orchard 17.626 → 17.560 Hz and 138/200 → 138/150 ms. Rail PSS maximum across six samples 94,242 → 109,386 KiB. The six-route pooled presented gaps, excluding phase boundaries, gave 21.65 → 21.90 Hz, p50/p95/p99 39.01/107.24/152.49 → 37.94/111.44/139.92 ms. Slowest 1% mean-gap reciprocal 5.53 → 5.93 Hz. Frame gaps above 50 ms 39.45% → 36.01%. Two resource integrations exceeded 8 ms, worst 16.971 ms. Timings do not establish a general win.
+
+### VERIFIED • 6e9a08d integrated internal checkpoint
+
+[Android run](https://github.com/avinashverse6/Ranbhoomi/actions/runs/53005838690) and [actual captures](https://github.com/avinashverse6/Ranbhoomi/actions/runs/53005838690/artifacts/18351082920). Compared to 92b44fe, gait-roof.mp4 at 7.4 seconds no longer shows a full dark panel. The rider and route remain visible under the eave. The same elapsed sample of gait-1.mp4 now shows the rider instead of a large branch. These are repeated input traces, not identical simulation timestamps. The game bakes large elevated faces into a camera-only index with 41,126 entries including duplicate cell margins, about 1.48 MB raw. Opposed segment checks passed at each indexed centroid. The lens now checks clearance on its final upward movement. The depth fade includes intervening branches on mounted cameras. No change to hit volumes, game movement speed, input layout or render resolution.
+
+60 simulated matches including 24 at 80 participants, 30 wins, 30 losses and 1,769 bot eliminations. Local gallery test 216 traversals and Motion 54 runs. Android entry, free landing, stair ascent with stable audio process, pickup, jump, inventory, mounted actions, graphics toggles, restart and 1,805 s emulator soak (11 starts, 10 landings) passed. The soak is continuous, not eleven guaranteed complete games. Signed package 175,446,734 bytes with ARMv7/ARM64/x86_64 native entries. Only x86_64 executed. SHA256 7cf569e8ed8028c82908ae749f6b7d0bc109c9c3a98645cd445332bfca843e22.
+
+| Same-run SwANGLE metrics | d0ff47c | 6e9a08d |
+|---|---:|---:|
+| District presentations/s, histogram p95/p99 ms | 10.221, 200/350 | 10.059, 200/250 |
+| Orchard presentations/s, histogram p95/p99 ms | 12.347, 200/250 | 11.959, 200/250 |
+| Six routes pooled positive presentation intervals | 538 | 549 |
+| Mean Hz / slowest 1% Hz | 15.13 / 3.88 | 15.57 / 4.16 |
+| p50 / p95 / p99 ms | 53.43 / 138.78 / 220.44 | 54.47 / 123.54 / 193.94 |
+| Gaps over 50 ms | 60.59% | 59.93% |
+| Render thread CPU / wall p95 ms | 8.01 / 17.43 | 7.72 / 14.37 |
+| Resource integration p99 / maximum ms | 0.164 / 0.217 | 0.251 / 7.483 |
+| Chunk median / p95 / maximum ms | 441 / 1326 / 1479 | 330 / 1179 / 1308 |
+| Highest sampled rail PSS KiB | 101450 | 109363 |
+
+Pooled gaps use sorted distinct positive display stamps within each phase, no phase crossings. Slowest 1% uses reciprocal of mean of longest ceil(N/100) gaps. Mixed trials, including slightly lower district and orchard throughput. Keep the d0ff47c fallback. The evidence supports the camera and wardrobe changes, not a claim of faster handset rendering.
+
+### NEEDS PHONE TEST / NOT DONE
+
+Actual ARM frame pacing, thermals, memory under pressure, audio output and two-device LAN remain unverified. The isolated emulator rejected the different 0.11 signing certificate and retained its saved preference. The old key is unavailable. No replacement, owner install or data changes. Do not distribute a partial APK.
+
+The gate banner can still hide the horse muzzle at contact. The near-actor camera opens a gap but cannot guarantee separation for every bow pose, shoulder side and obstacle. The new straps and materials retain the existing human topology. Horse anatomy, rider seat deformation, full regional material coverage, complete cinematic motion and lighting remain short of the reference. No comparison to handset 30/60 FPS can be made from SwANGLE. Preserve LAN isolation. Next prioritize measured driver wait and pressure on authorized ARM hardware if available, and review gate fabric clearance separately from gameplay collision.

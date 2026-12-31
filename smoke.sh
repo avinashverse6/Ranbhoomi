@@ -657,7 +657,7 @@ for side in A B;do
   case "$sample" in bare) mantle=false;plain=true;; vest) plain=true;; roll) roll=true;; esac
   adb shell am force-stop game.dhara
   adb logcat -c
-  timeout 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ei tier 2 --ei probe 15 --ei preview 3 --ez target true --ez mantle "$mantle" --ez plainVest "$plain" --ez rollTest "$roll"
+  timeout 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ei tier 2 --ei preview 3 --ez target true --ez mantle "$mantle" --ez plainVest "$plain" --ez rollTest "$roll"
   await_event FRAME_OK
   adb shell input tap 756 418
   await_event 'PAGE 2'
@@ -665,6 +665,8 @@ for side in A B;do
   adb exec-out screencap -p >out/$tag.png
   adb shell dumpsys SurfaceFlinger --timestats -clear -enable >/dev/null
   adb shell input tap 882 352
+  await_event "PRIMARY 3"
+  await_event "FOLEY_STREAM 6"
   await_event 'IMPACT 3'
   sleep 6
   adb shell dumpsys SurfaceFlinger --timestats -dump >out/$tag-layer.txt

@@ -46,7 +46,6 @@ for ride in 0 1 2;do
  adb shell am force-stop game.dhara
  adb logcat -c
  pasture=false
- if [ "$ride" = 0 ];then pasture=true;fi
  timeout 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ei mount "$ride" --ez pasture "$pasture"
  await_event FRAME_OK
  adb shell input tap 756 418
@@ -339,7 +338,7 @@ for variant in reference light rawGround medium redraw unbatched instanced crowd
  # Keep related toggle pairs together on fresh disposable AVDs. Never
  # restart inside a match, a timing pair or the continuous soak.
  case "$variant" in
-  unbatched|oldWater|fallback)
+  unbatched|oldWater|mist|fallback)
    timeout 12 adb emu kill
    wait "$avd_pid" || true
    boot_avd
@@ -360,7 +359,7 @@ for variant in reference light rawGround medium redraw unbatched instanced crowd
  if [ "$variant" = oldFacade ] || [ "$variant" = high ] || { [ "$probe" -ge 14 ] && [ "$probe" -le 17 ]; };then tier=2;fi
  # Resize only at tier boundaries, not between every optical toggle.
  case "$variant" in
-  high|oldWater|fallback) adb shell wm size 800x1280;sleep 3;;
+  high|oldWater|mist|fallback) adb shell wm size 800x1280;sleep 3;;
   coverTest) adb shell wm size 540x960;sleep 3;;
  esac
  echo "BENCH $variant"

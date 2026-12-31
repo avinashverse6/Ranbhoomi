@@ -27,6 +27,47 @@ timeout 10 adb shell input keyevent 82
 adb shell wm size 540x960
 
 }
+await_event(){
+ local livepid
+ livepid=$(adb shell pidof game.dhara | tr -d '\r')
+ test -n "$livepid"
+ for ((j=1;j<=${2:-60};j++));do
+  if adb logcat -d -s Filament AndroidRuntime | grep -E "reason:|FATAL EXCEPTION";then exit 1;fi
+  if adb logcat -d --pid="$livepid" -s Dhara | grep "$1";then return;fi
+  sleep 1
+ done
+ exit 1
+}
+# Keep motion evidence on its own disposable boot, before paired timings.
+boot_avd
+sleep 15
+timeout 160 adb install out/Dhara.apk
+for ride in 0 1 2;do
+ adb shell am force-stop game.dhara
+ adb logcat -c
+ pasture=false
+ if [ "$ride" = 0 ];then pasture=true;fi
+ timeout 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ei mount "$ride" --ez pasture "$pasture"
+ await_event FRAME_OK
+ adb shell input tap 756 418
+ await_event "RIDING true $ride"
+ await_event 'PAGE 2'
+ sleep 2
+ adb shell screenrecord --size 960x540 --bit-rate 4500000 --time-limit 10 /sdcard/gait-$ride.mp4 >out/gait-$ride.log 2>&1 &
+ record_pid=$!
+ sleep 1
+ adb shell input swipe 91 395 93 253 2350
+ await_event MOVE_OK
+ adb shell input swipe 305 220 760 220 800
+ adb shell input swipe 91 395 93 253 2900
+ wait "$record_pid"
+ adb pull /sdcard/gait-$ride.mp4 out/gait-$ride.mp4
+ test -s out/gait-$ride.mp4
+done
+test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+adb uninstall game.dhara
+timeout 12 adb emu kill
+wait "$avd_pid" || true
 boot_avd
 # Wait for Android services to settle before launching the first activity.
 sleep 15
@@ -379,17 +420,7 @@ for i in 1 2;do
 done
 adb logcat -c
 timeout -k 5 60 adb shell am start -W -n game.dhara/.Main
-await_event(){
- local livepid
- livepid=$(adb shell pidof game.dhara | tr -d '\r')
- test -n "$livepid"
- for ((j=1;j<=${2:-60};j++));do
-  if adb logcat -d -s Filament AndroidRuntime | grep -E "reason:|FATAL EXCEPTION";then exit 1;fi
-  if adb logcat -d --pid="$livepid" -s Dhara | grep "$1";then return;fi
-  sleep 1
- done
- exit 1
-}
+
 await_event FRAME_OK
 adb shell input tap 104 485
 await_event TRIAL_DONE

@@ -32,15 +32,19 @@ def fit(pos,norm,tint,mat,idx):
   p[:,1]+=.034*bell(z,.42,.21)*ramp(y,1.28,.23)
   p[:,2]+=.082*bell(z,-.98,.15)*bell(y,1.02,.18)
   # Dark stockings, shaded jaw and warm copper dapples.
-  coat=.50+.43*ramp(y,.26,.49)+.115*shoulder+.062*hip-.143*flank
+  coat=.34+.51*ramp(y,.26,.49)+.115*shoulder+.062*hip-.143*flank
   coat-=.39*ramp(z,1.39,.245)+.18*bell(z,1.18,.11)*bell(y,1.77,.15)
   coat+=.048*np.sin(z*41+y*7)*np.sin(y*33+x*11)
-  tint[:,:3]*=coat[:,None]*[.91,.84,.83]
+  tint[:,:3]*=coat[:,None]*[.88,.86,.80]
  if mat=='Field.Ironwood':
   tail=ramp(-z,1,.16)
   p[:,0]*=1+1.2*tail
   p[:,0]+=.058*tail*np.sin(y*4.9)
   p[:,2]-=.11*tail*bell(y,.39,.4)
+ # Lift the poll and draw the muzzle back, including tack and eye surfaces.
+ arch=ramp(y,1.28,.47)*ramp(z,.51,.71)
+ p[:,1]+=.122*arch
+ p[:,2]-=.085*arch+.085*ramp(z,1.41,.31)
  # Smooth displaced surface normals, retaining UV seams.
  faces=idx.reshape(-1,3);a,b,c=p[faces].transpose(1,0,2)
  ns=np.cross(b-a,c-a)
@@ -153,3 +157,26 @@ def drape():
  a=np.clip(a+np.random.default_rng(440).normal(0,4,(256,512,1)),0,255)
  out=io.BytesIO();Image.fromarray(a.astype('B')).save(out,'PNG')
  return np.array(verts,'<f'),np.array(faces,'<I'),out.getvalue()
+
+def mane():
+ """Tapered side locks bound to the animated crest. Shared opaque batch."""
+ vertices=[];faces=[]
+ for side in (-1,1):
+  for j,z in enumerate(np.linspace(.52,1.195,15)):
+   wave=np.sin(j*2.48+side)
+   high=np.interp(z,[.52,.68,.9,1.08,1.195],[1.758,1.835,1.93,1.985,2.01])
+   high+=.122*np.clip((z-.51)/.71,0,1)
+   wide=np.interp(z,[.52,.71,.97,1.195],[.18,.218,.155,.122])
+   for k,t in enumerate([0,.18,.55,1.]):
+    x=side*(.018+wide*np.sin(1.55*t**.73))
+    y=high+.024-(.24+.047*wave+.036*side)*t
+    bend=z-.145*t**1.35+.017*wave*t
+    for n in range(3):
+     w=(n-1)*(.044-.042*t**2)
+     tone=(1+.14*wave)*(.69 if n!=1 else 1)
+     vertices.append([x+(.018*side if n==1 else 0),y,bend+w,0,0,.133*tone,.091*tone,.069*tone,1,side*.85,.45,(n-1)*.31,2,0,0,0,1,0,0,0])
+     if k and n:
+      a=len(vertices)-1
+      quad=[a-4,a-1,a,a-4,a,a-3]
+      faces.extend(quad if side<0 else quad[::-1])
+ return np.array(vertices,'<f'),np.array(faces,'<I')

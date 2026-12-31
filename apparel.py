@@ -137,3 +137,60 @@ def courier(surface,v,img):
  v[:,1]-=.023*cap+.051*back*(1-cap)*(.85+.15*np.cos(99*x))
  v[:,2]-=.019*cap+.011*back
  return img
+
+def trail_atlas(v,indices,img):
+ """Paint in bind coordinates so the leather seams follow the licensed skin.
+ The existing UV islands, vertex weights, packed texture count and sizes stay intact.
+ """
+ rgb=np.array(img.convert('RGB'))
+ h,w=rgb.shape[:2]
+ grain=np.asarray(Image.open('data/leather_red_02_coll1.jpg').convert('L').resize((512,512)),dtype='f')
+ grain=(grain-grain.mean())/max(grain.std(),1)
+ for tri in indices.reshape(-1,3):
+  points=v[tri,:3]
+
+  uv=v[tri,3:5]*[w,h]-.5
+  lo=np.maximum(0,np.floor(uv.min(0)).astype(int))
+  hi=np.minimum([w,h],np.ceil(uv.max(0)).astype(int)+1)
+  if np.any(hi<=lo):continue
+  ab=(uv[1:]-uv[0]).T
+  if abs(np.linalg.det(ab))<.01:continue
+  j,i=np.mgrid[lo[1]:hi[1],lo[0]:hi[0]]
+  b,c=np.einsum('ij,jkl->ikl',np.linalg.inv(ab),[i-uv[0,0],j-uv[0,1]])
+  inside=(b>=-.001)&(c>=-.001)&(b+c<=1.001)
+  if not inside.any():continue
+  i,j,b,c=i[inside],j[inside],b[inside],c[inside]
+  x,y,z=(points[0]+b[:,None]*(points[1]-points[0])+c[:,None]*(points[2]-points[0])).T
+  ax=abs(x)
+  raw=rgb[j,i].astype('f')
+  l=raw@np.array([.26,.62,.12])
+  rough=grain[(y*1720).astype(int)%512,((x+z*.47)*1720).astype(int)%512]
+  # Fit the warm vamp, turned cuff and welt over the existing foot shape.
+  boot=y<.222
+  upper=np.clip(.52+.004*l+.086*rough,.32,1.45)
+  upper*=np.where(y<.031,.40,np.where(y<.038,1.26,1))
+  upper*=np.where((y>.18)&(y<.205),.69,1)
+  upper*=np.where(abs(y-.207)<.0025,1.48,1)
+  raw[boot]=upper[boot,None]*[105,69,43]
+  # Preserve seams and wrinkles, restrict dye to the garment.
+  cloth=(y>.86)&(y<1.48)&(ax<.46)&((ax>.10)|(y<1.36)|(z<.015))
+  shade=np.clip(.36+l/54,.40,1.65)
+  raw[cloth]=shade[cloth,None]*[40,49,60]
+  trousers=(y>=.222)&(y<=.86)&(ax<.31)
+  raw[trousers]=np.clip(.19+l[trousers,None]/76,.33,1.36)*[49,48,46]
+  # V inset, two shoulder bands and a separate diagonal chest strap.
+  inset=(y>1.10)&(y<1.36)&(ax<.093)&(z>.065)
+  raw[inset]=np.clip(.62+l[inset,None]/140,.5,1.55)*[50,45,41]
+  front=(z>.022)&(y>.98)&(y<1.445)&(ax<.195)
+  edge=abs(ax-(.172-.045*(y-1.0)))
+  cross=abs(x-.716*(y-1.213))
+  band=np.minimum(edge,cross)
+  hide=front&(band<.021)
+  wear=np.clip(.72+.005*l+.093*rough,.38,1.4)
+  wear*=np.where(band>.018,.5,1)
+  wear*=np.where((abs(band-.015)<.0015)&(np.sin(y*550)>.08),1.7,1)
+  raw[hide]=wear[hide,None]*[131,91,53]
+  buckle=front&(abs(y-1.115)<.02)&(cross<.029)&((cross>.021)|(abs(y-1.115)>.013))
+  raw[buckle]=[169,134,83]
+  rgb[j,i]=np.clip(raw,0,255)
+ return Image.fromarray(rgb)

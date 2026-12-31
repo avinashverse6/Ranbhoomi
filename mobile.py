@@ -259,6 +259,9 @@ def model(path):
     cards[:,:,:,8]=np.arange(len(cards))[:,None,None]/255
    batches.append((kind,flag,tex,v,idx));total+=len(idx)//3
  if name in ('Mare','Rath','Tusker'):
+  if name!='Tusker':
+   locks,hair=equine.mane()
+   batches.append((0,0,white,locks,hair));total+=len(hair)//3
   cloth,faces,dyed=equine.drape() if name=='Tusker' else equine.blanket()
   batches.append((0,0,texture(dyed),cloth,faces));total+=len(faces)//3
  if name=='Aura':
@@ -285,6 +288,7 @@ def model(path):
     v=fitted[surface];indices=fitted[surface+'i']
     assert np.isfinite(v).all() and indices.max()<len(v) and np.allclose(v[:,16:].sum(1),1)
     img=apparel.courier(surface,v,Image.open('cast/m006_'+surface+'.webp'))
+    if surface=='body':img=apparel.trail_atlas(v,indices,img)
     buf=io.BytesIO();img.save(buf,'PNG')
     batches.append((int(surface=='opacity'),0,texture(buf.getvalue()),v,indices))
     total+=len(indices)//3

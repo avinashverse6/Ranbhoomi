@@ -52,7 +52,7 @@ final class Trial {
  void start(){
   app.game=new Match(app.basin,71,0,79);app.hud.enter(Hud.LOAD);
   app.game.comparison=true;
-  app.trial=this;app.due=0;
+  app.trial=this;app.cadence.reset();
  }
  static final String[] zones={"Town","Orchard","Field","Pass","River","Crowd"};
  static final float[] east={-350,425,-136,371,-63,-136},north={-186,196,24,653,-82,24};

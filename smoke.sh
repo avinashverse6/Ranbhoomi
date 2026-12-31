@@ -640,7 +640,7 @@ for item in 1 2 3 0 9 10;do
  for attempt in 1 2; do
  adb shell am force-stop game.dhara
  adb logcat -c
- timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ei preview "$item" --ez target true
+ timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ei preview "$item" --ez target true --ez mantle true
  await_event FRAME_OK
  adb shell input tap 756 418
  await_event 'PAGE 2'

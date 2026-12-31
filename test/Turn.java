@@ -26,6 +26,8 @@ public class Turn {
    assert p.weight==0&&p.cycle==0;
    p.tick(2,1f/rate,false);assert p.weight==0;
   }
+  for(int k=-10;k<=240;k++)assert Math.abs(Pivot.pulse(k*.001f))<=.009f;
+  assert Pivot.pulse(0)==0&&Pivot.pulse(.2f)==0&&Pivot.pulse(.04f)>0&&Pivot.pulse(.14f)<0;
   System.out.println("Standing turn cycles: both directions x six cadences, stance and rest passed");
  }
 }

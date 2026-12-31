@@ -16,6 +16,11 @@ final class Pivot {
   float target=Math.min(1,Math.abs(radians)/Math.max(.0001f,dt)*1.6f);
   weight+=(target-weight)*(1-(float)Math.exp(-dt*(target>weight?22:14)));
  }
+ static float pulse(float time){
+  if(time<=0||time>=.20f)return 0;
+  float u=time*5;
+  return .009f*(1-u)*(1-u)*(float)Math.sin(u*2*Math.PI);
+ }
  static float turn(float phase){
   float t=Math.max(0,(phase-.5f)*2);
   return CYCLE*(phase-.25f-t*t*(3-2*t));

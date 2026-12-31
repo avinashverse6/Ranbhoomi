@@ -313,6 +313,8 @@ def model(path):
      buf=io.BytesIO();img.save(buf,'PNG')
      batches.append((int(surface=='opacity'),101,texture(buf.getvalue(),prefix="rival_"),v,indices))
      total+=len(indices)//3
+  guards,faces=apparel.mantle()
+  batches.append((0,102,white,guards,faces));total+=len(faces)//3
  far=[]
  groups={}
  for kind,flag,tex,v,idx in batches:groups.setdefault((kind,flag,tex),[]).append((v,idx))

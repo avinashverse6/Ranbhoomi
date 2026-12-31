@@ -14,7 +14,7 @@ final class Hud extends View {
  final Main app;final SharedPreferences prefs;final Paint p=new Paint(3);
  final Bitmap chart=Bitmap.createBitmap(501,501,Bitmap.Config.ARGB_8888);
  int page,style,cap,volume,count,sensitivity,played,wins,best,record,scale;
- boolean left,stats,portrait,surfaces,batch;int effects;
+ boolean kick,left,stats,portrait,surfaces,batch;int effects;
  int move=-1,look=-1,attack=-1;
  float W,C,mx,my,lx,ly,ratio,tx,ty;
  int fps,quality;
@@ -44,6 +44,7 @@ final class Hud extends View {
   count=prefs.getInt("count",3);style=prefs.getInt("style",0);volume=prefs.getInt("volume",2);veteran=prefs.getBoolean("veteran",false);scale=prefs.getInt("scale",1);
   cap=prefs.getInt("cap",30);sensitivity=prefs.getInt("sensitivity",3);left=prefs.getBoolean("left",false);
   played=prefs.getInt("played",0);wins=prefs.getInt("wins",0);best=prefs.getInt("best",0);
+  kick=prefs.getBoolean("kick",false);
   effects=prefs.getInt("effects",0)&15;batch=prefs.getBoolean("batch",true);quality=prefs.getInt("quality",0);surfaces=prefs.getBoolean("surfaces",false);stats=prefs.getBoolean("stats",false);
   for(int i=0;i<padX.length;i++){
    padX[i]=prefs.getFloat("padX"+i,baseX[i]);padY[i]=prefs.getFloat("padY"+i,baseY[i]);
@@ -64,7 +65,7 @@ final class Hud extends View {
   SharedPreferences.Editor layout=prefs.edit();
   for(int i=0;i<padX.length;i++)layout.putFloat("padX"+i,padX[i]).putFloat("padY"+i,padY[i]);
   layout.apply();
-  prefs.edit().putInt("effects",effects).putBoolean("batch",batch).putBoolean("relaxed",relaxed).putBoolean("surfaces",surfaces).putInt("quality",quality).putInt("style",style).putInt("volume",volume).putBoolean("veteran",veteran).putInt("count",count).putInt("cap",cap)
+  prefs.edit().putBoolean("kick",kick).putInt("effects",effects).putBoolean("batch",batch).putBoolean("relaxed",relaxed).putBoolean("surfaces",surfaces).putInt("quality",quality).putInt("style",style).putInt("volume",volume).putBoolean("veteran",veteran).putInt("count",count).putInt("cap",cap)
     .putInt("scale",scale).putBoolean("stats",stats).putInt("sensitivity",sensitivity).putBoolean("left",left)
     .putInt("played",played).putInt("wins",wins).putInt("best",best).apply();
  }
@@ -114,6 +115,10 @@ final class Hud extends View {
    }
   }
   if(app.profile&&app.getIntent().getBooleanExtra("target",false)){
+   if(app.getIntent().getBooleanExtra("mantle",false)){
+    match.hero.vest=true;match.units[1].vest=true;kick=true;
+    android.util.Log.i("Dhara","MANTLE_PREVIEW");
+   }
    Match.Unit target=match.units[1];
    target.x=target.tx=match.hero.x;target.z=target.tz=match.hero.z+1.9f;
    target.think=90;match.yaw=0;
@@ -346,6 +351,7 @@ final class Hud extends View {
     label(page==END?(g.won()?"LAST STANDING":"DEFEATED"):page==PAUSE?"PAUSED":page==SETTINGS?"SETTINGS":"PACK",C,68,30,GOLD);
    }
    if(page==SETTINGS){
+    if(button("Impact roll "+(kick?"On":"Off"),C+160,188,162,46,false))kick=!kick;
     if(button("Move controls",C+160,125,162,46,false)){enter(EDIT);return;}
     if(button("Batch "+(batch?"On":"Off"),C-324,125,162,46,false))batch=!batch;
     if(quality==2&&surfaces){

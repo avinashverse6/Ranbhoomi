@@ -710,3 +710,19 @@ Rechecked paired graphics captures. Median submissions for batching 136 → 130,
 **NEEDS PHONE TEST** · ARM frame pacing, sustained memory and heat, audible playback and two-device LAN remain unverified.
 
 **NOT DONE** · Consistent frame delivery and sub-second chunk readiness, exhaustive blended release and camera clearance, full material coverage and physical LAN acceptance. Preserve the earlier timing fallback. Disposable emulator rejected the update with INSTALL_FAILED_UPDATE_INCOMPATIBLE and retained the saved setting. Original 0.11 signing key unavailable. No compatible upgrade or release.
+
+### Integrated acceptance review after cb0ff12
+
+**VERIFIED — offline bake only.** Rebuilt mobile.py before and after changing how roughness is filtered at distance. All 13 relief chains preserve every base pixel and every normal and occlusion byte. Both mobile outputs total 391,753,436 bytes before packaging. The fort's 87,381 lower-level roughness samples changed by +2.93/255 on average (range −1 to +37). The other 12 maps each changed by less than one code value on average. The filter averages fourth-power roughness and adds bounded normal variance scaled for the shader. This estimates unresolved surface detail. It requires no new runtime samples, texture storage or resolution reduction. Run python3 test_finish_mips.py for flat, varying, saturation and channel invariants. Both tests passed. Keep cb0ff12 as the tested Android reference until paired captures establish the result.
+
+| Phase | VERIFIED on previous Android reference or host | NEEDS PHONE TEST / NOT DONE |
+|---|---|---|
+| 0 | Seeded rail and presentation traces, PSS snapshots, benchmark report path | Physical presentation timing, GPU timings where supported and sustained thermal results |
+| 1 | Paired geometry reduction, terrain compression fallback and repeated 30-minute software soaks | District and orchard p95 still 200 ms in the last emulator pair. No stable 30/60 claim. Validate readiness during ordinary turns. |
+| 2 | Six toggle comparisons above, architecture and terrain relief, selected water reflection, conditional bloom, depth haze, grading and instancing | New mip filter needs same-view comparison. No complete scanned material coverage, full volumetric integration or all-scene reflection. |
+| 3 | Fixed-step and stair tests, close aim reference, mounted gate clearance | Reviewed action-3.mp4 at four samples/s. Brief projected item and rival overlap around release remains. No exhaustive blended pose, indoor or physical touch clearance claim. |
+| 4 | Manual drop and guided path, 80 participants, seeded outcomes, mounts, movement and graphical controls | Human and mount likeness remains approximate. Audio output and responsiveness require hardware. |
+| 5 | Separate LAN laboratory retained | Integrated rooms, reconnect and two physical clients remain outside offline acceptance. |
+| Distribution | cb0ff12 packaging checks and disposable upgrade rejection above | Missing original private signing key blocks a compatible update. Preserve installed data. No delivery approved here. |
+
+Next compare a slow approach to the fort and a shallow-angle pan along the same facade with materials enabled versus cb0ff12. Check distant highlights, seams, base detail, thermal pacing and presentation gaps independently. Do not count this filter as a frame-rate improvement.

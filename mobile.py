@@ -1,4 +1,5 @@
 """Bake skinned poses and interleaved draw buffers from project glTF, never game logic."""
+import finish_mips
 import overhead,apparel,gait,district,equine,relics
 import numpy as np,struct,json,io,hashlib,shutil
 from pathlib import Path
@@ -660,9 +661,7 @@ assert hashlib.sha256(stone).hexdigest()=="d13c3bc6c1f9ece11d0c3b6b34eb0b61e81fc
 channels=Image.open(io.BytesIO(stone)).split()
 with (M/"fortSurface").open("wb") as out:
  out.write(pack(512,512))
- for level in range(10):
-  edge=512>>level
-  out.write(Image.merge("RGBA",[a.resize((edge,edge),Image.Resampling.BILINEAR) for a in channels]).tobytes())
+ out.writelines(finish_mips.levels(channels))
 assert (M/"fortSurface").stat().st_size==1398108
 # Art-directed dielectric detail from existing licensed architecture. Luminance
 # relief is an estimate, never substitute it for a measured normal scan.
@@ -680,9 +679,7 @@ for key in sorted(facades):
  levels=Image.fromarray(np.rint(data*255).astype('B')).split()
  with (M/('relief-'+key)).open('wb') as out:
   out.write(pack(256,256))
-  for level in range(9):
-   edge=256>>level
-   out.write(Image.merge('RGBA',[ch.resize((edge,edge),Image.Resampling.BILINEAR) for ch in levels]).tobytes())
+  out.writelines(finish_mips.levels(levels))
  assert (M/('relief-'+key)).stat().st_size==349532
 print("Architectural relief maps",len(facades))
 # Offline mip filtering, RGBA8 transfer levels. Ground masks remain compact PNGs.

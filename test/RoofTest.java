@@ -6,8 +6,13 @@ public class RoofTest {
   int count=0;
   for(float[] f:roofs.tiles)for(int i=0;i<f.length;i+=9){
    float x=(f[i]+f[i+3]+f[i+6])/3,y=(f[i+1]+f[i+4]+f[i+7])/3,z=(f[i+2]+f[i+5]+f[i+8])/3;
+   float a=f[i+3]-f[i],b=f[i+4]-f[i+1],c=f[i+5]-f[i+2];
+   float d=f[i+6]-f[i],e=f[i+7]-f[i+1],h=f[i+8]-f[i+2];
+   float nx=b*h-c*e,ny=c*d-a*h,nz=a*e-b*d;
+   float scale=(float)Math.sqrt(nx*nx+ny*ny+nz*nz);
+   nx/=scale;ny/=scale;nz/=scale;
    for(int sign:new int[]{1,-1}){
-    float t=roofs.limit(x,y-sign,z,0,2*sign,0,1);
+    float t=roofs.limit(x-sign*nx,y-sign*ny,z-sign*nz,2*sign*nx,2*sign*ny,2*sign*nz,1);
     assert t>0&&t<.502f:"roof miss "+t+" "+x+" "+z;
    }
    count++;

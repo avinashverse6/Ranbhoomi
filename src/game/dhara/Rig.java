@@ -331,8 +331,13 @@ final class Rig {
    }
    if(h.riding&&k>0){
     // Check the sightline to the upper torso, not only the ground footprint.
-    float safe=roofs.limit(h.x+shiftX,y-.16f,h.z+shiftZ,ox,oy+.16f,oz,k);
-    if(safe<k)k=max(0,safe-.26f/length);
+    // Anchor below the eaves. Trace to the actual lens height including
+    // its top margin. Do not lift the camera back through a detected roof.
+    float anchor=min(y,floor+seats[h.mount]+.37f);
+    oy+=y-anchor;
+    y=anchor;
+    float safe=roofs.limit(h.x+shiftX,y,h.z+shiftZ,ox,oy+.23f,oz,k);
+    if(safe<k)k=max(0,safe-.32f/length);
    }
    // When a stairwell collapses the boom, bring the lens over the pack.
    float narrow=h.riding?0:max(0,1-min(k,arm)/(g.comparison?.45f:.64f));
@@ -354,7 +359,11 @@ final class Rig {
    if(h.riding){
     f.leafDepth=max(0,arm*length-.32f);
     float squeeze=max(0,1-arm*length/2.55f);
-    y+=squeeze*.63f*(1-Math.min(1,arm*3));
+    if(squeeze>0){
+     float lift=.72f*squeeze;
+     float headroom=roofs.limit(x,y+arm*oy,z,0,lift+.14f,0,1);
+     y+=max(0,headroom*(lift+.14f)-.14f);
+    }
     f.fov+=squeeze*12;
     narrow=squeeze;
    }

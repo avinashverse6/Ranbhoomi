@@ -882,8 +882,8 @@ final class Stage implements GLSurfaceView.Renderer {
     boundDetail=relief.id;
    }
    // Mounted sightline only. Fade leaf cutouts nearer than the rider,
-   // retaining trunks, solid architecture, and all foliage beyond the mount.
-   float leaf=d!=null&&d.tree>=0&&p.kind==1?current.leafDepth:0;
+   // including branches crossing the boom, leaving solid architecture untouched.
+   float leaf=d!=null&&d.tree>=0?current.leafDepth:0;
    Program use=p.kind==1&&p.flag==26&&m.boundaries==null?crownProgram:d!=null&&(d.coverage<1||leaf>0)?(copies>1?groupFade:transition):reflecting?reflected:relief!=null?(copies>1?groupStone:stone):p.kind==9?opaque:p.kind==8?halo:p.kind==7&&premium&&app.probe!=16?water:p.kind==7&&app.probe!=16?river:p.kind==2&&premium?earth:copies>1?grouped:m.bones>0?(p.kind==0?skinSolid:actor):p.kind==2?land:p.kind==0?opaque:basic;
    if(use==skinSolid&&premium&&plateProgram!=null&&(p.flag==102||p.flag==10))use=plateProgram;
    if(use!=active){

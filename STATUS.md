@@ -545,3 +545,32 @@ ARM graphics memory, frame pacing, sustained thermal load, audio quality and fee
 ### NOT DONE
 
 No promotion or delivery. No post-change long soak, complete horse gait replacement, full camera clearance, photorealism or two-phone LAN validation. The disposable emulator rejected the signature mismatch again and retained its saved preference. The old key remains unavailable. Do not modify existing installations.
+
+## Rival texture isolation • 226417c • internal only
+
+### VERIFIED
+
+[Android run](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52869662227) and [AVD screenshots, recordings and text logs](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52869662227/artifacts/18294537534). The prior run 52865463358 completed its four trials but lost the emulator during forceHud (Zygote restarted). The rerun starts fresh disposable AVDs between independent fixture groups, never inside the trial sequence or soak. It passed 60 simulations (30 wins and 30 losses), Android entry and restart, movement, stairs, mounts and a continuous 1806 seconds with 13 rounds and 12 landings.
+
+Only Adult 07's three 1024-square chains changed. Same source pixels and mip levels, ETC2 RGBA8/EAC after a driver format and upload probe, original RGBA8 if unavailable. Raw sidecars remain in the package. The rival-only profile override exercises the uncompressed path. The packed payload is 4,194,384 versus 16,777,212 bytes. Whole-route peak texture accounting dropped from 243,268,984 to 230,686,156 bytes. These are API payload estimates, not measured driver allocation. No tier, geometry, resolution or foliage reduction.
+
+Use rival_report.py with Dhara-rail.txt, rawA-rail.txt, rawB-rail.txt, blocksB-rail.txt in order. Each cold launch uses the same binary and benchmark button. All four completed the same 60 first-request groups by region, cell and priority. Presentation gaps exclude region changes. PSS is sampled six times per run.
+
+| Path | Peak sampled KiB | Median ready ms | Presented Hz | Gap p50 / p95 / p99 ms |
+|---|---:|---:|---:|---|
+| ETC2 first |94303|402.98|15.69|51.51 / 145.91 / 203.74|
+| RGBA first |122909|407.45|15.87|51.85 / 139.38 / 196.19|
+| RGBA second |116182|449.82|15.62|52.38 / 144.43 / 198.37|
+| ETC2 second |100182|381.13|15.56|51.83 / 146.22 / 201.22|
+
+Earlier completed quartet in 52865463358 yielded 338/426/337/418 ms median readiness respectively. No repeatable causal loading win. Across the slowest ten numeric CELL_SPLIT completions per final rail log including startup, mean request-to-dispatch was 906/1179/923/1013 ms and texture work 9/8/18/9 ms. Next correlate the preceding worker task and its occupancy with each delayed request. Do not assume speculation or decode caused that wait.
+
+Separate 670bb64 control versus 226417c moving 9.695 → 9.876 Hz, p95 250 → 200 ms. Orchard 12.432 → 12.218 Hz, p95 122 → 200 ms. The earlier pair had moving 10.153 → 10.306 Hz but p95 200 → 250 ms. Keep this as a memory checkpoint only. Retain d6cd0b2 performance fallback and 670bb64 visual control. Compared shoulder-motion.png to the prior run, inspected pasture.png, loft-game.png and both orchard views. Rival jacket and hair remain visible, rider boot clears the hint, bow still overlaps the torso. No claim of pixel identity or universal clearance.
+
+### NEEDS PHONE TEST
+
+Actual ARM resident memory, driver support, sustained frame pacing, touch feel, sound balance and thermal behavior remain unknown.
+
+### NOT DONE
+
+No throughput acceptance or promotion. Full gait replacement, extreme camera clearance and physical LAN testing remain open. The isolated upgrade attempt again rejected mismatched signatures and preserved the test preference. No signing or owner data changes. No release.

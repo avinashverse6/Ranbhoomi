@@ -230,7 +230,7 @@ for version in control Dhara;do
  # Paired static shop and exterior, identical camera hook on both builds.
  for street in 1 2 3 4 5 6 7 8 9 10 11 12;do
   # Isolate the street gallery after the stair video on both sides of the pair.
-  if [ "$street" = 5 ];then
+  if [ "$street" = 4 ] || [ "$street" = 5 ];then
    timeout 12 adb emu kill
    wait "$avd_pid" || true
    boot_avd
@@ -240,7 +240,11 @@ for version in control Dhara;do
   for stairAttempt in 1 2; do
   # Hold both exterior views after two simulation seconds. The stair replay stays live.
   freeze=3
-  if [ "$street" = 4 ];then freeze=0;fi
+  if [ "$street" = 4 ];then
+   freeze=0
+   audio_before=$(adb shell pidof audioserver | tr -d '\r')
+   test -n "$audio_before"
+  fi
   adb logcat -c
   localTransfers=false
   if [ "$version" = Dhara ] && [ "$street" = 11 ];then localTransfers=true;fi
@@ -269,6 +273,9 @@ for version in control Dhara;do
     echo "AVD recorder crashed after stair input. Replay one fresh stair fixture."
     continue
    }
+   audio_after=$(adb shell pidof audioserver | tr -d '\r')
+   echo "STAIR_AUDIO $version $audio_before $audio_after"
+   test "$audio_after" = "$audio_before"
    adb pull /sdcard/mill.mp4 out/$version-mill.mp4
    adb logcat -d -s Dhara | grep UPSTAIRS
    adb exec-out screencap -p >out/$version-mill.png

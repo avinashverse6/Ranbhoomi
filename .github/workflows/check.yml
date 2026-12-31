@@ -38,6 +38,7 @@ jobs:
           java -ea -cp out/tests game.dhara.River
           java -ea -cp out/tests game.dhara.Keep
           java -ea -cp out/tests game.dhara.Buckets
+          java -ea -cp out/tests game.dhara.GateRide
           java -ea -cp out/tests game.dhara.RoofTest
           java -ea -cp out/tests game.dhara.CadenceTest
           java -ea -cp out/tests game.dhara.Turn

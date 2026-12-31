@@ -444,7 +444,11 @@ final class Match {
   }
   if(a.riding){
    float reach=a.mount==2?2.65f:a.mount==1?1.12f:.76f;
-   for(float t=-.68f;t<=reach;t+=.40f)if(b.blocked(x+t*sinf(a.yaw),z+t*cosf(a.yaw),pad*.74f))return false;
+   float forwardX=sinf(a.yaw),forwardZ=cosf(a.yaw);
+   for(float t=-.68f;t<reach;t+=.40f)if(b.blocked(x+t*forwardX,z+t*forwardZ,pad*.74f))return false;
+   // The mare's face reaches 1.636 m in its longest baked pose. A narrow
+   // final probe covers the muzzle without widening the rider or changing combat.
+   if(a.mount==0&&b.blocked(x+1.44f*forwardX,z+1.44f*forwardZ,.27f))return false;
   }
   return true;
  }

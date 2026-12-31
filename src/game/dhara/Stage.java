@@ -624,7 +624,7 @@ final class Stage implements GLSurfaceView.Renderer {
   halo=new Program(false,false,false,false,HALO);
   // A separate program confines screen-door work to transitioning overlays.
   String dissolve=SURFACE.replace("void main(){",
-    "void main(){if(fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>=tile.x)discard;");
+    "void main(){if(fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>=tile.x*(tile.y>0.?smoothstep(tile.y-.64,tile.y+.12,1./gl_FragCoord.w):1.))discard;");
   transition=new Program(false,false,false,false,dissolve);
   groupFade=new Program(false,false,false,true,dissolve);
   grouped=new Program(false,false,false,true);
@@ -881,7 +881,10 @@ final class Stage implements GLSurfaceView.Renderer {
     glActiveTexture(GL_TEXTURE6);Stage.bind2D(relief.id);glActiveTexture(GL_TEXTURE0);
     boundDetail=relief.id;
    }
-   Program use=p.kind==1&&p.flag==26&&m.boundaries==null?crownProgram:d!=null&&d.coverage<1?(copies>1?groupFade:transition):reflecting?reflected:relief!=null?(copies>1?groupStone:stone):p.kind==9?opaque:p.kind==8?halo:p.kind==7&&premium&&app.probe!=16?water:p.kind==7&&app.probe!=16?river:p.kind==2&&premium?earth:copies>1?grouped:m.bones>0?(p.kind==0?skinSolid:actor):p.kind==2?land:p.kind==0?opaque:basic;
+   // Mounted sightline only. Fade leaf cutouts nearer than the rider,
+   // retaining trunks, solid architecture, and all foliage beyond the mount.
+   float leaf=d!=null&&d.tree>=0&&p.kind==1?current.leafDepth:0;
+   Program use=p.kind==1&&p.flag==26&&m.boundaries==null?crownProgram:d!=null&&(d.coverage<1||leaf>0)?(copies>1?groupFade:transition):reflecting?reflected:relief!=null?(copies>1?groupStone:stone):p.kind==9?opaque:p.kind==8?halo:p.kind==7&&premium&&app.probe!=16?water:p.kind==7&&app.probe!=16?river:p.kind==2&&premium?earth:copies>1?grouped:m.bones>0?(p.kind==0?skinSolid:actor):p.kind==2?land:p.kind==0?opaque:basic;
    if(use==skinSolid&&premium&&plateProgram!=null&&(p.flag==102||p.flag==10))use=plateProgram;
    if(use!=active){
     glUseProgram(use.id);active=use;glUniformMatrix4fv(use.projection,1,false,vp,0);
@@ -909,7 +912,7 @@ final class Stage implements GLSurfaceView.Renderer {
    }else glVertexAttribPointer(2,4,GL_FLOAT,false,stride,p.vertexOffset+20);if(stride!=32)glVertexAttribPointer(3,3,GL_FLOAT,false,stride,p.vertexOffset+36);
    if(m.bones>0){glVertexAttribPointer(4,4,GL_FLOAT,false,stride,p.vertexOffset+48);glVertexAttribPointer(5,4,GL_FLOAT,false,stride,p.vertexOffset+64);}
    }else glBindVertexArray(p.vao);
-   if(use==transition||use==groupFade){fading++;glUniform2f(use.tile,d.coverage,0);}
+   if(use==transition||use==groupFade){fading++;glUniform2f(use.tile,d.coverage,leaf);}
    if(p.kind==6)glUniform2f(use.tile,d.item,d.phase);
    if(p.kind==3||p.kind==6||p.kind==5){glEnable(GL_BLEND);glDepthMask(false);}
    if(p.kind==8){glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE);glDepthMask(false);}

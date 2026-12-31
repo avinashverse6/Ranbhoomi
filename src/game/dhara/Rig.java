@@ -19,7 +19,7 @@ final class Rig {
  final Draw[] list=new Draw[512];int count,quality,tile,style;
  Match source;boolean camp,surfaces,batch;int fx;
  final float[] view=new float[16];
- float hx,hz,dx,dz,fov,velocityX,velocityZ;
+ float hx,hz,dx,dz,fov,velocityX,velocityZ,leafDepth;
  Rig(){for(int i=0;i<list.length;i++)list[i]=new Draw();}
  Draw add(String name,float x,float y,float z,float yaw,float scale){
   Draw p=list[count++];p.armor=false;p.tree=-1;p.turnWeight=0;p.inflation=1;p.coverage=1;p.roll=0;p.carry=0;p.legs=-1;p.sx=p.sz=0;p.flash=0;p.localArrow=false;p.heldArrow=false;p.missile=false;p.recoil=0;p.name=name;p.x=x;p.y=y;p.z=z;p.yaw=yaw;p.scale=scale;p.clip=null;p.item=-1;p.index=-1;return p;
@@ -62,7 +62,7 @@ final class Rig {
   long last;Match old;
   final Districts districts;
   Motion(Main app){districts=new Districts(app.bytes("placements"));}
-  float actionRoom,linger,tallFocus,longFocus,wideFocus;
+  float actionRoom,linger,tallFocus,longFocus,wideFocus,parallax;
   void capture(Rig f,Match g,Hud hud,long now){
    float dt=min(.15f,(now-last)*1e-9f);last=now;
    Match.Unit h=g.hero;
@@ -75,7 +75,8 @@ final class Rig {
    f.velocityZ=g.flight==1?cruise*Match.cosf(g.routeYaw):g.flight==2?g.glideZ:h.vz;
    f.tile=Districts.cell(h.x,h.z);
    f.dx=Match.sinf(g.yaw);f.dz=Match.cosf(g.yaw);
-   if(g!=old){actionRoom=linger=tallFocus=longFocus=wideFocus=0;java.util.Arrays.fill(tracked,false);java.util.Arrays.fill(stride,0);java.util.Arrays.fill(running,false);java.util.Arrays.fill(far,false);java.util.Arrays.fill(near,false);old=g;feet.tick(0,0,false);lastTravel=0;ground=g.b.floor(h.x,h.z);arm=1;heading=g.yaw;zoom=clock=ridePhase=equip=0;item=h.weapon;}
+   f.leafDepth=0;
+   if(g!=old){parallax=actionRoom=linger=tallFocus=longFocus=wideFocus=0;java.util.Arrays.fill(tracked,false);java.util.Arrays.fill(stride,0);java.util.Arrays.fill(running,false);java.util.Arrays.fill(far,false);java.util.Arrays.fill(near,false);old=g;feet.tick(0,0,false);lastTravel=0;ground=g.b.floor(h.x,h.z);arm=1;heading=g.yaw;zoom=clock=ridePhase=equip=0;item=h.weapon;}
    if(hud.page==Hud.PLAY||f.camp)clock+=dt;
    if(item!=(h.bare?-1:h.weapon)){item=h.bare?-1:h.weapon;equip=.52f;}
    if(hud.page==Hud.PLAY){equip=max(0,equip-dt);if(h.riding)ridePhase=h.speed<.2f?clock*.45f:(1+g.rideCycle-g.lag()*g.rideStep)%1;}
@@ -308,6 +309,18 @@ final class Rig {
    // Additional parallax for the drawn silhouette. Obstruction tests below
    // still shorten the entire arm, including the eased lateral shift.
    shoulder+=tallFocus*(.17f+.04f*zoom);
+   // Open a lateral sightline only for a nearby on-screen actor. Never move
+   // the world, character sockets or game aim. Suppress this in precision view.
+   float spaceForRival=0;
+   if(tall&&!g.aim)for(int n=1;n<g.units.length;n++){
+    Match.Unit other=g.units[n];if(other.hp<=0)continue;
+    float east=other.x-h.x,north=other.z-h.z,along=east*dx+north*dz;
+    if(along>.2f&&along<4.6f&&abs(east*dz-north*dx)<.85f&&abs(other.level-h.level)<1.6f)
+     spaceForRival=max(spaceForRival,min(1,(4.6f-along)*.5f));
+   }
+   parallax+=(spaceForRival-parallax)*(1-(float)exp(-dt*6));
+   float lateral=.36f*parallax*tallFocus*(1-zoom);
+   shoulder+=lateral;
    float back=length*Match.cosf(g.pitch),ox=-dx*back+shoulder*dz,oz=-dz*back-shoulder*dx,oy=length*Match.sinf(g.pitch),k=0;
    Basin.Feature interior=g.b.gallery(h.x,h.z);
    for(int j=1;j<=24;j++){
@@ -332,10 +345,18 @@ final class Rig {
    f.fov+=g.comparison?13*narrow*(1-zoom):18*narrow;
    arm=k<arm?k:arm+(k-arm)*(1-(float)exp(-7*dt));
    float x=h.x+shiftX+arm*ox,z=h.z+shiftZ+arm*oz;
+   if(h.riding){
+    f.leafDepth=max(0,arm*length-.32f);
+    float squeeze=max(0,1-arm*length/2.55f);
+    y+=squeeze*.63f;
+    f.fov+=squeeze*12;
+    narrow=squeeze;
+   }
+   float converge=lateral*arm/(length+1.95f);
    // A short camera roll only. Never change the view ray, input or body.
    float kick=hud.kick&&g.ping>1.10f&&!h.riding&&hud.page==Hud.PLAY?
      Pivot.pulse(1.3f-g.ping)*(1-narrow):0;
-   Matrix.setLookAtM(f.view,0,x,y+arm*oy,-z,x+dx,y+arm*oy-(float)tan(g.pitch)-.28f*narrow*(1-zoom),-z-dz,dz*kick,1,dx*kick);
+   Matrix.setLookAtM(f.view,0,x,y+arm*oy,-z,x+dx-dz*converge,y+arm*oy-(float)tan(g.pitch)-.28f*narrow*(1-zoom),-z-dz-dx*converge,dz*kick,1,dx*kick);
   }
  }
 }

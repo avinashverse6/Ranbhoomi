@@ -20,7 +20,7 @@ public final class Main extends Activity implements Choreographer.FrameCallback 
   }
  }
  Match game; Basin basin; Stage stage; Hud hud; GLSurfaceView panel;
- long last,due,paint;boolean profile; int probe;
+ final Cadence cadence=new Cadence();long last,paint;boolean profile; int probe;
  int previewItem(){int id=profile?getIntent().getIntExtra("preview",0):0;return Match.equipable(id)?id:0;}
  byte[] bytes(String path){
   try(InputStream stream=getAssets().open(path);ByteArrayOutputStream out=new ByteArrayOutputStream()){
@@ -54,7 +54,7 @@ public final class Main extends Activity implements Choreographer.FrameCallback 
   panel.getHolder().setFixedSize(v*Math.max(d.widthPixels,d.heightPixels)/h,v);
  }
  @Override public void onBackPressed(){if(trial!=null)trial.finish(false);else hud.back();}
- protected void onResume(){super.onResume();panel.onResume();last=due=paint=0;stage.restarted=true;Choreographer.getInstance().postFrameCallback(this);}
+ protected void onResume(){super.onResume();panel.onResume();last=paint=0;cadence.reset();stage.restarted=true;Choreographer.getInstance().postFrameCallback(this);}
  Foley foley;
  android.media.ToneGenerator tone;
  void chime(){
@@ -93,9 +93,7 @@ public final class Main extends Activity implements Choreographer.FrameCallback 
   if(profile)stage.simMicros+=(System.nanoTime()-start)/1000;
   int cap=playing?hud.cap:stage.ready!=game?30:hud.page==Hud.CAMP?15:6;
   if(playing&&profile&&getIntent().getBooleanExtra("slowView",false))cap=10;
-  long interval=1000000000L/cap;
-  if(now+500000<due&&due-now<=interval)return;
-  due=(due==0||now-due>interval?now:due)+interval;
+  if(!cadence.ready(now,cap))return;
   long capture=profile?System.nanoTime():0;
   stage.submit(game,hud,now);panel.requestRender();
   if(profile)stage.rigUs+=(System.nanoTime()-capture)/1000;

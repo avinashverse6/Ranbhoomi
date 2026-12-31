@@ -368,7 +368,8 @@ final class Stage implements GLSurfaceView.Renderer {
  }
  String warming;
  Mesh want(String name){return want(name,false);}
- Mesh want(String name,boolean warm){
+ Mesh want(String name,boolean warm){return want(name,warm,false);}
+ Mesh want(String name,boolean warm,boolean burst){
   Mesh m=meshes.get(name);if(m!=null)return m;
   if(loading.size()<10&&loading.add(name)){
    int token=generation;long requested=System.nanoTime();
@@ -386,7 +387,12 @@ final class Stage implements GLSurfaceView.Renderer {
      try{
       if(stopped||token!=generation)return;
       long dispatch=app.profile?System.nanoTime():0;
-      slots.acquire();reserved=true;
+      // One serial decoder can borrow a third slot only for a demand
+      // burst, and only while no completed transfer is waiting to integrate.
+      int gate=tickets==3&&(!burst||!queued.isEmpty())?2:1;
+      slots.acquire(gate);reserved=true;
+      if(gate==2)slots.release();
+      if(app.profile&&tickets==3&&burst)Log.i("Dhara","BURST "+requested+" "+gate);
       if(stopped||token!=generation)return;
       Mesh value=read(name);value.dispatched=dispatch;
       if(stopped||token!=generation)return;
@@ -1016,7 +1022,7 @@ final class Stage implements GLSurfaceView.Renderer {
    }
   }
   for(int i=0;i<ring.count;i++){
-   want(Residency.ids[ring.order[i]]);
+   want(Residency.ids[ring.order[i]],false,ring.count>=4);
   }
   for(int i=0;i<f.count;i++)if(want(f.list[i].name)==null&&f.list[i].clip!=null)ok=false;
   // Warm only a mounted variant already within interaction approach range.

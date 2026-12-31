@@ -4,6 +4,12 @@ package game.dhara;
 final class Pivot {
  private static final float CYCLE=1.04f;
  float cycle,weight;
+ // Keep the outgoing ankle pose for the first walking samples instead
+ // of discarding an elevated foot on the first nonzero stride.
+ void walkOut(float dt){
+  weight*=(float)Math.exp(-Math.max(0,dt)*22);
+  if(weight<.001f){weight=0;cycle=0;}
+ }
  void tick(float radians,float dt,boolean standing){
   if(!standing){weight=0;cycle=0;return;}
   cycle+=radians/CYCLE;cycle-=(float)Math.floor(cycle);

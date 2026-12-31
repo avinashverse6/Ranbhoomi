@@ -147,6 +147,7 @@ for version in control Dhara;do
    adb shell am force-stop game.dhara
   done
   python3 worker_report.py out/{Dhara,extraA,extraB,normalB}-rail.txt
+  python3 occupancy.py out/{Dhara,extraA,extraB,normalB}-rail.txt
  fi
  # Orchards is a diagnostic fixture only. The older control still uses taps.
  adb shell pm clear game.dhara

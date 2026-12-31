@@ -14,6 +14,16 @@ public class Turn {
    }
    for(int i=0;i<rate;i++)p.tick(0,1f/rate,true);
    assert p.weight<.0001f;
+   p.tick(.18f,.12f,true);
+   float held=p.cycle,w=p.weight;
+   for(int i=0;i<rate;i++){
+    p.walkOut(1f/rate);
+    assert p.weight<=w;
+    if(i==0)assert p.weight>0&&p.cycle==held;
+    if(p.weight>0)assert Math.abs(p.weight-w*Math.exp(-22.0/rate))<1e-6;
+    w=p.weight;
+   }
+   assert p.weight==0&&p.cycle==0;
    p.tick(2,1f/rate,false);assert p.weight==0;
   }
   System.out.println("Standing turn cycles: both directions x six cadences, stance and rest passed");

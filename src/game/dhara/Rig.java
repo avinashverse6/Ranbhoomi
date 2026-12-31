@@ -75,7 +75,7 @@ final class Rig {
    f.velocityZ=g.flight==1?cruise*Match.cosf(g.routeYaw):g.flight==2?g.glideZ:h.vz;
    f.tile=Districts.cell(h.x,h.z);
    f.dx=Match.sinf(g.yaw);f.dz=Match.cosf(g.yaw);
-   if(g!=old){actionRoom=linger=tallFocus=longFocus=wideFocus=0;java.util.Arrays.fill(tracked,false);java.util.Arrays.fill(stride,0);java.util.Arrays.fill(running,false);java.util.Arrays.fill(far,false);java.util.Arrays.fill(near,false);old=g;lastTravel=0;ground=g.b.floor(h.x,h.z);arm=1;heading=g.yaw;zoom=clock=ridePhase=equip=0;item=h.weapon;}
+   if(g!=old){actionRoom=linger=tallFocus=longFocus=wideFocus=0;java.util.Arrays.fill(tracked,false);java.util.Arrays.fill(stride,0);java.util.Arrays.fill(running,false);java.util.Arrays.fill(far,false);java.util.Arrays.fill(near,false);old=g;feet.tick(0,0,false);lastTravel=0;ground=g.b.floor(h.x,h.z);arm=1;heading=g.yaw;zoom=clock=ridePhase=equip=0;item=h.weapon;}
    if(hud.page==Hud.PLAY||f.camp)clock+=dt;
    if(item!=(h.bare?-1:h.weapon)){item=h.bare?-1:h.weapon;equip=.52f;}
    if(hud.page==Hud.PLAY){equip=max(0,equip-dt);if(h.riding)ridePhase+=dt*(h.speed>.2f?min(1.65f,h.speed*.16f):.45f);}
@@ -184,7 +184,9 @@ final class Rig {
      float step=turn*(1-(float)exp(-dt*(u.attack>0?30:15)));
      float limit=(u.attack>0||g.aim?29f:11f)*dt;
      float delta=max(-limit,min(limit,step));
-     feet.tick(delta,dt,!moving&&!f.camp&&!u.riding&&u.attack==0&&u.jump==0&&u.settle==0&&!u.low&&hud.page==Hud.PLAY);
+     boolean upright=!f.camp&&!u.riding&&u.attack==0&&u.jump==0&&u.settle==0&&!u.low&&hud.page==Hud.PLAY;
+     if(moving&&upright)feet.walkOut(dt);
+     else feet.tick(delta,dt,!moving&&upright);
      heading+=delta;
      face=f.camp?-.05f:u.riding?u.yaw:heading;
     }

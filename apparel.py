@@ -185,11 +185,11 @@ def trail_atlas(v,indices,img):
   edge=abs(ax-(.172-.045*(y-1.0)))
   cross=abs(x-.716*(y-1.213))
   band=np.minimum(edge,cross)
-  hide=front&(band<.021)
+  hide=front&(band<.017)
   wear=np.clip(.72+.005*l+.093*rough,.38,1.4)
-  wear*=np.where(band>.018,.5,1)
-  wear*=np.where((abs(band-.015)<.0015)&(np.sin(y*550)>.08),1.7,1)
-  raw[hide]=wear[hide,None]*[131,91,53]
+  wear*=np.where(band>.014,.5,1)
+  wear*=np.where((abs(band-.012)<.0015)&(np.sin(y*550)>.08),1.7,1)
+  raw[hide]=wear[hide,None]*[110,73,44]
   buckle=front&(abs(y-1.115)<.02)&(cross<.029)&((cross>.021)|(abs(y-1.115)>.013))
   raw[buckle]=[169,134,83]
   rgb[j,i]=np.clip(raw,0,255)

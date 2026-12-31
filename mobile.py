@@ -1,5 +1,5 @@
 """Bake skinned poses and interleaved draw buffers from project glTF, never game logic."""
-import apparel,gait,district,equine,relics
+import overhead,apparel,gait,district,equine,relics
 import numpy as np,struct,json,io,hashlib,shutil
 from pathlib import Path
 from PIL import Image,ImageFilter
@@ -349,6 +349,7 @@ def model(path):
    cover[y,x+501,3]=np.clip(np.rint(normal[:,1]*255),0,255).astype(np.uint8)
    covered[y,x]=True
    flag=int(v[:,1].min()<2.1)+2*int(v[:,10].min()<.98)+4*int(mask.getextrema()[1][1]>0)+8*int(mask.getextrema()[0][1]>0)
+  if name.isdigit() and kind in (0,9):overhead.collect(v,idx,M/'basin')
   if name.isdigit() and kind in (0,1) and len(idx)>(3900 if kind==0 else 1600):
    # Split large shared building batches by spatial cluster. Keep crossing
    # triangles intact and use their actual bounds for conservative rejection.
@@ -608,6 +609,7 @@ cover=np.zeros((501,1002,4),np.uint8)
 cover[:,:501,:2]=np.frombuffer((M/'basin').read_bytes(),np.uint8,count=501*501*7,offset=4).reshape(501,501,7)[:,:,:2]
 covered=np.zeros((501,501),bool)
 for f in sorted(A.glob('*.glb')):model(f)
+overhead.write(M)
 assert pairedTrees=={i for i,x in enumerate(groves) if x}
 print("Matched crown centres",sum(map(len,groves)))
 assert covered.sum()>120000,covered.sum()

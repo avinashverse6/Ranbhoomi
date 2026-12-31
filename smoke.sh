@@ -42,17 +42,19 @@ await_event(){
 boot_avd
 sleep 15
 timeout 160 adb install out/Dhara.apk
-for ride in 0 1 2;do
+for sample in 0 1 2 roof;do
+ ride=$sample
  adb shell am force-stop game.dhara
  adb logcat -c
  pasture=false
+ if [ "$sample" = roof ];then ride=0;pasture=true;fi
  timeout 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ei mount "$ride" --ez pasture "$pasture"
  await_event FRAME_OK
  adb shell input tap 756 418
  await_event "RIDING true $ride"
  await_event 'PAGE 2'
  sleep 2
- adb shell screenrecord --size 960x540 --bit-rate 4500000 --time-limit 10 /sdcard/gait-$ride.mp4 >out/gait-$ride.log 2>&1 &
+ adb shell screenrecord --size 960x540 --bit-rate 4500000 --time-limit 10 /sdcard/gait-$sample.mp4 >out/gait-$sample.log 2>&1 &
  record_pid=$!
  sleep 1
  adb shell input swipe 91 395 93 253 2350
@@ -60,8 +62,8 @@ for ride in 0 1 2;do
  adb shell input swipe 305 220 760 220 800
  adb shell input swipe 91 395 93 253 2900
  wait "$record_pid"
- adb pull /sdcard/gait-$ride.mp4 out/gait-$ride.mp4
- test -s out/gait-$ride.mp4
+ adb pull /sdcard/gait-$sample.mp4 out/gait-$sample.mp4
+ test -s out/gait-$sample.mp4
 done
 test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
 adb uninstall game.dhara

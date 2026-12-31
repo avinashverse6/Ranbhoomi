@@ -61,7 +61,8 @@ final class Rig {
   float close,heading,clock,ground,arm=1,zoom,ridePhase,equip,eye=1.4f;int item=-1;
   long last;Match old;
   final Districts districts;
-  Motion(Main app){districts=new Districts(app.bytes("placements"));}
+  final Roofs roofs;
+  Motion(Main app){roofs=new Roofs(app.bytes("overhead"));districts=new Districts(app.bytes("placements"));}
   float actionRoom,linger,tallFocus,longFocus,wideFocus,parallax;
   void capture(Rig f,Match g,Hud hud,long now){
    float dt=min(.15f,(now-last)*1e-9f);last=now;
@@ -312,14 +313,14 @@ final class Rig {
    // Open a lateral sightline only for a nearby on-screen actor. Never move
    // the world, character sockets or game aim. Suppress this in precision view.
    float spaceForRival=0;
-   if(tall&&!g.aim)for(int n=1;n<g.units.length;n++){
+   if(tall)for(int n=1;n<g.units.length;n++){
     Match.Unit other=g.units[n];if(other.hp<=0)continue;
     float east=other.x-h.x,north=other.z-h.z,along=east*dx+north*dz;
-    if(along>.2f&&along<4.6f&&abs(east*dz-north*dx)<.85f&&abs(other.level-h.level)<1.6f)
+    if(along>.2f&&along<4.6f&&abs(east*dz-north*dx)<.85f&&abs(other.level-h.level)<1.6f&&g.visible(h,other.x,other.z))
      spaceForRival=max(spaceForRival,min(1,(4.6f-along)*.5f));
    }
    parallax+=(spaceForRival-parallax)*(1-(float)exp(-dt*6));
-   float lateral=.36f*parallax*tallFocus*(1-zoom);
+   float lateral=(.36f+.035f*zoom)*parallax*tallFocus;
    shoulder+=lateral;
    float back=length*Match.cosf(g.pitch),ox=-dx*back+shoulder*dz,oz=-dz*back-shoulder*dx,oy=length*Match.sinf(g.pitch),k=0;
    Basin.Feature interior=g.b.gallery(h.x,h.z);
@@ -327,6 +328,11 @@ final class Rig {
     float t=j/24f,x=h.x+shiftX+t*ox,z=h.z+shiftZ+t*oz;
     if((h.level>0&&g.b.gallery(x,z)!=interior)||g.b.blocked(x,z,.18f)||g.b.floor(x,z)+.16f>y+t*oy)break;
     k=t;
+   }
+   if(h.riding&&k>0){
+    // Check the sightline to the upper torso, not only the ground footprint.
+    float safe=roofs.limit(h.x+shiftX,y-.16f,h.z+shiftZ,ox,oy+.16f,oz,k);
+    if(safe<k)k=max(0,safe-.26f/length);
    }
    // When a stairwell collapses the boom, bring the lens over the pack.
    float narrow=h.riding?0:max(0,1-min(k,arm)/(g.comparison?.45f:.64f));
@@ -348,7 +354,7 @@ final class Rig {
    if(h.riding){
     f.leafDepth=max(0,arm*length-.32f);
     float squeeze=max(0,1-arm*length/2.55f);
-    y+=squeeze*.63f;
+    y+=squeeze*.63f*(1-Math.min(1,arm*3));
     f.fov+=squeeze*12;
     narrow=squeeze;
    }

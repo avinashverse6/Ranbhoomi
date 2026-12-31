@@ -123,6 +123,7 @@ for version in control Dhara;do
    python3 rail.py out/$mode-rail.txt
    adb shell am force-stop game.dhara
   done
+  python3 rival_report.py out/{Dhara,rawA,rawB,blocksB}-rail.txt
  fi
  # Orchards is a diagnostic fixture only. The older control still uses taps.
  adb shell pm clear game.dhara
@@ -263,6 +264,17 @@ test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
 adb shell pm path game.dhara | grep package:
 # Same seed and camera, 324-line reference then 450-line Low.
 for variant in reference light rawGround medium high redraw unbatched instanced crowdFull crowdFar forceHud dryLand oldFacade wetLand oldWater skyWater mirror glow mist grade combined fallback failMaterial failMist failTarget coverTest pulseView;do
+ # Keep related toggle pairs together on fresh disposable AVDs. Never
+ # restart inside a match, a timing pair or the continuous soak.
+ case "$variant" in
+  unbatched|oldWater|fallback)
+   timeout 12 adb emu kill
+   wait "$avd_pid" || true
+   boot_avd
+   sleep 15
+   adb shell pm path game.dhara | grep package:
+   ;;
+ esac
  raw=false; if [ "$variant" = rawGround ];then raw=true;fi
  probe=0;fx=0;ldr=false;hide=false;old=false;single=false
  if [ "$variant" = unbatched ];then probe=3;single=true;fi

@@ -41,7 +41,7 @@ await_event(){
 # Keep motion evidence on its own disposable boot, before paired timings.
 boot_avd
 sleep 15
-timeout 160 adb install out/Dhara.apk
+timeout 160 adb install --no-incremental out/Dhara.apk
 for sample in 0 1 2 roof;do
  ride=$sample
  adb shell am force-stop game.dhara
@@ -66,13 +66,15 @@ for sample in 0 1 2 roof;do
  test -s out/gait-$sample.mp4
 done
 test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
-adb uninstall game.dhara
+adb shell am force-stop game.dhara
 timeout 12 adb emu kill
 wait "$avd_pid" || true
 boot_avd
 # Wait for Android services to settle before launching the first activity.
 sleep 15
 test "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1
+test "$(adb shell getprop ro.kernel.qemu | tr -d "\r")" = 1
+adb uninstall game.dhara
 # Two signed packages, one fresh emulator, identical route and scripted gesture.
 # Clear package data only on this ephemeral test AVD.
 for version in control Dhara;do

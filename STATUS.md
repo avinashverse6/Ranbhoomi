@@ -614,3 +614,39 @@ Same AVD run, d0ff47c → 6aa2552. Moving 15.244 → 13.571 presentations/s, his
 ### NEEDS PHONE TEST / NOT DONE
 
 No physical ARM frame timing, thermal, audio, motion comfort or two-phone LAN evidence. LAN remains separate. No full-body motion replacement, comprehensive material maps, or universally clear close-up archery. The emulator rejected the mismatched signing certificate and preserved the saved preference. No compatible original key or owner-device changes. No intermediate release.
+
+## Courier, four-foot motion and Android recording isolation
+
+### VERIFIED on host and disposable Android 30 x86_64 SwANGLE
+
+[fd22cac](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52939795625) passed with [recordings](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52939795625/artifacts/18325938583). The unchanged game in [28952d2](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52961865990) passed again with [three extra mounted recordings](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52961865990/artifacts/18331598864). Only the test script changed between these commits. Preserve d0ff47c as performance fallback.
+
+- Maintained the licensed Rocketbox skin topology and existing notices. Changes include swept scalp and opacity shell, restrained cloth dye, muted metal edges, new animal drapery and shared horse shaping on the chariot. No private reference imagery embedded. No replacement face scan or new anatomical rig.
+- Ride gait advances by interpolated ground distance. The independent mounted animation slot blends stationary, walking and faster poses. The offline contact solve bakes 33 keys per moving clip. cast/hoof.py checks loop equality and skins actual foot vertices over 20 support intervals across five clips. Largest longitudinal centroid excursion on a flat support was 1.43 mm, max vertical error 10 mm. These bounds exclude transitions, turns and slopes. The wheel loop closes but rotation is not speed-matched across all gaits.
+- 60 seeded matches (24 with 79 rivals), 30 wins and 30 losses, 1,769 bot eliminations. Android launch, steering and landing, stairs, inventory, action audio streams, mounts, restart and graphics toggles passed. The fd22cac soak ran 1,804 seconds with 14 loads and 14 landings. Package check passed for ARMv7, ARM64 and x86_64 native libraries, packed assets and zero requested permissions. Candidate size 175,094,417 bytes.
+- Fresh stair recordings maintained the same audioserver PID across the stair swipe and mandatory UPSTAIRS check for both versions. The later missing impact in 51227c7 and c457ab4 came from freezing simulation at two seconds before tapping. Removed the freeze, retained impact and required primary action and stream 6. Run 88c3380 lost ADB at the mist fixture. Isolating the atmospheric tests on another boot restored the full suite at unchanged resolution. Emulator has audio output disabled, so stream creation does not verify audible playback.
+
+| Same-run presentation comparison, d0ff47c to candidate | District Hz | District p95/p99 ms | Orchard Hz |
+|---|---:|---:|---:|
+| fd22cac | 13.123 → 12.742 | 200/250 → 200/200 | 15.817 → 16.408 |
+| 28952d2 | 9.717 → 9.954 | 250/300 → 200/250 | 12.148 → 12.358 |
+
+SurfaceFlinger histogram bins. No consistent throughput win. In fd22cac peak of six sampled rail PSS readings fell from 93,895 to 85,933 KiB. Resource integration p99 rose from 0.141 to 0.260 ms, chunk median fell from 273.712 to 245.130 ms but maximum rose from 1253.804 to 1418.394 ms. Keep the older fallback. No improvement claimed in terrain backpressure.
+
+In reversed A/B High action runs (960×540) bare, vest, metal and roll averaged 16.46, 16.01, 16.57 and 15.62 presentations/s respectively. Repetition in 28952d2 gave 12.69, 12.37, 12.66 and 12.00. These are whole-window rates. The High plate shader is separate from normal skin. Roll remains opt-in and off by default.
+
+### NEEDS PHONE TEST / NOT DONE
+
+No physical ARM timing, thermal, acoustic or two-phone LAN results. The recovered signed 0.11 package rejected the emulator update with INSTALL_FAILED_UPDATE_INCOMPATIBLE and preserved the saved preference. Its original key is unavailable. No signing or owner installation changes. No APK delivery. Mounted camera is still vulnerable to low shelter roofs and overhanging foliage. Close bow view overlaps the rival. Clothing, hair and animal details remain simplified relative to the art target. Full normal/roughness coverage and complete district-specific art remain open. LAN remains isolated.
+
+## Contextual controls • c0868b3
+
+### VERIFIED
+
+[CI 52970150209](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52970150209) passed. [Emulator evidence](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52970150209/artifacts/18333974246) includes ground-offer.png, inventory.png, shoulder-motion.png, pasture.png, drop.mp4 and gait-0 through gait-2. Original Canvas paths distinguish jump, canopy, pickup, armor, supplies and boarding. Existing control centers, mirrored placement and tap rectangles are unchanged. Both loot surfaces share one item renderer. Quiver counts cap at the actual remaining capacity. Observed matching Rare ×1 Reed bow and Take icons on ground and pack, Upgrade in the action view and Dismount in pasture. Touch evidence includes EQUIPPED 3, JUMP_V 5.0 and PACK_PICKUP 3. Mandatory stairs with stable audio process, restart, 60 simulations including 24 full-size rounds, ABI and asset checks passed. APK 175,098,513 bytes. No release.
+
+Same run d0ff47c → c0868b3 district 14.659 → 14.710 presentations/s, p50/95/99 bins 62/150/250 → 62/200/200 ms. Orchard 18.030 → 18.442, p95/99 unchanged at 130/200. Peak rail PSS sample 95,378 → 92,576 KiB. Integration p99 0.963 → 0.701 ms and maximum 45.112 → 12.848 ms, one over 8 ms each. Chunk median 206.411 → 239.339 ms, maximum 955.631 → 701.313 ms. Mixed results, including worse district p95. No performance promotion.
+
+### NEEDS PHONE TEST / NOT DONE
+
+The 30-minute soak predates this HUD-only change. Default landscape touch checked on the emulator. Exhaustive customized control widths, mirrored icon readability, screen-reader operation, long-run handset pacing, physical sound and two-client LAN remain unverified. Preserve prior fallbacks. Next inspect camera lines around overhead foliage, the fort gate banner and low roofs in the mounted recordings. Keep gameplay collision independent from camera visibility. No data or signing changes.

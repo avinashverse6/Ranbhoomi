@@ -95,3 +95,61 @@ def saddle(keys,inv):
    pose[foot,:,3]=ankle-bind[foot]
    assert side*ankle[0]>.46
  return poses
+
+def contacts(pose,inv,phase,trot,elephant):
+ """Offline four-foot plant/swing curves. No runtime bone solve."""
+ from gait import align
+ points=np.linalg.inv(inv)[:,:3,3]
+ roots=[15,18,21,24] if elephant else [6,9,12,15]
+ period,planted=(3.05,.4375) if elephant else (5.2,.1875) if trot else (2.4,.375)
+ for j,root in enumerate(roots):
+  shift=(0,.375,.125,.5)[j] if trot else (0,.25,.5,.75)[j]
+  u=(phase+shift)%1
+  hip,knee,ankle=points[root:root+3]
+  reach=planted*period*.5
+  if u<=planted:
+   offset=reach-period*u
+   lift=0
+  else:
+   t=(u-planted)/(1-planted)
+   offset=-reach*np.cos(np.pi*t)
+   lift=(.15 if elephant else .29 if trot else .165)*np.sin(np.pi*t)**2
+  end=ankle+np.array([0.,lift-(.016 if elephant else 0),offset])
+  base=pose[root]@np.r_[hip,1.]
+  # Lift and advance the shoulder slightly to keep bent legs within reach.
+  a,b=np.linalg.norm(knee-hip),np.linalg.norm(ankle-knee)
+  delta=end-base
+  length=np.linalg.norm(delta)
+  axis=delta/length
+  length=min(a+b-.004,length)
+  base=end-axis*length
+  side=np.array([0.,-axis[2],axis[1]])*(1 if j%2==0 else -1)
+  side/=np.linalg.norm(side)
+  along=(a*a-b*b+length*length)/(2*length)
+  mid=base+along*axis+side*np.sqrt(max(0,a*a-along*along))
+  for k,origin,target,start,finish in [(root,hip,knee,base,mid),(root+1,knee,ankle,mid,end)]:
+   rot=align(target-origin,finish-start)
+   pose[k,:,:3]=rot;pose[k,:,3]=start-rot@origin
+   assert abs(np.linalg.norm(finish-start)-np.linalg.norm(target-origin))<.0001
+  pose[root+2,:,:3]=np.eye(3);pose[root+2,:,3]=end-ankle
+
+def drape():
+ """One continuous quilt across the Tusker's broad back, in bind space."""
+ from PIL import Image
+ import io
+ verts=[];faces=[]
+ for j,t in enumerate(np.linspace(-1.54,1.54,33)):
+  for k,z in enumerate(np.linspace(-.85,.86,17)):
+   tuck=1-.086*z*z
+   x=.875*np.sin(t)*tuck
+   y=1.705+1.065*np.cos(t)*tuck+.012*np.cos(z*16)*abs(np.sin(t))
+   verts.append([x,y,z,j/32,k/16,1,1,1,1,np.sin(t),np.cos(t),0,1,0,0,0,1,0,0,0])
+   if j*k:
+    n=len(verts)-1;faces.extend((n-18,n-17,n,n-18,n,n-1))
+ y,x=np.mgrid[:256,:512];d=np.minimum(np.minimum(x,511-x),np.minimum(y,255-y))
+ a=np.where((d<5)[:,:,None],[82,43,26],[128,47,38])
+ a[(d==7)|(d==10)|(d==27)|(d==29)]=[218,193,146]
+ a[(d>11)&(d<26)&(abs((x+y)%16-8)+abs((x-y)%16-8)<6)]=[205,163,105]
+ a=np.clip(a+np.random.default_rng(440).normal(0,4,(256,512,1)),0,255)
+ out=io.BytesIO();Image.fromarray(a.astype('B')).save(out,'PNG')
+ return np.array(verts,'<f'),np.array(faces,'<I'),out.getvalue()

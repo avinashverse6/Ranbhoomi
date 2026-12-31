@@ -28,6 +28,7 @@ jobs:
           python3 layer_check.py
           out/venv/bin/python framing.py
           out/venv/bin/python cast/contact.py
+          out/venv/bin/python cast/hoof.py
           out/venv/bin/python check.py
           javac -d out/tests src/game/dhara/{Match,Basin,Residency,Pivot}.java test/*.java
           java -ea -cp out/tests game.dhara.Survey

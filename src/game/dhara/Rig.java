@@ -78,7 +78,7 @@ final class Rig {
    if(g!=old){actionRoom=linger=tallFocus=longFocus=wideFocus=0;java.util.Arrays.fill(tracked,false);java.util.Arrays.fill(stride,0);java.util.Arrays.fill(running,false);java.util.Arrays.fill(far,false);java.util.Arrays.fill(near,false);old=g;feet.tick(0,0,false);lastTravel=0;ground=g.b.floor(h.x,h.z);arm=1;heading=g.yaw;zoom=clock=ridePhase=equip=0;item=h.weapon;}
    if(hud.page==Hud.PLAY||f.camp)clock+=dt;
    if(item!=(h.bare?-1:h.weapon)){item=h.bare?-1:h.weapon;equip=.52f;}
-   if(hud.page==Hud.PLAY){equip=max(0,equip-dt);if(h.riding)ridePhase+=dt*(h.speed>.2f?min(1.65f,h.speed*.16f):.45f);}
+   if(hud.page==Hud.PLAY){equip=max(0,equip-dt);if(h.riding)ridePhase=h.speed<.2f?clock*.45f:(1+g.rideCycle-g.lag()*g.rideStep)%1;}
    if(g.flight!=0){
     boolean ship=g.flight==1;
     float y=g.b.floor(h.x,h.z)+g.alt;
@@ -140,8 +140,8 @@ final class Rig {
     if(d<22&&!u.riding)f.add("gear8",u.x,y+.045f,u.z,u.yaw,u.riding?2.2f:1);
     if(u.riding){
      if(u.mount==3)y=bob(u.x,u.z,clock);
-     f.ride(u.mount,u.x,y-(u.mount==1&&u.speed>.2f?.03f:0),u.z,u.yaw,u.speed,clock);
-     f.list[f.count-1].phase=ridePhase;
+     f.ride(u.mount,u.x,y,u.z,u.yaw,u.speed,clock);
+     if(i==0&&u.mount!=3){f.list[f.count-1].phase=ridePhase;f.list[f.count-1].index=80;}
     }
     if(u.inFlight()){
      float t=1-u.event/u.travelWindow(),x=u.originX+t*(u.shotX-u.originX),z=u.originZ+t*(u.shotZ-u.originZ);

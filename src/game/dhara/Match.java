@@ -141,7 +141,7 @@ final class Match {
    Item prize=new Item(f.X(0,2.55f),f.Z(0,2.55f),4,3);prize.level=3.2f;loot.add(prize);
   }
  }
- int stepSerial,soundSerial,cue;float hoof;boolean veteran;
+ int stepSerial,soundSerial,cue;float hoof,rideCycle,rideStep;boolean veteran;
  boolean relaxed,lostToCircle,comparison;
  int pickups;
  float deployment;
@@ -561,7 +561,11 @@ final class Match {
    tick(1f/60);steps++;debt-=1000000000L;
    float delta=hero.dist(prevX,prevZ);
    interpolate=air==0&&delta<.32f;
-   phaseStep=0;
+   phaseStep=rideStep=0;
+   if(interpolate&&hero.riding&&hero.mount!=3&&hero.speed>=.2f){
+    rideStep=delta/(hero.mount==1?3.05f:hero.speed>7?5.2f:2.4f);
+    rideCycle=(rideCycle+rideStep)%1;
+   }
    if(interpolate&&hero.riding&&(hero.mount==0||hero.mount==2)){
     hoof+=delta;
     if(hoof>=2.6f){hoof-=2.6f;stepSerial++;}

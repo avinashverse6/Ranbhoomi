@@ -680,14 +680,15 @@ final class Stage implements GLSurfaceView.Renderer {
  public void onSurfaceChanged(GL10 gl,int w,int h){disposeBackdrop();width=w;height=h;glViewport(0,0,w,h);aspect=w/(float)h;Log.i("Dhara","VIEW "+w+"x"+h);}
  final FloatBuffer pose=ByteBuffer.allocateDirect(3840).order(ByteOrder.nativeOrder()).asFloatBuffer();
  final float[] model=new float[16],projection=new float[16],vp=new float[16];
- final float[][] outgoing=new float[80][960];
- final float[][] previous=new float[80][960];
+ // Slot 80 crossfades the ridden animal independently of its rider.
+ final float[][] outgoing=new float[81][960];
+ final float[][] previous=new float[81][960];
  // Upper-body clips can stay active across idle, walk and run. Keep their
  // event clock and hand sockets independent of lower-body changes.
- final Clip[] lastLegs=new Clip[80];
- final float[] legProgress=new float[80];
- final float[][] legSource=new float[80][144];
- final int[] lastBones=new int[80];final String[] lastClip=new String[80];final float[] fade=new float[80];
+ final Clip[] lastLegs=new Clip[81];
+ final float[] legProgress=new float[81];
+ final float[][] legSource=new float[81][144];
+ final int[] lastBones=new int[81];final String[] lastClip=new String[81];final float[] fade=new float[81];
  int draws,triangles;long submitNs;float dt;
  void animate(Mesh m,Rig.Draw d){
   Clip c=m.clips.get(d.clip);if(c==null)throw new IllegalStateException(m.name+" "+d.clip);
@@ -807,7 +808,7 @@ final class Stage implements GLSurfaceView.Renderer {
  final float[] dynamicBounds=new float[6];
  boolean hidden(Rig.Draw d){
   if(d.missile||d.index==0||d.name.equals("shade"))return false;
-  float pad=(d.name.startsWith("Park")||d.clip!=null&&d.index<0)?9:d.name.equals("Pushpak")||d.name.equals("Silk")?32:4;
+  float pad=(d.name.startsWith("Park")||d.clip!=null&&(d.index<0||d.index==80))?9:d.name.equals("Pushpak")||d.name.equals("Silk")?32:4;
   if(d.name.equals("prop18"))pad=5.7f;else if(d.name.equals("prop10"))pad=4.4f;
   pad*=Math.max(1,d.scale);
   dynamicBounds[0]=d.x-pad;dynamicBounds[1]=d.y-pad;dynamicBounds[2]=-d.z-pad;

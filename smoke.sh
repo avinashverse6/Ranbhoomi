@@ -818,6 +818,10 @@ for ride in 0 1 2 3;do
   adb shell input swipe 305 220 760 220 800
   sleep 1
   adb exec-out screencap -p >out/mare-side.png
+ else
+  adb shell input swipe 305 220 760 220 800
+  sleep 1
+  adb exec-out screencap -p >out/side-$ride.png
  fi
 done
 

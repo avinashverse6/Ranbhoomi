@@ -220,7 +220,14 @@ def model(path):
     pos[:,[0,2]]*=1+.69*crown[:,None]
     pos[:,1]+=.47*np.maximum(0,pos[:,1]-.116)
     tint[:,:3]*=.9-.24*crown[:,None]
-   if name=='Mare':
+   if name=='Tusker':
+    if mat['name'] in ('Field.Canvas','Field.Auburn'):continue
+    if mat['name']=='Field.Ivory' and pos[:,2].min()<0:
+     keep=idx.reshape(-1,3);idx=keep[(pos[keep,2]>.8).all(1)].ravel()
+    if mat['name']=='Field.Ash':
+     depth=np.clip((pos[:,1]-.48)/1.9,0,1)
+     tint[:,:3]*=(.58+.18*depth[:,None])*[.93,.99,1.04]
+   if name in ('Mare','Rath'):
     if mat['name'] in ('Field.Canvas','Field.Ivory','Field.Auburn'):continue
     pos,normal,tint=equine.fit(pos,normal,tint,mat['name'],idx)
    parts=[pos,uv,tint,normal]
@@ -251,8 +258,8 @@ def model(path):
     flag=26
     cards[:,:,:,8]=np.arange(len(cards))[:,None,None]/255
    batches.append((kind,flag,tex,v,idx));total+=len(idx)//3
- if name=='Mare':
-  cloth,faces,dyed=equine.blanket()
+ if name in ('Mare','Rath','Tusker'):
+  cloth,faces,dyed=equine.drape() if name=='Tusker' else equine.blanket()
   batches.append((0,0,texture(dyed),cloth,faces));total+=len(faces)//3
  if name=='Aura':
   # Soft additive falloff in a small annulus around the pulse. No screen copy.
@@ -277,7 +284,7 @@ def model(path):
    for surface in ('body','head','opacity'):
     v=fitted[surface];indices=fitted[surface+'i']
     assert np.isfinite(v).all() and indices.max()<len(v) and np.allclose(v[:,16:].sum(1),1)
-    img=Image.open('cast/m006_'+surface+'.webp')
+    img=apparel.courier(surface,v,Image.open('cast/m006_'+surface+'.webp'))
     buf=io.BytesIO();img.save(buf,'PNG')
     batches.append((int(surface=='opacity'),0,texture(buf.getvalue()),v,indices))
     total+=len(indices)//3
@@ -394,6 +401,8 @@ def model(path):
    run=human and anim['name']=='Run'
    step=human and anim["name"] in gait.cycles
    frames=41 if step else max(2,round(duration*24)+1)
+   mounted=name in ('Mare','Rath','Tusker') and not anim['name'].endswith('Rest')
+   if mounted:frames=33
    keys=[]
    for time in np.linspace(0,duration,frames):
     cache={};phase=time/duration
@@ -492,7 +501,15 @@ def model(path):
       xyzw=np.column_stack((body[:,:3],np.ones(len(body))))
       bones4=pose[body[:,12:16].astype(int)]
       shadows[row].append(((bones4*xyzw[:,None,None,:]).sum(3)*body[:,16:20,None]).sum(1))
-    if name=='Mare':
+    if mounted and name=='Rath':
+     # Periodic wheel pose (original axle rotation did not close).
+     assert nodes[joints[21]]['name']=='Axle'
+     pivot=np.linalg.inv(inv[21])[:,3]
+     c,s=np.cos(phase*2*np.pi),np.sin(phase*2*np.pi)
+     pose[21,:,:3]=[[1,0,0],[0,c,-s],[0,s,c]]
+     pose[21,:,3]=pivot[:3]-pose[21,:,:3]@pivot[:3]
+    if mounted:equine.contacts(pose,inv,phase,anim['name'].endswith('Trot'),name=='Tusker')
+    if name in ('Mare','Rath'):
      # Delayed tail sweep around the posed dock. Closed loop, no root motion.
      assert nodes[joints[4]]['name']=='Tail'
      phase=2*np.pi*time/duration

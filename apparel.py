@@ -105,7 +105,7 @@ def mantle():
      z=.013+s*rad*1.16
      ny=.24+.65*t**4+(-.25 if row==0 else .3 if row==1 else 0)
      n=np.array([side*c,ny,s]);n/=np.linalg.norm(n)
-     color=np.array([.69,.52,.32] if row<2 else [.253,.316,.34])*(.95+.046*np.cos(angle*6))
+     color=np.array([.54,.4,.265] if row<2 else [.218,.261,.292])*(.95+.046*np.cos(angle*6))
      w=np.clip(.1+1.23*t,0,1)
      verts.append([x,y,z,step/10,row/4,*color,1,*n,joint,joint+1,0,0,w,1-w,0,0])
      if row and step:
@@ -115,3 +115,25 @@ def mantle():
  v=np.array(verts,'<f');idx=np.array(faces,'<I')
  assert np.allclose(v[:,16:].sum(1),1) and idx.max()<len(v)
  return v,idx
+
+def courier(surface,v,img):
+ """Re-tailor the existing licensed avatar in bind space. Preserve UVs and facial landmarks."""
+ if surface=='body':
+  rgb=np.array(img.convert('RGB'))
+  for row in range(0,len(rgb),128):
+   part=rgb[row:row+128]
+   r,g,b=part.astype('f').transpose(2,0,1)
+   value=r*.25+g*.60+b*.15
+   dye=np.clip((b-r+7)/18,0,1)*np.clip((155-value)/42,0,1)
+   # Retain the baked weave, pockets and highlights beneath the dark blue dye.
+   cloth=(value*.82+9)[:,:,None]*[.73,.89,1.06]
+   part[:]=np.clip(part*(1-dye[:,:,None])+cloth*dye[:,:,None],0,255)
+  return Image.fromarray(rgb)
+ x,y,z=v[:,:3].copy().T
+ cap=np.clip((y-1.637)/.115,0,1)
+ back=np.clip((.01-z)/.074,0,1)*np.clip((y-1.49)/.105,0,1)
+ # The opacity shell and underlying scalp receive the same swept outline.
+ v[:,0]+=cap*(.011-.19*x)+.004*np.sin(94*z+17*y)*back
+ v[:,1]-=.023*cap+.051*back*(1-cap)*(.85+.15*np.cos(99*x))
+ v[:,2]-=.019*cap+.011*back
+ return img

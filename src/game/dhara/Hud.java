@@ -116,7 +116,7 @@ final class Hud extends View {
   }
   if(app.profile&&app.getIntent().getBooleanExtra("target",false)){
    if(app.getIntent().getBooleanExtra("mantle",false)){
-    match.hero.vest=true;match.units[1].vest=true;kick=true;
+    match.hero.vest=true;match.units[1].vest=true;kick=app.getIntent().getBooleanExtra("rollTest",true);
     android.util.Log.i("Dhara","MANTLE_PREVIEW");
    }
    Match.Unit target=match.units[1];

@@ -94,10 +94,9 @@ def mantle():
  verts=[];faces=[]
  for side,joint in ((1,19),(-1,44)):
   for band in range(3):
-   start=len(verts)
    for row,(dy,rim) in enumerate(((0,.001),(.009,.005),(.017,0),(.068,-.014),(.077,-.022))):
-    for step in range(15):
-     angle=(step/14-.5)*np.pi*1.38
+    for step in range(11):
+     angle=(step/10-.5)*np.pi*1.38
      y=1.244+band*.064+dy
      t=(y-1.244)/.205
      rad=.098+rim+.005*band-.046*t**6
@@ -108,10 +107,10 @@ def mantle():
      n=np.array([side*c,ny,s]);n/=np.linalg.norm(n)
      color=np.array([.69,.52,.32] if row<2 else [.253,.316,.34])*(.95+.046*np.cos(angle*6))
      w=np.clip(.1+1.23*t,0,1)
-     verts.append([x,y,z,step/14,row/4,*color,1,*n,joint,joint+1,0,0,w,1-w,0,0])
+     verts.append([x,y,z,step/10,row/4,*color,1,*n,joint,joint+1,0,0,w,1-w,0,0])
      if row and step:
       k=len(verts)-1
-      tri=[k-16,k-1,k,k-16,k,k-15]
+      tri=[k-12,k-1,k,k-12,k,k-11]
       faces.extend(tri if side>0 else tri[::-1])
  v=np.array(verts,'<f');idx=np.array(faces,'<I')
  assert np.allclose(v[:,16:].sum(1),1) and idx.max()<len(v)

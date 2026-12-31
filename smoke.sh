@@ -634,6 +634,40 @@ boot_avd
 sleep 15
 test "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1
 adb shell pm path game.dhara | grep package:
+# Reverse the order on the second pass. Same game fixture and surface size.
+# Camera feedback is momentary. Its full-window rate is not an isolated GPU timing.
+for side in A B;do
+ order="bare vest metal roll"
+ if [ "$side" = B ];then order="roll metal vest bare";fi
+ for sample in $order;do
+  tag=cloth-$sample-$side
+  mantle=true;plain=false;roll=false
+  case "$sample" in bare) mantle=false;plain=true;; vest) plain=true;; roll) roll=true;; esac
+  adb shell am force-stop game.dhara
+  adb logcat -c
+  timeout 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ei tier 2 --ei probe 15 --ei preview 3 --ez target true --ez mantle "$mantle" --ez plainVest "$plain" --ez rollTest "$roll"
+  await_event FRAME_OK
+  adb shell input tap 756 418
+  await_event 'PAGE 2'
+  sleep 3
+  adb exec-out screencap -p >out/$tag.png
+  adb shell dumpsys SurfaceFlinger --timestats -clear -enable >/dev/null
+  adb shell input tap 882 352
+  await_event 'IMPACT 3'
+  sleep 6
+  adb shell dumpsys SurfaceFlinger --timestats -dump >out/$tag-layer.txt
+  adb shell dumpsys SurfaceFlinger --timestats -disable >/dev/null
+  python3 frames.py out/$tag-layer.txt
+  adb logcat -d -s Dhara >out/$tag.txt
+  grep -m1 'VIEW 960x540' out/$tag.txt
+ done
+ adb shell am force-stop game.dhara
+ timeout 12 adb emu kill
+ wait "$avd_pid" || true
+ boot_avd
+ sleep 15
+done
+adb shell pm clear game.dhara
 # Each action receives the same stationary virtual rival. This is restricted
 # to the x86_64 profile entry. All taps go through the production HUD.
 for item in 1 2 3 0 9 10;do

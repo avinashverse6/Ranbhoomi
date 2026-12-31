@@ -287,7 +287,7 @@ sleep 15
 test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
 adb shell pm path game.dhara | grep package:
 # Same seed and camera, 324-line reference then 450-line Low.
-for variant in reference light rawGround medium high redraw unbatched instanced crowdFull crowdFar forceHud dryLand oldFacade wetLand oldWater skyWater mirror glow mist grade combined fallback failMaterial failMist failTarget coverTest pulseView;do
+for variant in reference light rawGround medium redraw unbatched instanced crowdFull crowdFar forceHud high dryLand oldFacade wetLand oldWater skyWater mirror glow mist grade combined fallback failMaterial failMist failTarget coverTest pulseView;do
  # Keep related toggle pairs together on fresh disposable AVDs. Never
  # restart inside a match, a timing pair or the continuous soak.
  case "$variant" in
@@ -309,7 +309,12 @@ for variant in reference light rawGround medium high redraw unbatched instanced 
  case "$variant" in noActors) probe=1;; noProps) probe=2;; redraw) probe=3;; noLand) probe=4;; noBuildings) probe=5;; plainLand) probe=6;; bindPose) probe=7;; actorsOff) probe=8;; stillHud) probe=9;; forceHud) probe=10;; instanced) probe=11;; crowdFull) probe=12;; crowdFar) probe=13;; oldFacade) probe=15;; dryLand) probe=14;; wetLand) probe=15;; oldWater) probe=16;; skyWater) probe=17;; pulseView) probe=18;; esac
  tier=0
  if [ "$variant" = medium ];then tier=1;fi
- if [ "$variant" = oldFacade ] || [ "$variant" = high ] || { [ "$probe" -ge 14 ] && [ "$probe" -le 17 ]; };then tier=2;adb shell wm size 800x1280;sleep 1;fi
+ if [ "$variant" = oldFacade ] || [ "$variant" = high ] || { [ "$probe" -ge 14 ] && [ "$probe" -le 17 ]; };then tier=2;fi
+ # Resize only at tier boundaries, not between every optical toggle.
+ case "$variant" in
+  high|oldWater|fallback) adb shell wm size 800x1280;sleep 3;;
+  coverTest) adb shell wm size 540x960;sleep 3;;
+ esac
  echo "BENCH $variant"
  adb shell am force-stop game.dhara
  adb logcat -c
@@ -351,7 +356,7 @@ for variant in reference light rawGround medium high redraw unbatched instanced 
   failMist) grep 'AIR fallback' out/$variant-warm.txt;grep 'OPTICS ready .*mask=11' out/$variant-warm.txt;;
   *) if [ "$fx" -gt 0 ];then grep "OPTICS ready" out/$variant-warm.txt;fi;;
  esac
- if [ "$tier" = 2 ];then adb shell am force-stop game.dhara;adb shell wm size 540x960;adb shell pm clear game.dhara;sleep 1;fi
+ if [ "$tier" = 2 ];then adb shell am force-stop game.dhara;adb shell pm clear game.dhara;sleep 1;fi
  grep SAMPLE out/$variant.txt | tail -5
 done
 adb shell am force-stop game.dhara

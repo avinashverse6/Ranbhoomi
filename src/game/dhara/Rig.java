@@ -159,7 +159,10 @@ final class Rig {
      }
      Draw dart=f.add(u.halo()?"gear9":u.toss?"gear1":"Ash",x,height,z,(float)atan2(u.shotX-u.originX,u.shotZ-u.originZ),1);
      dart.localArrow=i==0&&(u.weapon==3||u.halo());dart.missile=true;dart.phase=t;
-     if(!u.toss&&t>.08f){
+     // The local arrow blends from its held pose until phase .4. A separate
+     // world-space streak would lead it and cover the other actor up close.
+     boolean localBow=i==0&&u.weapon==3&&!u.toss;
+     if(!u.toss&&t>.08f&&(!localBow||(gap>4f&&t>=.4f))){
       Draw glint=f.add("Glint",x,height,z,dart.yaw,i==0?1+.27f*Match.sinf(t*3.14159f):1);
       glint.missile=true;glint.phase=t;
      }

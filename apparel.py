@@ -135,7 +135,16 @@ def courier(surface,v,img):
  # The opacity shell and underlying scalp receive the same swept outline.
  v[:,0]+=cap*(.011-.19*x)+.004*np.sin(94*z+17*y)*back
  v[:,1]-=.023*cap+.051*back*(1-cap)*(.85+.15*np.cos(99*x))
+ # Lower the crest and sweep the part over one temple. Keep the facial and
+ # eyelid regions untouched. The skin and hair shell use the same warp.
+ crown=np.clip((y-1.694)/.09,0,1)
+ side=np.clip((abs(x)-.075)/.035,0,1)*np.clip((y-1.61)/.05,0,1)
+ sweep=np.exp(-((x+.054)/.056)**2)*np.clip((z-.065)/.048,0,1)
+ v[:,0]+=crown*.014-side*x*.13
+ v[:,1]-=.021*crown**2+.026*sweep*np.clip((y-1.665)/.045,0,1)
  v[:,2]-=.019*cap+.011*back
+ # More contour at the cheeks and lower jaw without altering neck seams.
+ v[:,0]*=1+.055*np.exp(-((y-1.548)/.025)**2)*np.clip((z-.045)/.048,0,1)
  return img
 
 def trail_atlas(v,indices,img):
@@ -188,6 +197,12 @@ def trail_atlas(v,indices,img):
   hide=front&(band<.017)
   wear=np.clip(.72+.005*l+.093*rough,.38,1.4)
   wear*=np.where(band>.014,.5,1)
+  wear*=.73+.28*np.clip(l/64,0,1)
+  # Recess the waist seam and add a narrow placket on the inner jacket.
+  hem=cloth&(abs(y-.924)<.011)
+  raw[hem]*=.56
+  trim=cloth&(z>.06)&(abs(ax-(.031+.14*(y-1.)))<.003)&(y>.94)&(y<1.35)
+  raw[trim]=wear[trim,None]*[143,105,68]
   wear*=np.where((abs(band-.012)<.0015)&(np.sin(y*550)>.08),1.7,1)
   raw[hide]=wear[hide,None]*[110,73,44]
   buckle=front&(abs(y-1.115)<.02)&(cross<.029)&((cross>.021)|(abs(y-1.115)>.013))

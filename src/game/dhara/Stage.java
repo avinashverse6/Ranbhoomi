@@ -247,6 +247,8 @@ final class Stage implements GLSurfaceView.Renderer {
  static final class Part {int vao,kind,flag,count,vbo,ibo,vertexOffset,indexOffset;float[] box=new float[6];String texture,relief;ByteBuffer vertices,indices;}
  static final class Mesh {
   int[] boundaries;
+  // Yaw-invariant envelope from actual packed part extents, worker-owned until ready.
+  float radius,lower=Float.POSITIVE_INFINITY,upper=Float.NEGATIVE_INFINITY;
   long dispatched,reading,loaded,decoded,staging,textureNs,fenceNs;
   long prepared,requested,payload,maskBytes;boolean staged,compact;int token,treeOffset;String name;int bones,part,vertexBuffer,indexBuffer;ByteBuffer vertexData,indexData;Part[] parts;final HashMap<String,Clip> clips=new HashMap<>();
   final HashSet<String> masks=new HashSet<>();final LinkedHashMap<String,Transfer> images=new LinkedHashMap<>();
@@ -334,6 +336,12 @@ final class Stage implements GLSurfaceView.Renderer {
   int vertexBytes=0,indexBytes=0;
   for(int i=0;i<m.parts.length;i++){
    Part p=m.parts[i]=new Part();p.kind=b.getInt();p.flag=b.getInt();int size=b.getInt();p.count=b.getInt();p.texture=string(b);for(int j=0;j<6;j++)p.box[j]=b.getFloat();
+   if(!cell&&m.bones==0){
+    float[] bnd=p.box;
+    float rx=Math.max(Math.abs(bnd[0]),Math.abs(bnd[3])),rz=Math.max(Math.abs(bnd[2]),Math.abs(bnd[5]));
+    m.radius=Math.max(m.radius,(float)Math.sqrt(rx*rx+rz*rz));
+    m.lower=Math.min(m.lower,bnd[1]);m.upper=Math.max(m.upper,bnd[4]);
+   }
    m.payload+=(long)size*(cell?32:m.bones>0?80:48)+(long)p.count*(cell?2:4);
    if(cell){
     if(m.bones!=0)throw new IllegalStateException(n);
@@ -811,8 +819,16 @@ final class Stage implements GLSurfaceView.Renderer {
   float pad=(d.name.startsWith("Park")||d.clip!=null&&(d.index<0||d.index==80))?9:d.name.equals("Pushpak")||d.name.equals("Silk")?32:4;
   if(d.name.equals("prop18"))pad=5.7f;else if(d.name.equals("prop10"))pad=4.4f;
   pad*=Math.max(1,d.scale);
-  dynamicBounds[0]=d.x-pad;dynamicBounds[1]=d.y-pad;dynamicBounds[2]=-d.z-pad;
-  dynamicBounds[3]=d.x+pad;dynamicBounds[4]=d.y+pad;dynamicBounds[5]=-d.z+pad;
+  float below=-pad,above=pad;
+  if(d.clip==null&&d.roll==0&&d.carry==0&&d.inflation==1&&d.scale>0){
+   Mesh rigid=meshes.get(d.name);
+   if(rigid!=null&&rigid.bones==0&&rigid.radius>0){
+    pad=d.scale*rigid.radius+.08f;
+    below=d.scale*rigid.lower-.08f;above=d.scale*rigid.upper+.08f;
+   }
+  }
+  dynamicBounds[0]=d.x-pad;dynamicBounds[1]=d.y+below;dynamicBounds[2]=-d.z-pad;
+  dynamicBounds[3]=d.x+pad;dynamicBounds[4]=d.y+above;dynamicBounds[5]=-d.z+pad;
   return outside(dynamicBounds);
  }
  final float[] skyMatrix=new float[16];

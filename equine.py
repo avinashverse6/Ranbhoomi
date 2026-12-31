@@ -38,9 +38,21 @@ def fit(pos,norm,tint,mat,idx):
   tint[:,:3]*=coat[:,None]*[.88,.86,.80]
  if mat=='Field.Ironwood':
   tail=ramp(-z,1,.16)
-  p[:,0]*=1+1.2*tail
+  # Taper the tail fan towards the dock and preserve its trailing sweep.
+  p[:,0]*=1+(.46+.58*ramp(1.03-y,0,.69))*tail
   p[:,0]+=.058*tail*np.sin(y*4.9)
   p[:,2]-=.11*tail*bell(y,.39,.4)
+ # Refine the neck and chest silhouette across the coat and matching tack.
+ crest=bell(z,.94,.28)*bell(y,1.72,.29)
+ p[:,0]*=1-.12*crest
+ p[:,2]-=.054*crest
+ p[:,1]+=.038*crest
+ if mat=='Field.Bay':
+  # Draw the underside of the flank inward. Keep the shoulder and hoof anchors.
+  flank=bell(z,-.27,.27)*bell(y,.82,.17)
+  p[:,1]+=.066*flank
+  p[:,0]*=1-.09*flank
+  tint[:,:3]*=(.94+.14*bell(y,1.39,.24))[:,None]
  # Lift the poll and draw the muzzle back, including tack and eye surfaces.
  arch=ramp(y,1.28,.47)*ramp(z,.51,.71)
  p[:,1]+=.122*arch
@@ -170,7 +182,10 @@ def mane():
    for k,t in enumerate([0,.18,.55,1.]):
     x=side*(.018+wide*np.sin(1.55*t**.73))
     y=high+.024-(.24+.047*wave+.036*side)*t
-    bend=z-.145*t**1.35+.017*wave*t
+    contour=np.exp(-((z-.94)/.28)**2-((y-1.72)/.29)**2)
+    x*=1-.12*contour
+    y+=.038*contour
+    bend=z-.145*t**1.35+.017*wave*t-.054*contour
     for n in range(3):
      w=(n-1)*(.044-.042*t**2)
      tone=(1+.14*wave)*(.69 if n!=1 else 1)

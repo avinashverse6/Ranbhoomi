@@ -320,7 +320,7 @@ final class Rig {
      spaceForRival=max(spaceForRival,min(1,(4.6f-along)*.5f));
    }
    parallax+=(spaceForRival-parallax)*(1-(float)exp(-dt*6));
-   float lateral=(.36f+.035f*zoom)*parallax*tallFocus;
+   float lateral=(.515f+.044f*zoom)*parallax*tallFocus;
    shoulder+=lateral;
    float back=length*Match.cosf(g.pitch),ox=-dx*back+shoulder*dz,oz=-dz*back-shoulder*dx,oy=length*Match.sinf(g.pitch),k=0;
    Basin.Feature interior=g.b.gallery(h.x,h.z);
@@ -367,7 +367,7 @@ final class Rig {
     f.fov+=squeeze*12;
     narrow=squeeze;
    }
-   float converge=lateral*arm/(length+1.95f);
+   float converge=lateral*arm/(length+1.70f);
    // A short camera roll only. Never change the view ray, input or body.
    float kick=hud.kick&&g.ping>1.10f&&!h.riding&&hud.page==Hud.PLAY?
      Pivot.pulse(1.3f-g.ping)*(1-narrow):0;

@@ -67,11 +67,13 @@ def build(Model,A,textures,objects,cast,ground):
     for row in range(6):
      for du,dv in ((0,0),(1,0),(1,1),(0,0),(1,1),(0,1)):
       u=(j+du)/10;v=(row+dv)/6
-      cloth.append((X+side*(2.07+1.15*u),20.46-v*(3.62-.38*abs(2*u-1)),
-                    -Z-face*(1.365+.042*sin(18*u+v)+.14*v*v)))
+      cloth.append((X+side*(2.07+1.15*u),20.46-v*(1.76-.29*abs(2*u-1)),
+                    -Z-face*(1.363+.026*sin(18*u+v)+.035*v*v)))
       tint=[251,193,97] if j in (0,9) or row in (0,4) else [57,134,149] if side<0 else [191,73,47]
       tints.append(np.array(tint)*(.86+.14*cos(u*18+v)))
       uv.append((u,.5*v))
+ # Banner tips must clear the mounted head envelope above the 14.94 m plinth.
+ assert min(v[1] for v in cloth)-14.94>3.70
  cells[166].append((np.array(cloth),tints,uv,'fabric_pattern_07_col_1.jpg'))
  for x,z in [(-343,-191),(-338,-199),(-371,-180),(-332,-189),(-361,-165),(-378,-188)]:
   y=ground[round((z+1000)/4),round((x+1000)/4)]

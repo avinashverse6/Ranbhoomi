@@ -574,3 +574,43 @@ Actual ARM resident memory, driver support, sustained frame pacing, touch feel, 
 ### NOT DONE
 
 No throughput acceptance or promotion. Full gait replacement, extreme camera clearance and physical LAN testing remain open. The isolated upgrade attempt again rejected mismatched signatures and preserved the test preference. No signing or owner data changes. No release.
+
+## Worker occupancy and gait • d0ff47c
+
+### VERIFIED on disposable software Android
+
+The earlier 906–1179 ms figure combined startup, decoder FIFO delay and permit wait. It was not a CPU decode measurement. [First experiment](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52881495131) traced 196 jobs per run and no generation invalidation. Startup's nine numeric requests spent 650–705 ms on average behind direct tasks, including ground, sky, first district, courier and Continuity. During motion the slowest bursts were demand jobs at FIFO positions seven and eight. No preceding warm job overlapped the ten longest request-to-read intervals. Profile-only QTRACE records generation validity, queue lane and depth, identity, completed queue size, ticket availability, priority and producer intervals. Lane times overlap. Use worker_report.py and occupancy.py with Dhara, extraA, extraB, normalB rail logs in that order.
+
+Unrestricted third ticket, 59 matching groups, p95 request to integration 814 / 641 / 785 / 1048 ms. Worst extra-ticket presentation p95 114.68 ms versus 109.05 and 106.30 on two. Do not adopt globally.
+
+[Pressure-gated follow-up](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52887930350) admitted the third ticket only for four or more missing demand cells and an empty completed queue. Same assets and resolution across all four launches, 60 matching groups. Values below are from this second run only.
+
+| Tickets | Median/p95 dispatch ms | Median/p95 ready ms | Median/p95 integrated ms | Present Hz / p95 ms | Sampled peak PSS KiB |
+|---|---|---|---|---|---|
+| 2 |44/590|267/877|324/924|22.42 / 107.61|96441|
+| burst |34/554|201/674|222/730|22.63 / 108.36|94180|
+| burst |62/593|326/781|342/784|22.59 / 110.21|95711|
+| 2 |21/599|261/841|284/857|22.29 / 110.08|92470|
+
+The two normal runs spent 442 and 400 ms of their slowest ten cells' average 623 and 608 ms waiting for permits across preceding and current decoder tasks. Concurrent producer staging occupied 499 and 458 ms. Direct non-cell work included pickup and ride meshes. The result supports transfer backpressure rather than speculative starvation. Burst mode improved both adoption tails but median adoption was inconsistent and presentation did not clearly improve. Leave it emulator opt-in only. Keep rival ETC2 with original fallback for the verified 12 MiB payload saving only. The integrated two-ticket build passed 1800 seconds, 13 rounds and 12 landings. Standing ankle offsets now ease into walking, checked at six cadences and both directions. This does not establish full-body foot locking.
+
+## Fighter and lighting acceptance decisions
+
+- [Android vertex guidance](https://developer.android.com/games/optimize/vertex-data-management) informed a shared 450-vertex, 672-triangle pair of original shoulder guards. Four existing upper arm segments animate the stepped bands. One existing white texture, one opaque part when equipped, no new skeleton or collision. Both licensed adult bodies stay in use.
+- [Filament material model](https://google.github.io/filament/main/filament.html) informed the squared roughness and tinted specular approximation on the guards and chakram. A directional rim now favors the key-light side. This is inexpensive vertex shading with constant class parameters. Skin and cloth retain matte diffuse shading. No claim of complete mapped PBR, per-pixel metal masks or calibrated skin scattering.
+- Reuse High opt-in water reflection, quarter-scale eight-sample depth-limited mist with depth-aware upsampling, bloom and grade. No general mirrors, extra global shadow pass or shadowed volumetric shafts. The mist bands are synthetic. Keep expensive effects disabled by default.
+- [Motion accessibility principle](https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions.html) informs the saved Impact roll option, off by default. A successful game impact can rotate the view up vector for 200 ms with a decaying envelope. No camera position or aim ray change. Keep local actor flash, recoil and minimap cue. No global pause or full-screen marker.
+
+### VERIFIED • visual experiment 6aa2552
+
+[Android CI](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52897758526) passed 60 simulations, actual launcher, controls, landing, mounts, stairs, restart and graphics fallback checks. [Evidence](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52897758526/artifacts/18303419558) includes ping-3.png, ping-9.png, shoulder-motion.png, action-3.mp4, mirror.png and mist.png. Review against [unarmored reference](https://github.com/avinashverse6/Ranbhoomi/actions/runs/52881495131/artifacts/18297642012). The action fixture grants both actors a vest and enables the roll for inspection. Live matches still require the pickup and default roll off. The separate shoulder-motion.png capture has no vest and does not demonstrate the opt-in pulse.
+
+Compared with MOVEMENT_REVIEW.md, the rear head stays left of the reticle and both newly layered guards remain distinct around the hood. Six samples of action-3.mp4 at 5 Hz from 0.7 s show the rise and amber release but still overlap the close rival. Broad, regular bands still look stylized. Fixed game-space contact flash and minimap cues remain. Unit tests cover camera pulse bounds and decay. Subjective comfort and all blended pose clearances remain open. The bridge scene shows a localized reflection and subtle mist. No claims of physical accuracy or image parity with commercial games.
+
+### Rejected for performance promotion
+
+Same AVD run, d0ff47c → 6aa2552. Moving 15.244 → 13.571 presentations/s, histogram p95/p99 138/200 → 200/300 ms. Orchard 18.598 → 17.290, p95/p99 134/200 → 146/200 ms. Six-region pooled raw presentation timestamps 23.20 → 21.11 Hz with p95 106.18 → 117.48 ms. Peak rail PSS 85480 → 99299 KiB, identical texture accounting 230686156 bytes. In 58 common request groups median readiness was 228 → 429 ms. This is an observed regression, not attribution to one shader. Normal routes do not force armor. Keep d0ff47c with two permits as the preferred integrated checkpoint, 226417c and earlier fallbacks intact. Next isolate metal shading in a separate program for equipped opaque parts only, avoiding new uniforms and arithmetic on all skinned models. Compare bare and armored close views on both sides with equal lighting before considering adoption. No repeat long soak for the rejected experimental image.
+
+### NEEDS PHONE TEST / NOT DONE
+
+No physical ARM frame timing, thermal, audio, motion comfort or two-phone LAN evidence. LAN remains separate. No full-body motion replacement, comprehensive material maps, or universally clear close-up archery. The emulator rejected the mismatched signing certificate and preserved the saved preference. No compatible original key or owner-device changes. No intermediate release.

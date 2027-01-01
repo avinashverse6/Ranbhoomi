@@ -906,3 +906,18 @@ ARM timing, sustained memory, input reliability, thermal behavior and audible pl
 
 ### NOT DONE
 First missed stand event unexplained. No demonstrated major pacing improvement, complete contact/asset realism or stable hardware FPS. Preserve 5409772 and 3ae5062. No artwork changed in the controlled comparison. Original signing key unavailable for upgrade, no replacement authorized. LAN postponed. No release.
+
+## Integrated offline verification — bf82e4f (internal only)
+
+### VERIFIED
+[Attribution run 7023128](https://github.com/avinashverse6/Ranbhoomi/actions/runs/53177181684) reproduced a 53.449 ms staged-cell outlier (254), 53.267 ms within the diagnostic block, 139 microseconds thread CPU. The earlier 48 ms event had no such split and cannot be attributed conclusively. Timestamp before enqueue, bounded 32-entry profiling queue, no waiting for logcat on the render thread for these cell diagnostics. No gameplay-path texture change.
+
+[Selected run](https://github.com/avinashverse6/Ranbhoomi/actions/runs/53188487916), [evidence](https://github.com/avinashverse6/Ranbhoomi/actions/runs/53188487916/artifacts/18425836275). Across separate hosted software emulator jobs integration p99/max 0.515/53.469 → 0.501/4.418 ms, 0/720 above 8 ms on selected route, all 40 rail samples report zero logs dropped. Chunk p95 1014.710 → 778.898 ms. Moving 13.089 → 13.262 presentations/s, orchard 16.790 → 16.159, orchard p95 bin worsened 98 → 146 ms. No general speedup established. Same-job older control moving 13.084, orchard 16.191. Retain timing fallback.
+
+Both jobs passed the mandatory crouch then stand taps before long live traversal, jump, Android regression and sustained soak. This isolates the assertion from late match termination, without proof of the earlier failure cause. Selected 60 simulations, 30 wins/30 losses, soak 1803 s, 13 rounds and 13 landings, sampled soak PSS 73437–93167 KiB. Universal GLES3 DEX package 175487694 bytes. Reviewed actual mounted, landing, bow and settlement views. The frame named glide already shows grounded play, so it cannot establish deployment quality.
+
+### NEEDS PHONE TEST
+ARM frame pacing, sustained memory, audio playback, touch reliability. Original update certificate unavailable. No phone installation or key change.
+
+### NOT DONE
+No 30/60 FPS acceptance, guaranteed stutter removal, verified late-match input fix or new art in this instrumentation pass. Landing timing needs state-locked capture, close bow overlap and human/animal motion remain visual review items. Preserve d85f826 and 5409772. LAN postponed. No release.

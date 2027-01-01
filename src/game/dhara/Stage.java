@@ -47,7 +47,7 @@ final class Stage implements GLSurfaceView.Renderer {
  // each preserve FIFO order. Every request keeps its original identity.
  final java.util.concurrent.atomic.AtomicInteger ioDepth=new java.util.concurrent.atomic.AtomicInteger(),decodeDepth=new java.util.concurrent.atomic.AtomicInteger();
  void schedule(String lane,String name,boolean warm,int token,long request,Runnable task){
-  boolean decode=lane.equals("decode");
+  boolean decode=lane.equals("decode")||lane.equals("portrait");
   ExecutorService executor=decode?decoder:io;
   if(!app.profile){executor.execute(task);return;}
   java.util.concurrent.atomic.AtomicInteger depth=decode?decodeDepth:ioDepth;
@@ -457,10 +457,18 @@ final class Stage implements GLSurfaceView.Renderer {
      catch(RuntimeException e){if(!stopped&&token==generation)failure=e;}
      finally{if(reserved)slots.release();}
     });
-   }else schedule("direct",name,warm,token,requested,()->{
+   }else{
+    // The nine initial scenery cells already occupy the direct queue.
+    // Overlap exactly one CPU-only portrait read on the idle decoder.
+    // Do not give it a GL context. Keep the existing bounded publish queue.
+    Runtime rt=Runtime.getRuntime();
+    boolean portrait=ready==null&&name.equals("courier")&&!localOnly
+       &&System.nanoTime()>=trimUntil&&rt.maxMemory()-rt.totalMemory()+rt.freeMemory()>=64L*1024*1024;
+    schedule(portrait?"portrait":"direct",name,warm,token,requested,()->{
     try{if(!stopped&&token==generation)publish(read(name),worker,async,token,requested);}
     catch(RuntimeException e){if(!stopped&&token==generation)failure=e;}
-   });
+    });
+   }
   }
   return null;
  }

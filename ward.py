@@ -139,6 +139,29 @@ def house(o,block,index,ground,out):
     if door:
      front(wood,-1.23,1.23,T+.15,T+.23,-.1,.93)
      for u in (-.99,.99):front(wood,u-.06,u+.06,T-.16,T+.15,.12,.81,.82)
+   if area==0 and floor==0:
+    # Dyed fabric on the ground-floor shop windows. Hang clear of the
+    # central door and the loft. Reuse the existing matte plaster grain.
+    for wing in (-1,1):
+     if wing==1 and index%3==2:continue
+     mid=wing*.57*w
+     dye=[(59,106,166),(45,117,137),(76,95,153)][(index+wing)%3]
+     for u in (mid-1.05,mid+1.05):
+      front(wood,u-.033,u+.033,T+.13,T+.2,.14,1.26,.78)
+     def edge(i,depth,hem=0):
+      t=i/8
+      fold=.024*math.cos(i*math.pi)
+      sag=.115*4*t*(1-t)
+      return (mid+2.10*(t-.5),T+.53-depth*.31+fold-sag-hem,side*(d+.14+depth*1.1))
+     for i in range(8):
+      for start,end,shade,colour in [
+        ((0,0),(1,0),1,dye),((1,0),(1,.115),.88,dye),
+        ((1,.115),(1,.145),.94,(225,191,128))]:
+       pts=[edge(i,*start),edge(i+1,*start),edge(i+1,*end),edge(i,*end)]
+       # Explicit UVs keep the small hem independent of wall projection.
+       uv=[(i/6,0),((i+1)/6,0),((i+1)/6,.6 if start[0]==0 else .06),(i/6,.6 if start[0]==0 else .06)]
+       if side>0:pts.reverse();uv.reverse()
+       face(lime,pts,shade*(.91 if i%2 else 1),colour,uv)
    if area in (1,5) and floor==0:
     # Orchard shade roof on cantilevered beams, entirely above the passage.
     for u in (-w+.16,-1.3,1.3,w-.16):

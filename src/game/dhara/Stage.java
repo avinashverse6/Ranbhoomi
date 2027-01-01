@@ -65,7 +65,7 @@ final class Stage implements GLSurfaceView.Renderer {
   });
  }
  volatile TransferContext transfer;
- volatile boolean localOnly;
+ volatile boolean localOnly,splitMasks;
  volatile boolean stopped;
  void stop(){
   stopped=true;generation++;queued.clear();
@@ -480,10 +480,16 @@ final class Stage implements GLSurfaceView.Renderer {
  }
  // Runs only on the loader. Newly created storage is never drawn until complete.
  void stageBuffers(Mesh m){
-  long start=System.nanoTime();int bytes=0;
+  long start=System.nanoTime();int bytes=0,maskBytes=0;
   for(Map.Entry<String,Transfer> e:m.images.entrySet()){
    Transfer t=e.getValue();
    boolean mask=m.masks.contains(e.getKey());
+   if(mask){
+    maskBytes+=t.payload;
+    // Diagnostic only. Leave the pixels with the queued mesh. The normal
+    // budgeted consumer already handles row slicing and ownership.
+    if(splitMasks)continue;
+   }
    if(!mask&&known.contains(e.getKey()))continue;
    int[] ids=new int[1];Stage.genTextures(1,ids,0);
    t.id=ids[0];Stage.bind2D(t.id);
@@ -500,6 +506,7 @@ final class Stage implements GLSurfaceView.Renderer {
     t.w=Math.max(1,t.w/2);t.h=Math.max(1,t.h/2);t.level++;
    }
   }
+  long afterTextures=app.profile?System.nanoTime():0;
   if(m.vertexData!=null){
    bytes+=m.vertexData.remaining()+m.indexData.remaining();
    m.vertexBuffer=buffer(GL_ARRAY_BUFFER,m.vertexData);
@@ -512,6 +519,7 @@ final class Stage implements GLSurfaceView.Renderer {
   glBindBuffer(GL_ARRAY_BUFFER,0);glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,0);Stage.bind2D(0);
   // The loader owns this sync. Do not publish an object until its producer
   // context has finished. Even a zero-timeout GL call can contend for a driver lock.
+  long afterGeometry=app.profile?System.nanoTime():0;
   long fence=glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE,0);
   glFlush();
   int err=glGetError();
@@ -535,7 +543,10 @@ final class Stage implements GLSurfaceView.Renderer {
   for(Part p:m.parts)p.vertices=p.indices=null;
   for(Transfer t:m.images.values())if(t.id!=0)t.bytes=null;
   m.staged=true;
-  if(app.profile)m.fenceNs=System.nanoTime()-beforeWait;
+  if(app.profile){
+   m.fenceNs=System.nanoTime()-beforeWait;
+   if(maskBytes>0)Log.i("Dhara","SPLIT_MASK "+splitMasks+" "+m.name+" "+maskBytes+" "+(afterTextures-start)/1000+" "+(afterGeometry-afterTextures)/1000+" "+(beforeWait-afterGeometry)/1000+" "+m.fenceNs/1000);
+  }
   if(app.profile)Log.i("Dhara","WORKER "+m.name+" us="+(System.nanoTime()-start)/1000+" bytes="+bytes+" fenceUs="+(System.nanoTime()-beforeWait)/1000);
  }
  void transferFailure(Mesh m,int err){
@@ -616,7 +627,7 @@ final class Stage implements GLSurfaceView.Renderer {
    p.vbo=buffer(GL_ARRAY_BUFFER,p.vertices);p.ibo=buffer(GL_ELEMENT_ARRAY_BUFFER,p.indices);p.vertices=p.indices=null;}
    Image t=images.get(p.texture);if(t.dormant){idleBytes-=t.payload;t.dormant=false;}t.refs++;if(p.kind==2)m.maskBytes+=t.payload;
    if(p.kind==4){Stage.bind2D(t.id);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);}
-   if(p.kind==2&&!m.staged){
+   if(p.kind==2&&(!m.staged||splitMasks)){
     Stage.bind2D(t.id);
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
    }
@@ -720,6 +731,7 @@ final class Stage implements GLSurfaceView.Renderer {
   weightBlocks=terrainBlocks&&app.profile&&app.getIntent().getBooleanExtra("packedWeights",false);
   if(app.profile)Log.i("Dhara","WEIGHT_ETC "+weightBlocks);
   if(app.profile)Log.i("Dhara","TERRAIN_ETC "+terrainBlocks);
+  splitMasks=app.profile&&app.getIntent().getBooleanExtra("splitMasks",false);
   localOnly=app.profile&&app.getIntent().getBooleanExtra("localTransfers",false);
   idleBytes=residentTextures=residentGeometry=0;backdrop=0;copyProgram=0;cacheValid=false;generation++;pending=null;known.clear();queued.clear();loading.clear();warming=null;images.clear();meshes.clear();ready=null;active=null;
   plateProgram=null;plateFailed=app.profile&&app.getIntent().getBooleanExtra("plainVest",false);
@@ -788,9 +800,6 @@ final class Stage implements GLSurfaceView.Renderer {
  final float[][] previous=new float[81][960];
  // Upper-body clips can stay active across idle, walk and run. Keep their
  // event clock and hand sockets independent of lower-body changes.
- // Keep the outgoing gait moving across a direct, uninterrupted
- // player walk/run change. Other transitions use the captured pose.
- Clip priorGait;
  final Clip[] lastLegs=new Clip[81];
  final float[] legProgress=new float[81];
  final float[][] legSource=new float[81][144];
@@ -808,11 +817,6 @@ final class Stage implements GLSurfaceView.Renderer {
    if(lastBones[d.index]!=m.bones){lastBones[d.index]=m.bones;lastClip[d.index]=null;}
    int slot=d.index;
    if(lastClip[slot]!=d.clip){
-    if(slot==0){
-     boolean pair=("Walk".equals(lastClip[0])&&"Run".equals(d.clip))||
-       ("Run".equals(lastClip[0])&&"Walk".equals(d.clip));
-     priorGait=pair&&fade[0]>=1?m.clips.get(lastClip[0]):null;
-    }
     if(lastClip[slot]!=null)System.arraycopy(previous[slot],0,outgoing[slot],0,stride);
     legProgress[slot]=1;
     fade[slot]=lastClip[slot]==null?1:0;lastClip[slot]=d.clip;
@@ -828,18 +832,6 @@ final class Stage implements GLSurfaceView.Renderer {
    float duration=d.clip.equals("Idle")?.21f:d.clip.equals("Walk")||d.clip.equals("Run")?.16f:.102f;
    float q=fade[slot]=Math.min(1,fade[slot]+dt/duration);
    mix=q*q*(3-2*q);
-  }
-  Clip from=d.index==0&&mix<1?priorGait:null;
-  if(from!=null){
-   // Both cycles use the same planted-contact phase, with authored offsets.
-   float phase=d.phase+("Walk".equals(d.clip)?-.175f:.175f);
-   float sample=(phase-(float)Math.floor(phase))*(from.frames-1);
-   int left=Math.min((int)sample,from.frames-2);
-   float weight=sample-left;
-   for(int k=0;k<stride;k++){
-    int off=left*stride+k;
-    outgoing[0][k]=from.keys[off]*(1-weight)+from.keys[off+stride]*weight;
-   }
   }
   for(int i=0;i<stride;i++){
    float v=c.keys[start+i]*(1-u)+c.keys[start+i+stride]*u;

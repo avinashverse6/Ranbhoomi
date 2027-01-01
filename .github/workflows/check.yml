@@ -80,6 +80,7 @@ jobs:
       - run: bash smoke.sh
         env:
           WEIGHT_PAIR: ${{ contains(github.event.head_commit.message, '[weight]') }}
+          MASK_PAIR: ${{ contains(github.event.head_commit.message, '[mask-pair]') }}
           QUEUE_PAIR: ${{ contains(github.event.head_commit.message, '[queue]') }}
           RIVAL_PAIR: ${{ contains(github.event.head_commit.message, '[rival]') }}
           LONG_CHECK: ${{ contains(github.event.head_commit.message, '[soak]') }}

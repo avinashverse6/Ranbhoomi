@@ -170,6 +170,46 @@ for version in control Dhara;do
   done
   python3 rival_report.py out/{Dhara,rawA,rawB,blocksB}-rail.txt
  fi
+ if [ "$version" = Dhara ] && [ "${MASK_PAIR:-false}" = true ];then
+  for mode in normalA splitA splitB normalB;do
+   extra=false
+   case "$mode" in split*) extra=true;; esac
+   if [ "$mode" = normalA ] || [ "$mode" = splitB ];then
+    timeout 12 adb emu kill
+    wait "$avd_pid" || true
+    boot_avd
+    sleep 15
+    adb shell pm path game.dhara | grep package:
+   fi
+   adb shell pm clear game.dhara
+   adb logcat -c
+   adb shell am start -W -n game.dhara/.Main --ez profile true --ez splitMasks "$extra"
+   benchpid=$(adb shell pidof game.dhara | tr -d "\r")
+   test -n "$benchpid"
+   for j in {1..45};do if adb logcat -d --pid="$benchpid" -s Dhara|grep FRAME_OK;then break;fi;sleep 1;done
+   adb logcat --pid="$benchpid" -s Dhara >out/$mode-rail.txt &
+   tracepid=$!
+   adb shell input tap 104 485
+   for j in {1..90};do if adb logcat -d --pid="$benchpid" -s Dhara|grep TRIAL_DONE;then break;fi;sleep 1;done
+   sleep 1
+   kill "$tracepid" || true
+   wait "$tracepid" || true
+   grep TRIAL_FILE_OK out/$mode-rail.txt
+   grep -m1 QTRACE out/$mode-rail.txt
+   grep -m1 "SPLIT_MASK $extra " out/$mode-rail.txt
+   python3 rail.py out/$mode-rail.txt
+   adb shell am force-stop game.dhara
+   adb shell pm clear game.dhara
+   adb logcat -c
+   adb shell am start -W -n game.dhara/.Main --ez profile true --ez pairedRoute true --ez splitMasks "$extra"
+   await_event FRAME_OK
+   adb shell input tap 756 418
+   await_event 'PAGE 2'
+   sleep 5
+   adb exec-out screencap -p >out/$mode-street.png
+   adb shell am force-stop game.dhara
+  done
+ fi
  if [ "$version" = Dhara ] && [ "${QUEUE_PAIR:-false}" = true ];then
   for mode in extraA extraB normalB;do
    extra=true; if [ "$mode" = normalB ];then extra=false;fi

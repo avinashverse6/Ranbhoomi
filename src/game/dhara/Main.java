@@ -23,8 +23,10 @@ public final class Main extends Activity implements Choreographer.FrameCallback 
  final Cadence cadence=new Cadence();long last,paint;boolean profile; int probe;
  int previewItem(){int id=profile?getIntent().getIntExtra("preview",0):0;return Match.equipable(id)?id:0;}
  byte[] bytes(String path){
-  try(InputStream stream=getAssets().open(path)){
-   return AssetRead.read(stream);
+  try(InputStream stream=getAssets().open(path);ByteArrayOutputStream out=new ByteArrayOutputStream()){
+   byte[] buffer=new byte[32768];
+   for(int n;(n=stream.read(buffer))!=-1;)out.write(buffer,0,n);
+   return out.toByteArray();
   }catch(IOException e){throw new IllegalStateException(path,e);}
  }
  @Override public void onTrimMemory(int level){

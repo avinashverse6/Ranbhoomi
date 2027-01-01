@@ -675,6 +675,12 @@ await_event 'FOLEY_STREAM 2'
 sleep .75
 adb shell input tap 410 504
 await_event 'HOLSTER false'
+# Verify both transitions before the long recorded sprint in a live round.
+adb shell input tap 798 455
+await_event 'LOW_POSE true'
+sleep .65
+adb shell input tap 798 455
+await_event 'LOW_POSE false'
 sleep .7
 adb shell input tap 781 245
 await_event 'SECONDARY 3 true'
@@ -692,11 +698,6 @@ sleep .9
 adb shell input tap 781 355
 await_event 'JUMP_V 5'
 sleep 1
-adb shell input tap 798 455
-await_event 'LOW_POSE true'
-sleep .65
-adb shell input tap 798 455
-await_event 'LOW_POSE false'
 adb shell dumpsys SurfaceFlinger --timestats -dump | grep -Ei "SurfaceView|averageFPS|totalFrames|droppedFrames" | head -40 || true
 adb shell dumpsys SurfaceFlinger --timestats -disable >/dev/null || true
 adb exec-out screencap -p >out/after.png

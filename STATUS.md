@@ -778,3 +778,29 @@ Matched CELL_REQUEST to CELL_WAIT by numeric cell in rail order. Candidate readi
 **NEEDS PHONE TEST** · Presentation timing, actual GPU memory, thermal response, perceived gait, audible playback and two-device networking. No device changes.
 
 **NOT DONE** · No new 30-minute soak on this revision. Outstanding sustained pacing, comprehensive material and pose coverage, real pressure/context-loss and persistent fault tests, and isolated LAN acceptance. The disposable emulator rejected the old-to-new update and retained its preference. Original signing identity unavailable. No replacement key or compatible upgrade.
+
+### 7a6aabe — controlled asset and gait trial, not promoted
+
+**VERIFIED** · [Integrated run](https://github.com/avinashverse6/Ranbhoomi/actions/runs/53077724822) · [Android screenshots, recordings and raw timing data](https://github.com/avinashverse6/Ranbhoomi/actions/runs/53077724822/artifacts/18380093175). Keep 43d9463 preferred and cb0ff12 available. Same-job control is now exactly 43d9463. Unchanged presets, source textures, camera, physics, draw distances and worker counts. The trial reads assets into one destination when the stream length hint is exact, retaining a short-read fallback. The outgoing gait continues sampling the matched support phase during uninterrupted player walk/run changes. A synthetic check covered short reads, incorrect hints and phase wrap.
+
+* The software emulator sustained 1,805 seconds, 11 rounds and 11 landings, no detected game ANR or crash. Sixteen dumpsys TOTAL PSS samples ranged from 73,283 to 88,985 KiB. This soak covers the recovery and animation changes plus the trial. It is not a separate soak of the exact control binary.
+* Passed mask corruption and both shader fallback injections, motion and trim fixtures, 60 seeded outcomes, 20 mounted gate checks, entry, stairs, actions, vehicles and restart. Reviewed the paired orchard, mill and foot recordings, materials, recovery and soak frames. The visuals do not establish an obvious improvement in naturalness. Steady loaded-foot median drift, excluding transitions, was 0.69/0.39 cm per metre walk/run versus 0.69/0.40 control. At the reduced cadence it was 0.77/0.39 versus 0.53/0.33 with few eligible pairs.
+* Universal ABI verification, 175,487,694 bytes, internal SHA256 38b71d87444530dd56a37fc1209f75fab2c1456a85d9283537929f73a72cdd7f. Disposable upgrade rejected and stored preference survived.
+
+| Same seeded routes | 43d9463 control | 7a6aabe experiment |
+|---|---:|---:|
+| District presentations/s, p95/p99 bins ms | 18.010, 122/146 | 17.794, 122/130 |
+| Orchard presentations/s, p95/p99 bins ms | 20.724, 110/150 | 19.934, 118/138 |
+| Rail presentations/s, p50/95/99 ms | 24.55, 37.07/89.99/118.00 | 24.58, 37.49/88.60/124.63 |
+| Rail 1% low Hz, over 50 ms | 6.90, 27.60% | 7.09, 28.01% |
+| Rail peak sampled PSS KiB | 95,383 | 92,495 |
+| Chunk p95 ms, samples | 540.331, 45 | 922.297, 49 |
+| Integration p99 ms | 0.295 | 0.313 |
+
+**Decision** · Mixed results and different completion samples preclude attributing a speedup to the reader. Warm CELL_WAIT p95 208 → 219 ms, demand 876 → 950 ms. Inspect CELL_SPLIT for 235, 255 and 214 on the candidate. Slot waits were 100, 168 and 196 ms. Cell 215 spent 956 ms before dispatch, about 1 ms reading and 11 ms on texture work. Earlier demand transfers occupied the queue. The five slowest cells in the previous run averaged 928 ms before dispatch. Separate startup and forced route jumps from continuous movement before changing scheduling.
+
+Production Residency.move tested on a host fixture with both axis signs, forward and reverse gaze, 10/20/30/60 Hz, cardinal and diagonal approaches. At 15 m/s the band engages 2.23–2.32 s before an axial crossing and 2.81–3.30 s before a diagonal crossing. At cruise 52.22 m/s it gives 0.66 and 0.85–0.94 s respectively. The guided and manual Android routes had 6 and 14 cached changes respectively after the initial cold entry, no additional uncached centre cells. This says nothing about readiness of every peripheral object. Keep the 1.25 s velocity factor and 24 m cap. No evidence to justify another thread or wider preload.
+
+**NEEDS PHONE TEST** · ARM timing, actual GPU residency, sustained heat, physical gestures and audible output. No two-phone LAN result.
+
+**NOT DONE** · Stable 30/60 FPS, full material and pose acceptance, guaranteed peripheral coverage, real device pressure and context loss, LAN integration and compatible signing. The next isolated test should compare demand slot occupancy and GL staging latency per matching cell ID before changing the outstanding transfer limit. No release or key change.

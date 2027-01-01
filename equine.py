@@ -57,6 +57,23 @@ def fit(pos,norm,tint,mat,idx):
  arch=ramp(y,1.28,.47)*ramp(z,.51,.71)
  p[:,1]+=.122*arch
  p[:,2]-=.085*arch+.085*ramp(z,1.41,.31)
+ # Round the cheek behind the nose bridge. The contour flows through
+ # the poll without moving the eye to the top of the head.
+ p[:,1]-=.067*ramp(y,1.18,.2)*bell(z,1.275,.102)*ramp(1.84-p[:,1],0,.14)
+ # Shape the head on a sloping axis instead of vertical cross-sections.
+ # Carry the leather and metal fittings along the same curve. Preserve
+ # the foremost plane of the nose and all lower limb vertices.
+ face=ramp(z,1.25,.27)*ramp(y,1.18,.17)
+ along=np.clip((z-1.38)/.28,0,1)
+ mid=1.80-.28*along
+ underside=np.clip((mid-p[:,1])/.16,0,1)
+ p[:,2]-=face*underside*(.041+.011*bell(z,1.55,.069))
+ p[:,1]+=face*(.045*bell(z,1.49,.068)*underside-.025*along)
+ p[:,0]*=1+face*(.055+.045*bell(z,1.58,.07))
+ if mat=='Field.Bay':
+  # Soft, dark nostril and muzzle shading anchored to the skin.
+  nose=bell(z,1.619,.022)*bell(p[:,1],1.52,.046)*ramp(abs(x),.049,.03)
+  tint[:,:3]*=(1-.74*nose)[:,None]
  # Smooth displaced surface normals, retaining UV seams.
  faces=idx.reshape(-1,3);a,b,c=p[faces].transpose(1,0,2)
  ns=np.cross(b-a,c-a)

@@ -753,3 +753,28 @@ Reviewed wetLand, mare-side, Dhara-orchard and shoulder-aim against [cb0ff12 evi
 **NEEDS PHONE TEST** · ARM presentation and thermal stability, memory, sound and touch response. Two-device LAN remains unverified.
 
 **NOT DONE** · The phase table above still applies. No reliable frame-time target, comprehensive material or blended-pose clearance, or integrated LAN acceptance. The disposable update test rejected the mismatched certificate and retained its preference. Original signing key unavailable. No compatible in-place upgrade.
+
+### 43d9463 — integrated offline recovery checkpoint
+
+**VERIFIED** · [Integrated Android CI](https://github.com/avinashverse6/Ranbhoomi/actions/runs/53071110866) and [actual recordings, captures and timing logs](https://github.com/avinashverse6/Ranbhoomi/actions/runs/53071110866/artifacts/18376955431). Preserve cb0ff12 as fallback. [840e2c0 release comparison](https://github.com/avinashverse6/Ranbhoomi/actions/runs/53057540702/artifacts/18373146462) restored the exact cb0ff12 mobile.py bake. The distance-filter experiment is inactive. Two earlier emulator disconnects interrupted separate jobs. Fresh disposable boots between test groups retained assertions. No release.
+
+* Before, action-3.mp4 at about 2.12–2.30 s showed a thick detached amber streak crossing the backpack. The overlay used the in-flight transform even during the hand blend. Suppress the separate local bow trail for close events and during the hand blend. The sampled release in both new recordings retains the thin projectile and impact pulse. This does not change hit tests or simulation. Reviewed shoulder-aim and mare-side as well. A projectile crossing the recipient at contact is expected.
+* Bounds-check mask decode, request ARGB_8888, validate row layout and cap raw dimensions before allocation. Fall back to neutral data appropriate to the texture type. Injected corrupt mask plus actual rejected land and river shader variants logged all three recovery markers. recover.png and reference.png both show the player, terrain, architecture, vegetation and HUD. Fallback terrain has less material detail. The simpler shaders retain the vertex layout. Persistent mesh read errors get one retry for supported exception types and a visible retry/close path if exhausted.
+* Retire unused shared part textures only after loading, pending and queued work has drained. Keep an 8 MiB soft idle pool and retire at most two dormant part textures per pass. The rail logged two retirements with 8,039,080 idle bytes left. Pinned ground layers stay separate. Pressure can release the inactive relief group. The Java fixture verifies refcounts, blocked retirement, pressure and reuse boundaries with a deletion stub. It is not a driver memory measurement.
+* Previous jump phase could start at .998 before the first vertical step. Start at zero and interpolate the jump clip with the same lag as body elevation. Mount and seated player now use a shared cycle through rest and movement. Host fixtures passed at 5/10/24/30/60/90/120 Hz. Tests use flat support. Simulation speed and collisions are unchanged.
+* 60 seeded outcomes (30 wins, 30 losses), 20 mounted gate checks, 10,000 bounded prefetch plans, Android motion, entry, landing, stairs, inventory, actions, mounts and restart. Universal package 175,487,694 bytes, ARMv7/ARM64/x86_64 timing libraries, SHA256 cf1ea941c2aabb0b6b8c42d1ed95fb68a7a92c42d381b23461988923dee6c8ae.
+
+| Same-job software emulator | 6e9a08d control | 43d9463 |
+|---|---:|---:|
+| District presentations/s and p95/p99 bins ms | 14.708 / 150 / 200 | 15.731 / 142 / 200 |
+| Orchard presentations/s and p95/p99 bins ms | 18.238 / 142 / 150 | 18.530 / 130 / 200 |
+| Rail p50/p95/p99 ms | 38.95 / 109.07 / 145.98 | 37.63 / 99.55 / 134.28 |
+| Rail 1% low Hz and gaps above 50 ms | 5.75 / 37.10% | 6.79 / 35.02% |
+| Highest sampled rail PSS KiB | 96,383 | 103,156 |
+| Chunk p95 and integration p99 ms | 699.701 / 0.233 | 963.851 / 0.142 |
+
+Matched CELL_REQUEST to CELL_WAIT by numeric cell in rail order. Candidate readiness including queue-to-use p95 was 248.8 ms for 17 warm and 1,065 ms for 60 demand requests, maximum demand 1,243.4 ms. The latter includes initial loads. Retain existing 1.25 s speed term, 24 m cap per axis and serial decoder pending evidence of missed ordinary movement deadlines. No causal speedup claimed. More sampled PSS, slower chunk p95 and worse orchard p99 remain concerns.
+
+**NEEDS PHONE TEST** · Presentation timing, actual GPU memory, thermal response, perceived gait, audible playback and two-device networking. No device changes.
+
+**NOT DONE** · No new 30-minute soak on this revision. Outstanding sustained pacing, comprehensive material and pose coverage, real pressure/context-loss and persistent fault tests, and isolated LAN acceptance. The disposable emulator rejected the old-to-new update and retained its preference. Original signing identity unavailable. No replacement key or compatible upgrade.

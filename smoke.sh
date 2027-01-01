@@ -631,6 +631,9 @@ adb shell input tap 410 504
 await_event 'HOLSTER true'
 sleep .6
 adb exec-out screencap -p >out/stowed.png
+adb shell input tap 882 352
+await_event 'FOLEY_STREAM 2'
+sleep .75
 adb shell input tap 410 504
 await_event 'HOLSTER false'
 sleep .7

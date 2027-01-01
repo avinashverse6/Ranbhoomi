@@ -92,7 +92,11 @@ final class Rig {
     }
     if(!ship){
      Draw pilot=f.add("travel",h.x,y,h.z,g.yaw+3.14159f,1);
-     if(g.approach&&g.alt<2.8f)pilot.animate("JumpLand",.80f-.22f*g.alt/2.8f,-1,0);
+     if(g.approach&&g.alt<5.5f){
+      // Unfold before touchdown and match the first grounded recovery sample.
+      float t=1-g.alt/5.5f;
+      pilot.animate("JumpLand",.45f+.35f*t*t*(3-2*t),-1,0);
+     }
      else pilot.animate("Seated",clock*.5f,-1,0);
     }
     for(int i=1;i<g.units.length;i++){

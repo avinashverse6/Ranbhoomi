@@ -1,5 +1,5 @@
 """Bake skinned poses and interleaved draw buffers from project glTF, never game logic."""
-import overhead,apparel,gait,district,equine,relics
+import acting,overhead,apparel,gait,district,equine,relics
 import numpy as np,struct,json,io,hashlib,shutil
 from pathlib import Path
 from PIL import Image,ImageFilter
@@ -225,6 +225,7 @@ def model(path):
     if mat['name']=='Field.Ivory' and pos[:,2].min()<0:
      keep=idx.reshape(-1,3);idx=keep[(pos[keep,2]>.8).all(1)].ravel()
     if mat['name']=='Field.Ash':
+     pos=acting.tusker(pos,tint)
      depth=np.clip((pos[:,1]-.48)/1.9,0,1)
      tint[:,:3]*=(.58+.18*depth[:,None])*[.93,.99,1.04]
    if name in ('Mare','Rath'):
@@ -425,6 +426,10 @@ def model(path):
     def prop(i,key,default):
      if (i,key) not in tracks:return np.array(nodes[i].get(key,default))
      local=time
+     if human and anim['name']=='BowDraw':
+      # Ease into a brief readable silhouette and keep the release frame fixed.
+      local=duration*np.interp(phase,[0,.18,.45,.58,32/49,.74,.89,1],
+                                     [0,.20,.52,.627,32/49,.782,.925,1])
      if run:
       bone=nodes[i].get('name','')
       local=duration*(1+phase*16)/17
@@ -444,6 +449,8 @@ def model(path):
       m=matrix(prop(i,'translation',[0,0,0]),q,prop(i,'scale',[1,1,1]))
       world=joint(parents[i])@m if i in parents else m
       bone=nodes[i].get('name','')
+      if name in ('Mare','Rath','Tusker'):
+       acting.animal(anim['name'],bone,phase,world)
       if human and bone=='root' and run:
        flight=max(0,(phase%.5-.265)/.235)
        world[1,3]+=.063*np.sin(flight*np.pi)
@@ -455,6 +462,10 @@ def model(path):
        if bone=='neck01':yaw*=-.7;tilt*=-.72
        s,c=np.sin(yaw),np.cos(yaw);a,b=np.sin(tilt),np.cos(tilt)
        world[:3,:3]=np.array([[c,s*a,s*b],[0,b,-a],[-s,c*a,c*b]])@world[:3,:3]
+       if anim['name'] in acting.beats:
+        pitch,roll=acting.lean(anim['name'],phase)
+        if bone=='neck01':pitch*=-.62;roll*=-.74
+        acting.pivot(world,pitch,roll)
       # Offset swing timing at the shoulder, keeping the authored wrist,
       # finger and carried-object transforms in the same parent space.
       if human and bone in ('shoulder01.L','shoulder01.R') and anim['name'] in ('Run','Walk','Idle'):

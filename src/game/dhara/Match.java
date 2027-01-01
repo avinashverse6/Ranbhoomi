@@ -413,8 +413,15 @@ final class Match {
  }
  void contact(Unit a,float dt){
   if(a.event<=0)return;
-  a.event-=dt;if(a.event>0)return;
-  if(a==hero){soundSerial++;cue=a.bare?2:a.weapon>=9?a.weapon:3+a.weapon;}
+  // Play the local string cue on the visual handoff, not on impact.
+  float before=a.event;
+  a.event-=dt;
+  boolean bow=!a.bare&&a.weapon==3;
+  if(a==hero&&bow&&before>a.travelWindow()&&a.event<=a.travelWindow()){
+   soundSerial++;cue=6;
+  }
+  if(a.event>0)return;
+  if(a==hero&&!bow){soundSerial++;cue=a.bare?2:a.weapon>=9?a.weapon:3+a.weapon;}
   Unit v=a.pending;a.pending=null;
   if(v==null||v.hp<=0||abs(v.level-a.level)>.8f||!visible(a,v.x,v.z))return;
   if(!a.bare&&(a.toss||a.weapon==3||a.halo())){

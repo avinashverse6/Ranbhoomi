@@ -29,6 +29,17 @@ public class Resonance {
    if(released)assert !bow.heldArrow();
   }
   assert released;
+  h.cancel();h.bare=false;h.weapon=3;h.riding=false;
+  h.attack=h.span();h.event=Match.BOW_CONTACT;
+  int count=g.soundSerial;
+  for(int i=0;i<48;i++){
+   g.contact(h,1f/60);
+   assert g.soundSerial==count+(h.heldArrow()?0:1);
+   if(h.inFlight())assert g.cue==6;
+  }
+  assert g.soundSerial==count+1;
+  h.event=Match.BOW_CONTACT;h.cancel();g.contact(h,1f/60);
+  assert g.soundSerial==count+1;
   System.out.println("Pulse, steering state, equipment and cooldown OK");
  }
 }

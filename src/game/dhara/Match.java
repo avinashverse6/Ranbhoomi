@@ -231,7 +231,9 @@ final class Match {
   float x=hero.x+glideX*dt,z=hero.z+glideZ*dt;
   if(!approach&&abs(x)<970&&abs(z)<970&&b.sample(x,z,true)>8){
    alt=max(10,alt+b.floor(hero.x,hero.z)-b.floor(x,z));hero.x=x;hero.z=z;}
-  fall=min(alt<3?2.8f:6.5f,fall+dt*8);
+  // Smooth final flare while retaining the touchdown and cruise limits.
+  float flare=max(0f,min(1f,(alt-1.5f)/3f));
+  fall=min(2.8f+3.7f*flare*flare*(3-2*flare),fall+dt*8);
   boolean steering=!approach;
   if(!approach&&alt<11){
    // Commit to a clear touchdown without moving the player to the search result.

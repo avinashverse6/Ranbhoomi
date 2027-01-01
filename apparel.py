@@ -47,6 +47,32 @@ def bag():
    x=side*(.163+(y-1.08)*.11)
    layer(x,-.229,[(y-.018,.057,.046),(y-.012,.061,.054),(y+.012,.061,.054),(y+.018,.057,.046)],leather,12,band=True)
    layer(x,-.281,[(y-.012,.011,.005),(y+.012,.011,.005)],nickel,8,band=True)
+ # A folded storm cape, stitched edge and twin retaining bands. Same
+ # spine palette and cloth atlas as the pack, no additional render pass.
+ def cape(xs,radius,color,strap=False):
+  for j,x in enumerate(xs):
+   for i in range(13):
+    a=i*np.pi/6
+    c,s=np.cos(a),np.sin(a)
+    r=radius[j]*(1+.047*np.sin(3*a+17*x))
+    y=1.375+.016*(x/.16)**2
+    shade=.72+.23*max(0,c)+.07*np.cos(56*x+2*a)
+    n=np.array([-.21 if j==0 else .21 if j==len(xs)-1 else 0,c,-s])
+    n/=np.linalg.norm(n)
+    vs.append([x,y+r*c,-.241-r*s,.025+.44*j/(len(xs)-1)+.5*strap,.05+.9*i/12,
+               *(np.array(color)*shade/255),1,*n,16,15,0,0,.81,.19,0,0])
+    if i and j:
+     k=len(vs)-1;tri.extend((k-14,k-1,k,k-14,k,k-13))
+ cape([-.164,-.163,-.151,-.117,-.08,-.025,.036,.085,.116,.15,.163,.164],
+      [.001,.039,.045,.043,.039,.045,.046,.039,.043,.045,.039,.001],[84,103,108])
+ for side in (-1,1):
+  x=side*.087
+  cape([x-.014,x-.011,x+.011,x+.014],[.041,.047,.047,.041],[133,84,47],True)
+  x=side*.154
+  cape([x-.004,x+.004],[.046,.046],[183,154,100])
+  # Raised pocket seams plus a folded leather base at each corner.
+  layer(side*.112,-.286,[(1.051,.005,.006),(1.09,.005,.009),(1.132,.005,.006)],leather,6,band=True)
+  layer(side*.135,-.194,[(1.01,.019,.022),(1.024,.032,.043),(1.048,.036,.054)],leather,10,band=True)
  # Mixed cloth / weathered leather single atlas. Both scans already credited.
  tex=Image.new('RGB',(1024,512))
  for x,name in enumerate(('fabric_pattern_07_col_1','leather_red_02_coll1')):
@@ -127,6 +153,15 @@ def courier(surface,v,img):
   belt=np.exp(-((y-1.065)/.115)**2)*np.clip((.218-abs(x))/.06,0,1)
   v[:,0]+=edge*x*(.058*shoulder-.065*belt)
   v[:,1]+=.009*shoulder*edge
+  # Tailor a padded upper back over a gathered waist, fading out
+  # before the neck and wrists. Existing skin weights follow the folds.
+  torso=np.clip((.205-abs(x))/.085,0,1)
+  ease=np.exp(-((y-1.305)/.108)**2)
+  seam=np.exp(-((y-1.087)/.058)**2)
+  folds=np.sin(103*y+13*x+np.sin(29*x))
+  v[:,2]+=torso*np.tanh(z*22)*(.014*ease+.006*folds*seam)
+  v[:,0]+=.006*np.tanh(x*26)*seam*folds*edge
+  v[:,5:8]*=(1-.09*seam*(1-folds)*edge)[:,None]
   rgb=np.array(img.convert('RGB'))
   for row in range(0,len(rgb),128):
    part=rgb[row:row+128]

@@ -2,6 +2,7 @@
 trap 'adb logcat -d -s Dhara AndroidRuntime | tail -45' ERR
 set -eu
 python3 recovery_checks.py
+python3 state_check.py
 # Only target the disposable test emulator launched by this job.
 export ANDROID_SERIAL=emulator-5554
 export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
@@ -423,6 +424,44 @@ boot_avd
 sleep 15
 test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
 adb shell pm path game.dhara | grep package:
+# Interleaved 2x2 replay. QA launches only. Fixed scene, route and display.
+if git log -1 --format=%s |grep -Fq '[draw-matrix]';then
+ for district in town orchard;do
+  orchard=false;endX=143;endY=284
+  if [ "$district" = orchard ];then orchard=true;endX=105;endY=265;fi
+  for half in A B;do
+   order="baseline cache both sky"
+   if [ "$half" = B ];then order="sky both cache baseline";fi
+   for mode in $order;do
+    old=true;sky=true
+    case "$mode" in cache) old=false;; both) old=false;sky=false;; sky) sky=false;; esac
+    adb shell pm clear game.dhara >/dev/null
+    adb logcat -c
+    tag=inputs-$district-$mode-$half
+    timeout 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ez orchard "$orchard" --ez pairedRoute true --ez legacyInputs "$old" --ez legacySky "$sky"
+    await_event FRAME_OK
+    adb shell input tap 756 418
+    await_event 'PAGE 2'
+    sleep 5
+    adb exec-out screencap -p >out/$tag.png
+    adb shell dumpsys SurfaceFlinger --timestats -clear -enable >/dev/null
+    adb shell input swipe 105 401 "$endX" "$endY" 5900
+    adb shell dumpsys SurfaceFlinger --timestats -dump >out/$tag-layer.txt
+    adb shell dumpsys SurfaceFlinger --timestats -disable >/dev/null
+    adb logcat -d -s Dhara >out/$tag.txt
+    grep MOVE_OK out/$tag.txt
+    grep 'PARAMS ' out/$tag.txt |tail -2
+    python3 frames.py out/$tag-layer.txt
+    adb shell dumpsys meminfo game.dhara |grep 'TOTAL PSS' || true
+    adb shell am force-stop game.dhara
+   done
+  done
+  timeout 12 adb emu kill
+  wait "$avd_pid" || true
+  boot_avd
+  sleep 15
+ done
+fi
 # Same seed and camera, 324-line reference then 450-line Low.
 for variant in reference light rawGround medium redraw unbatched instanced crowdFull crowdFar forceHud high dryLand oldFacade wetLand oldWater skyWater mirror glow mist grade combined fallback failMaterial failMist failTarget coverTest pulseView recover;do
  # Keep related toggle pairs together on fresh disposable AVDs. Never

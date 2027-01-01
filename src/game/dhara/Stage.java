@@ -155,7 +155,32 @@ final class Stage implements GLSurfaceView.Renderer {
   "if(pixelScale.x>0.){vec2 uv=gl_FragCoord.xy*pixelScale;c=mix(c,texture(mirrored,uv+vec2(.06,.13)*swell).rgb,.18+.65*f);}else c=mix(c,vec3(.15,.18,.18),shape*(.25+.5*f));"+
   "c+=wave.b*.054+.095*smoothstep(.035,.082,swell);result=vec4(mix(c,vec3(.76,.82,.86),smoothstep(38.,92.,length(eye-world))),1.);}";
  final float[] inverseCamera=new float[16];
+ // Uniforms persist per linked program. Recreating the context also
+ // recreates these caches. Dynamic transforms are shared only within one draw.
+ boolean reuseState;Program horizon;
+ long drawSerial,uniformSaved,uniformSent;
  final class Program{
+  long lastModel=-1;
+  int lastKind=-1,lastCoast=-1,lastStyle=-1;
+  float lastFlash=-1;
+  void inputs(long serial,int kindValue,int style,float flash,int flag,boolean ground){
+   if(!reuseState||serial!=lastModel){
+    glUniformMatrix4fv(matrix,copies,false,copies>1?placements:model,0);
+    lastModel=serial;uniformSent++;
+   }else uniformSaved++;
+   if(!reuseState||kind>=0&&kindValue!=lastKind){
+    glUniform1i(kind,kindValue);lastKind=kindValue;uniformSent++;
+   }else uniformSaved++;
+   if(ground){
+    if(!reuseState||coast>=0&&flag!=lastCoast){
+     glUniform1i(coast,flag);lastCoast=flag;uniformSent++;
+    }else uniformSaved++;
+   }
+   if(!reuseState||dye>=0&&(style!=lastStyle||flash!=lastFlash)){
+    glUniform3f(dye,(style==2?1.12f:1)+flash*.65f,(style==2?.91f:1)+flash*.24f,style==1?1.16f:1);
+    lastStyle=style;lastFlash=flash;uniformSent++;
+   }else uniformSaved++;
+  }
   int metal,id,matrix,projection,kind,dye,coast,tile,eye;
   Program(boolean skin,boolean land){this(skin,land,false);}
   Program(boolean skin,boolean land,boolean solid){this(skin,land,solid,false);}
@@ -754,6 +779,13 @@ final class Stage implements GLSurfaceView.Renderer {
   crownProgram=resilient("crownProgram",false,false,false,false,CROWN);
   nearLocation=crownProgram.loc("nearTrees");
   opaque=resilient("opaque",false,false,true,false,null);basic=resilient("basic",false,false,false,false,null);actor=resilient("actor",true,false,false,false,null);skinSolid=resilient("skinSolid",true,false,true,false,null);land=resilient("land",false,true,false,false,null);
+  reuseState=!(app.profile&&app.getIntent().getBooleanExtra("legacyInputs",false));
+  horizon=basic;
+  // Depth is already populated. The sky never needs the cutout discard.
+  if(!(app.profile&&app.getIntent().getBooleanExtra("legacySky",false))){
+   try{horizon=new Program(false,false,false,false,"void main(){result=texture(tex,st);}");}
+   catch(IllegalStateException failure){Log.w("Dhara","RECOVER sky using basic");}
+  }
   int[] id=new int[1];glGenBuffers(1,id,0);palette=id[0];glBindBuffer(GL_UNIFORM_BUFFER,palette);glBufferData(GL_UNIFORM_BUFFER,3840,null,GL_DYNAMIC_DRAW);glBindBufferBase(GL_UNIFORM_BUFFER,0,palette);
   glEnable(GL_DEPTH_TEST);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
   glClearColor(.76f,.82f,.86f,1);
@@ -991,6 +1023,7 @@ final class Stage implements GLSurfaceView.Renderer {
    }
    if(d.index==0&&m.bones==80&&heroPass!=2){rackPose();if(d.heldArrow||d.item==9)rememberArrow(d.item==9);}
   }
+  long serial=d==null&&copies==1?0:++drawSerial;
   int firstPart=m.boundaries==null?0:m.boundaries[gapTile];
   int lastPart=m.boundaries==null?m.parts.length:m.boundaries[gapTile+1];
   for(int pi=firstPart;pi<lastPart;pi++){
@@ -1016,7 +1049,7 @@ final class Stage implements GLSurfaceView.Renderer {
    // Mounted sightline only. Fade leaf cutouts nearer than the rider,
    // including branches crossing the boom, leaving solid architecture untouched.
    float leaf=d!=null&&d.tree>=0?current.leafDepth:0;
-   Program use=p.kind==1&&p.flag==26&&m.boundaries==null?crownProgram:d!=null&&(d.coverage<1||leaf>0)?(copies>1?groupFade:transition):reflecting?reflected:relief!=null?(copies>1?groupStone:stone):p.kind==9?opaque:p.kind==8?halo:p.kind==7&&premium&&app.probe!=16?water:p.kind==7&&app.probe!=16?river:p.kind==2&&premium?earth:copies>1?grouped:m.bones>0?(p.kind==0?skinSolid:actor):p.kind==2?land:p.kind==0?opaque:basic;
+   Program use=p.kind==4?horizon:p.kind==1&&p.flag==26&&m.boundaries==null?crownProgram:d!=null&&(d.coverage<1||leaf>0)?(copies>1?groupFade:transition):reflecting?reflected:relief!=null?(copies>1?groupStone:stone):p.kind==9?opaque:p.kind==8?halo:p.kind==7&&premium&&app.probe!=16?water:p.kind==7&&app.probe!=16?river:p.kind==2&&premium?earth:copies>1?grouped:m.bones>0?(p.kind==0?skinSolid:actor):p.kind==2?land:p.kind==0?opaque:basic;
    if(use==skinSolid&&premium&&plateProgram!=null&&(p.flag==102||p.flag==10))use=plateProgram;
    if(use!=active){
     glUseProgram(use.id);active=use;glUniformMatrix4fv(use.projection,1,false,vp,0);
@@ -1025,11 +1058,10 @@ final class Stage implements GLSurfaceView.Renderer {
     if(use.eye>=0)glUniform3fv(use.eye,1,inverseCamera,12);
    }
    if(use==crownProgram)glUniform3uiv(nearLocation,1,nearTrees,m.treeOffset);
-   glUniformMatrix4fv(use.matrix,copies,false,copies>1?placements:model,0);glUniform1i(use.kind,p.kind);if(use==land||use==earth)glUniform1i(use.coast,p.flag);
    int style=d!=null&&d.index==0?current.style:0;
    if(use==plateProgram)glUniform1f(use.metal,p.flag==102?.82f:.61f);
    float flash=d==null?0:d.flash;
-   glUniform3f(use.dye,(style==2?1.12f:1)+flash*.65f,(style==2?.91f:1)+flash*.24f,style==1?1.16f:1);
+   use.inputs(serial,p.kind,style,flash,p.flag,use==land||use==earth);
    Stage.bind2D(images.get(p.texture).id);
    if(p.vao==0){
     glGenVertexArrays(1,vaoScratch,0);p.vao=vaoScratch[0];
@@ -1351,6 +1383,8 @@ final class Stage implements GLSurfaceView.Renderer {
     Log.i("Dhara","SUBMIT tid="+android.os.Process.myTid()+" frames="+frames+" issueWall="+issueNs/us+" issueCpu="+issueCpu/us+" palette="+paletteNs/us+" paletteCount="+paletteCount+" pose="+(animationNs-paletteNs)/us+" resolve="+resolveNs/us);
     paletteNs=animationNs=issueNs=issueCpu=resolveNs=paletteCount=0;
     Log.i("Dhara","COST frames="+frames+" glCpuUs="+cpuNs/us+" sceneryUs="+staticNs/us+" terrainSubsetUs="+landNs/us+" objectsUs="+actorsNs/us+" uploadUs="+streamNs/us+" texBytes="+textureBytes+" totalBytes="+bytes+" draws="+batches/frames+" tris="+faces/frames+" rigUsTotal="+rigUs+" hudUsTotal="+hudUs+" savedCalls="+saved+" farDraws="+farCount+" warmCells="+extraCells+" warmBytes="+speculative+" partialRegionFrames="+missingFrames+" coverFrames="+survey.frames+" nearCover="+survey.close+" coverCells="+survey.submitted+" fadeDraws="+fading+" proxyCalls="+proxyCalls+" proxyFaces="+proxyFaces+" skipped="+proxySkipped);fading=proxyCalls=proxyFaces=proxySkipped=0;missingFrames=survey.frames=survey.close=survey.submitted=0;
+    Log.i("Dhara","PARAMS frames="+frames+" saved="+uniformSaved+" sent="+uniformSent+" cached="+reuseState+" sky="+(horizon!=basic));
+    uniformSaved=uniformSent=0;
     saved=farCount=0;
     staticNs=landNs=actorsNs=cpuNs=streamNs=bytes=textureBytes=batches=faces=rigUs=hudUs=0;
    }

@@ -549,7 +549,7 @@ final class Match {
  }
  long debt;
  // Phase in cycles measured from left mid-support. Visual only.
- float supportPhase,phaseStep;boolean runningPose;
+ float supportPhase,phaseStep;boolean runningPose,backpedal;
  float gaitPhase(){
   return (1+supportPhase-lag()*phaseStep+(runningPose?.10f:.275f))%1;
  }
@@ -585,8 +585,14 @@ final class Match {
     runningPose=!hero.low&&hero.speed>(runningPose?2.17f:2.62f);
     if(prevJump==0&&hero.speed>.12f){
      phaseStep=delta/(runningPose?4.86f:1.23f);
-     if((int)(2*supportPhase)!=(int)(2*(supportPhase+phaseStep)))stepSerial++;
-     supportPhase=(supportPhase+phaseStep)%1;
+     // Camera-locked reverse travel. Retain the planted leg on reversal;
+     // hysteresis prevents direction chatter while sliding along scenery.
+     float along=(hero.x-prevX)*sinf(hero.yaw)+(hero.z-prevZ)*cosf(hero.yaw);
+     backpedal=aim&&along < -delta*(backpedal?.32f:.55f);
+     if(backpedal)phaseStep=-phaseStep;
+     float next= supportPhase+phaseStep;
+     if(floor(2*supportPhase)!=floor(2*next))stepSerial++;
+     supportPhase=next<0?next+1:next%1;
     }
    }
   }

@@ -14,7 +14,9 @@ for file in sys.argv[1:]:
    if not a[1]==b[1]==clip or a[3]<.999 or b[3]<.999:continue
    for foot in range(2):
     def phase(row):return (40*row[2]-centre-foot*20+20)%40-20
-    if not -width<=phase(a)<phase(b)<=width:continue
+    lo,hi=phase(a),phase(b)
+    if 'reverse-step-' in file:lo,hi=sorted((lo,hi))
+    if not -width<=lo<hi<=width:continue
     start=6+foot*2
     errors.append(100*math.dist(a[start:start+2],b[start:start+2])/max(.001,math.dist(a[4:6],b[4:6])))
   print(clip,'pairs',len(errors),'median cm per metre',round(statistics.median(errors),2) if errors else 'insufficient')

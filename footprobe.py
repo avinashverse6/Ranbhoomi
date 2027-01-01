@@ -35,18 +35,22 @@ s=s.replace('  pose.flip();','''  if(d.index==0&&m.name.equals("travel")&&app.pr
 assert 'SOLE ' in s
 p.write_text(s)
 p=src/'Match.java'
-s=p.read_text().replace(' void tick(float dt){',''' boolean footCheck,lowCheck,oldLow;
+s=p.read_text().replace(' void tick(float dt){',''' boolean footCheck,lowCheck,oldLow,reverseCheck,forwardReplay;
  void tick(float dt){
   if(footCheck){
    float t=time-2;
    moveZ=t<0?0:t<2.8f?.37f:t<3.3f?0:t<7?1:0;
    if(lowCheck){hero.low=true;moveZ=t<0?0:t<7?.8f:0;}
    moveX=moveZ*.32f;
+   if(reverseCheck){aim=true;moveX=0;moveZ=t<0?0:t<7?-.37f:0;}
    if(t>=7.6f&&t<7.6166f)hero.leap();
   }''')
+s=s.replace('if(backpedal)phaseStep=-phaseStep;', 'if(backpedal&&!forwardReplay)phaseStep=-phaseStep;')
 p.write_text(s)
 p=src/'Hud.java'
-s=p.read_text().replace('  if(app.profile&&app.getIntent().getBooleanExtra("merchant",false)){','''  match.lowCheck=app.profile&&app.getIntent().getBooleanExtra("lowCheck",false);
+s=p.read_text().replace('  if(app.profile&&app.getIntent().getBooleanExtra("merchant",false)){','''  match.reverseCheck=app.profile&&app.getIntent().getBooleanExtra("reverseCheck",false);
+  match.forwardReplay=match.reverseCheck&&app.getIntent().getBooleanExtra("forwardReplay",false);
+  match.lowCheck=app.profile&&app.getIntent().getBooleanExtra("lowCheck",false);
   match.oldLow=match.lowCheck&&app.getIntent().getBooleanExtra("oldLow",false);
   match.footCheck=app.profile&&app.getIntent().getBooleanExtra("footCheck",false);
   if(app.profile&&app.getIntent().getBooleanExtra("merchant",false)){''')

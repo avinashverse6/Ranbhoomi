@@ -17,11 +17,15 @@ def run(name, code):
 run("PhaseCheck",r'''import static java.lang.Math.*;
 class PhaseCheck {
  static class Unit{
- float x,z,level,jump,vy,settle,speed;boolean riding,low;int mount;
+ float yaw,x,z,level,jump,vy,settle,speed;boolean riding,low;int mount;
  float dist(float prev,float z){return abs(x-prev);}
  ''' + jump + r'''
  }
+ boolean aim;
+ static float sinf(float a){return (float)Math.sin(a);}
+ static float cosf(float a){return (float)Math.cos(a);}
  Unit hero=new Unit();PhaseCheck b=this;
+ static float floor(float a){return (float)Math.floor(a);}
  float floor(float x,float z){return 0;}
  long debt;float time,rideStep,rideCycle,hoof;int stepSerial,flight;
  void tick(float dt){hero.x+=hero.speed*dt;hero.vertical(dt);}

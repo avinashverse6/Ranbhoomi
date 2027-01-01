@@ -782,7 +782,7 @@ final class Stage implements GLSurfaceView.Renderer {
   reuseState=!(app.profile&&app.getIntent().getBooleanExtra("legacyInputs",false));
   horizon=basic;
   // Depth is already populated. The sky never needs the cutout discard.
-  if(!(app.profile&&app.getIntent().getBooleanExtra("legacySky",false))){
+  if(app.profile&&!app.getIntent().getBooleanExtra("legacySky",true)){
    try{horizon=new Program(false,false,false,false,"void main(){result=texture(tex,st);}");}
    catch(IllegalStateException failure){Log.w("Dhara","RECOVER sky using basic");}
   }

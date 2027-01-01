@@ -599,7 +599,6 @@ sleep 1
 adb shell input tap 840 377
 await_event CANOPY
  adb exec-out screencap -p >out/deploy.png
-sleep 1
 adb exec-out screencap -p >out/glide.png
 adb shell input swipe 105 400 130 290 950
 await_event "LANDED alive=80"

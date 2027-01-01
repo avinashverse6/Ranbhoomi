@@ -474,9 +474,24 @@ final class Hud extends View {
   if(g.flight!=0){
    if(draw){
     map(12,12,124,false);
-    box(C-145,18,290,62,INK);
-    label(g.flight==1?"PUSHPAK   /   Free drop":"GLIDE   /   "+(int)Math.ceil(g.alt)+" m",C,36,17,PAPER);
-    label(g.guided?(g.shorePin?(g.flight==1?"Jump to shore":"Shore · steer to cancel"):(g.flight==1?"Jump to glide":"Steer to cancel"))+" · "+(int)h.dist(g.markX,g.markZ)+" m":g.flight==1?"Auto exit in "+(int)Math.ceil(Match.TRIP-g.airTime)+" s":"Steer to a clear landing",C,61,14,MINT);
+    // Reserve the central descent corridor for the canopy and pilot.
+    boolean ferry=g.flight==1;
+    int accent=g.approach?GOLD:MINT;
+    box(12,144,192,66,INK);
+    float cx=35,cy=166;
+    if(ferry){
+     line(cx-13,cy+4,cx,cy-9,3,GOLD);line(cx,cy-9,cx+13,cy+4,3,GOLD);
+     line(cx,cy-8,cx,cy+10,3,PAPER);
+    }else{
+     for(int k=-3;k<3;k++)line(cx+4*k,cy-8+k*k,cx+4*k+4,cy-8+(k+1)*(k+1),2,accent);
+     for(int k=-1;k<=1;k++)line(cx+12*k,cy+1,cx,cy+10,1.5f,PAPER);
+     dot(cx,cy+10,2.5f,accent);
+    }
+    label(ferry?"PUSHPAK":(g.approach?"FINAL":"GLIDE")+"  "+(int)Math.ceil(g.alt)+" m",123,165,15,PAPER);
+    String hint=g.approach?"Landing assist":g.guided?(g.shorePin?"Shore ":"Pin ")+(int)h.dist(g.markX,g.markZ)+" m · steer to exit":ferry?"Free jump · "+(int)Math.ceil(Match.TRIP-g.airTime)+" s":"Steer to land";
+    label(hint,108,191,12,accent);
+    float fraction=ferry?g.airTime/Match.TRIP:g.alt/34f;
+    box(18,202,180,3,0xff415356);box(18,202,180*min(1f,max(0f,fraction)),3,accent);
    }
    if(g.flight==1&&button("JUMP",left?35:W-203,347,168,72,true)){
     g.exitFerry();android.util.Log.i("Dhara","CANOPY");return;

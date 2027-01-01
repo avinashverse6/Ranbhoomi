@@ -33,6 +33,16 @@ public class Motion{
    assert reverse>0&&m.stepSerial>0;
    m.aim=false;m.advance(34000000L,false);assert m.phaseStep>=0;
   }
+  for(int dir:new int[]{-1,1})for(int rate:new int[]{5,30,120}){
+   Match m=new Match(b,71,0,79);m.aim=true;m.moveX=.37f*dir;
+   long old=0;int side=0;
+   for(int i=1;i<=rate;i++){
+    long now=i*1000000000L/rate;m.advance(now-old,false);old=now;
+    assert m.gaitPhase()>=0&&m.gaitPhase()<1;
+    if(m.lateral){assert m.phaseStep*dir>0;side++;}
+   }
+   assert side>0;m.aim=false;m.advance(34000000L,false);assert !m.lateral;
+  }
   Match.Unit airborne=new Match.Unit(0,0,0);airborne.leap();
   float phase=0;int recovery=0;
   for(int i=0;i<60;i++){

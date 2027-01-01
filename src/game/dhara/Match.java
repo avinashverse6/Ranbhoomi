@@ -549,7 +549,7 @@ final class Match {
  }
  long debt;
  // Phase in cycles measured from left mid-support. Visual only.
- float supportPhase,phaseStep;boolean runningPose,backpedal;
+ float supportPhase,phaseStep;boolean runningPose,backpedal,lateral;
  float gaitPhase(){
   return (1+supportPhase-lag()*phaseStep+(runningPose?.10f:.275f))%1;
  }
@@ -572,6 +572,7 @@ final class Match {
    float delta=hero.dist(prevX,prevZ);
    interpolate=air==0&&delta<.32f;
    phaseStep=rideStep=0;
+   if(!aim||hero.low||hero.riding||hero.jump>0||hero.speed<=.12f)lateral=false;
    if(interpolate&&hero.riding&&hero.mount!=3){
     rideStep=hero.speed<.2f?.45f/60:delta/(hero.mount==1?3.05f:hero.speed>7?5.2f:2.4f);
     rideCycle=(rideCycle+rideStep)%1;
@@ -590,6 +591,9 @@ final class Match {
      float along=(hero.x-prevX)*sinf(hero.yaw)+(hero.z-prevZ)*cosf(hero.yaw);
      backpedal=aim&&along < -delta*(backpedal?.32f:.55f);
      if(backpedal)phaseStep=-phaseStep;
+     float cross=(hero.x-prevX)*cosf(hero.yaw)-(hero.z-prevZ)*sinf(hero.yaw);
+     lateral=aim&&!hero.low&&!runningPose&&abs(cross)>delta*(lateral?.81f:.91f);
+     if(lateral)phaseStep=cross/.76f;
      float next= supportPhase+phaseStep;
      if(floor(2*supportPhase)!=floor(2*next))stepSerial++;
      supportPhase=next<0?next+1:next%1;

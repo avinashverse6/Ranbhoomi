@@ -83,3 +83,44 @@ def support(keys,sole,clip):
   assert skin()[:,:,1].min()>-.001
  poses[-1]=poses[0]
  return [v.tobytes() for v in poses]
+
+def side_step(keys,inv,labels,sole):
+ """Bake a camera-relative weight transfer. Keep chest and sockets untouched."""
+ a=np.frombuffer(b''.join(keys),'<f').reshape(41,-1,3,4).copy()
+ bind=np.linalg.inv(inv)[:,:3,3]
+ for side,sign in enumerate((1,-1)):
+  hip,mid,knee,shin,ankle=[labels.index(n+'.'+('L','R')[side]) for n in ('upperleg01','upperleg02','lowerleg01','lowerleg02','foot')]
+  assert ankle==6+side*6
+  v=sole[(sole[:,0]*sign>0)&(sole[:,1]<.17)]
+  def shoe():
+   return ((a[:,v[:,12:16].astype(int)]*np.c_[v[:,:3],np.ones(len(v))][None,:,None,None,:]).sum(4)*v[None,:,16:20,None]).sum(2)
+  t=(np.arange(41)-11-20*side+20)%40-20
+  sweep=np.where(abs(t)<=10,t,np.sign(t)*(20-abs(t)))
+  swing=np.sin(np.maximum(abs(t)-10,0)*np.pi/20)**2
+  for j,p in enumerate(a):
+   h=p[hip]@np.r_[bind[hip],1.]
+   foot=np.array([sign*.26+.019*sweep[j],.087+.078*swing[j],.014+sign*.032])
+   # Two segment knee solve with a forward bend. Allow a small extension
+   # when the source pelvis rises near the edge of the support patch.
+   d=foot-h
+   axis=d/np.linalg.norm(d)
+   bend=np.array([sign*.18,0.,1.])
+   bend-=axis*(axis@bend)
+   bend/=np.linalg.norm(bend)
+   half=(np.linalg.norm(bind[knee]-bind[hip])+np.linalg.norm(bind[ankle]-bind[knee]))*.5
+   k=h+.5*d+bend*np.sqrt(max(.0025,half**2-.25*(d@d)))
+   for group,b,e,start,end in [([hip,mid],hip,knee,h,k),([knee,shin],knee,ankle,k,foot)]:
+    r=align(bind[e]-bind[b],end-start)
+    p[group,:,:3]=r
+    p[group,:,3]=start-r@bind[b]
+   p[ankle,:,:3]=np.eye(3)
+   p[ankle,:,3]=foot-bind[ankle]
+  pts=shoe()
+  for axis in (0,2):
+   mean=pts[:,:,axis].mean(1)
+   goal=mean[11+20*side]+(.019*sweep if axis==0 else 0)
+   a[:,ankle-3:ankle+1,axis,3]+=(goal-mean)[:,None]*[.18,.44,.8,1.]
+  a[:,ankle-3:ankle+1,1,3]+=(.078*swing-shoe()[:,:,1].min(1))[:,None]*[.18,.44,.8,1.]
+  assert shoe()[:,:,1].min()>-.003
+ a[-1]=a[0]
+ return a

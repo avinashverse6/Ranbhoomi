@@ -324,6 +324,22 @@ for version in control Dhara;do
    python3 feet.py out/reverse-step-$old.txt
    adb shell am force-stop game.dhara
   done
+  for old in true false;do
+   adb shell pm clear game.dhara
+   adb logcat -c
+   timeout 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ei tier 1 --ez footCheck true --ez sideCheck true --ez forwardReplay "$old"
+   for j in {1..45};do if adb logcat -d -s Dhara|grep ENTER_AT;then break;fi;sleep 1;done
+   adb shell input tap 756 418
+   adb shell screenrecord --size 960x540 --bit-rate 3500000 --time-limit 15 /sdcard/side.mp4 >out/side.log 2>&1 &
+   rec=$!
+   sleep 9
+   adb exec-out screencap -p >out/side-step-$old.png
+   wait "$rec"
+   adb pull /sdcard/side.mp4 out/side-step-$old.mp4
+   adb logcat -d -s Dhara |grep 'SOLE ' >out/side-step-$old.txt
+   python3 feet.py out/side-step-$old.txt
+   adb shell am force-stop game.dhara
+  done
  fi
  # Paired static shop and exterior, identical camera hook on both builds.
  for street in 1 2 3 4 5 6 7 8 9 10 11 12;do

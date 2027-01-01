@@ -15,7 +15,7 @@ for file in sys.argv[1:]:
    for foot in range(2):
     def phase(row):return (40*row[2]-centre-foot*20+20)%40-20
     lo,hi=phase(a),phase(b)
-    if 'reverse-step-' in file:lo,hi=sorted((lo,hi))
+    if 'reverse-step-' in file or 'side-step-' in file:lo,hi=sorted((lo,hi))
     if not -width<=lo<hi<=width:continue
     start=6+foot*2
     errors.append(100*math.dist(a[start:start+2],b[start:start+2])/max(.001,math.dist(a[4:6],b[4:6])))

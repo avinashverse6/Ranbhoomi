@@ -809,7 +809,7 @@ final class Stage implements GLSurfaceView.Renderer {
   Clip c=m.clips.get(d.clip);if(c==null)throw new IllegalStateException(m.name+" "+d.clip);
   float t=(d.phase-(float)Math.floor(d.phase))*(c.frames-1);int stride=m.bones*12;
   int a=Math.min((int)t,c.frames-2);float u=t-a;int start=a*stride;
-  Clip legs=d.legs>=0?m.clips.get(d.walkLegs?"Walk":"Run"):null;
+  Clip legs=d.legs>=0?m.clips.get(d.sideLegs?"SideStep":d.walkLegs?"Walk":"Run"):null;
   float l=legs==null?0:(d.legs-(float)Math.floor(d.legs))*(legs.frames-1);
   int aLeg=(int)l;float fLeg=l-aLeg;
   pose.clear();float mix=1,legMix=1;

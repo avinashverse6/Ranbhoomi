@@ -531,6 +531,9 @@ def model(path):
    if human and anim['name'] in ('Crouch','Walk'):
     stances[anim['name']]=np.frombuffer(b''.join(keys),'<f').reshape(frames,count,3,4)
    clips.append(string(anim['name'])+pack(frames)+b''.join(keys))
+   if human and anim['name']=='Walk':
+    lateral=gait.side_step(keys,inv,[nodes[j]['name'] for j in joints],sole)
+    clips.append(string('SideStep')+pack(frames)+lateral.tobytes())
    if human and anim['name']=='Seated':
     clips.append(string('Saddle')+pack(frames)+equine.saddle(keys,inv).tobytes())
    if human and anim['name'] in ('CrescentArc','BellRise','BowDraw','ReedReach'):

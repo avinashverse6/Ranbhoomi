@@ -686,6 +686,10 @@ await_event 'SECONDARY 3 true'
 adb exec-out screencap -p >out/alternate.png
 adb shell screenrecord --size 960x540 --bit-rate 4000000 --time-limit 21 /sdcard/traverse.mp4 >out/record.log 2>&1 &
 capture=$!
+# Check jump before the long run can end a live round.
+adb shell input tap 781 355
+await_event 'JUMP_V 5'
+sleep 1
 adb shell input swipe 105 401 143 284 5200
 adb shell input swipe 572 214 649 224 480
 adb shell input tap 879 352
@@ -694,9 +698,6 @@ await_event "CELL_CHANGE cached=true"
 await_event LOOK_UP
 await_event ATTACK_UP
 sleep .9
-adb shell input tap 781 355
-await_event 'JUMP_V 5'
-sleep 1
 adb shell dumpsys SurfaceFlinger --timestats -dump | grep -Ei "SurfaceView|averageFPS|totalFrames|droppedFrames" | head -40 || true
 adb shell dumpsys SurfaceFlinger --timestats -disable >/dev/null || true
 adb exec-out screencap -p >out/after.png

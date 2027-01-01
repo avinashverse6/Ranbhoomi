@@ -18,7 +18,7 @@ final class Match {
   float x,z,yaw,hp=100,energy=100,speed,delay,attack,jump,vy,hit,heal,think,tx,tz,stuck;
   float level,settle;int path;
   float jumpPhase(){
-   if(jump>0)return min(.80f,max(0,(5-vy)*.08f));
+   if(jump>0||vy>0)return min(.80f,max(0,(5-vy)*.08f));
    return min(.998f,1-settle*(.2f/.15f));
   }
   void vertical(float dt){
@@ -553,7 +553,12 @@ final class Match {
  float gaitPhase(){
   return (1+supportPhase-lag()*phaseStep+(runningPose?.10f:.275f))%1;
  }
- float prevX,prevZ,prevFloor,prevJump,travel;
+ float prevX,prevZ,prevFloor,prevJump,prevAirPose,travel;
+ float airPose(float lag){
+  float phase=hero.jumpPhase();
+  if(hero.jump==0&&hero.settle==0)return phase;
+  return phase+(prevAirPose-phase)*lag;
+ }
  boolean interpolate;
  int advance(long elapsed,boolean freeze){
   debt+=min(250000000L,max(0L,elapsed))*60;
@@ -561,13 +566,14 @@ final class Match {
   while(debt>=1000000000L){
    if(freeze&&time>=2){debt=0;interpolate=false;break;}
    prevX=hero.x;prevZ=hero.z;prevFloor=b.floor(prevX,prevZ)+hero.level;prevJump=hero.jump;
+   prevAirPose=hero.jump>0||hero.vy!=0||hero.settle>0?hero.jumpPhase():0;
    int air=flight;
    tick(1f/60);steps++;debt-=1000000000L;
    float delta=hero.dist(prevX,prevZ);
    interpolate=air==0&&delta<.32f;
    phaseStep=rideStep=0;
-   if(interpolate&&hero.riding&&hero.mount!=3&&hero.speed>=.2f){
-    rideStep=delta/(hero.mount==1?3.05f:hero.speed>7?5.2f:2.4f);
+   if(interpolate&&hero.riding&&hero.mount!=3){
+    rideStep=hero.speed<.2f?.45f/60:delta/(hero.mount==1?3.05f:hero.speed>7?5.2f:2.4f);
     rideCycle=(rideCycle+rideStep)%1;
    }
    if(interpolate&&hero.riding&&(hero.mount==0||hero.mount==2)){

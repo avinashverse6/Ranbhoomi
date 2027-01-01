@@ -215,7 +215,7 @@ final class Stage implements GLSurfaceView.Renderer {
  Program skinSolid,opaque,basic,actor,land,active,grouped,earth,water,halo,stone;
  static final String[] scans={"grass_ground","brown_mud_03","grass_path_2","rocky_terrain_02","ganges_river_pebbles"};
  static final class Clip {int frames;float[] keys;}
- static final class Image {int id,refs;long payload;}
+ static final class Image {int id,refs;long payload;boolean dormant;}
  volatile boolean terrainBlocks,weightBlocks,rivalBlocks;
  static final int ETC_RGBA=0x9278; // GLES 3 GL_COMPRESSED_RGBA8_ETC2_EAC
  static boolean blockSupport(){
@@ -614,7 +614,7 @@ final class Stage implements GLSurfaceView.Renderer {
    if(m.staged&&p.vbo!=0){/* private prop buffers */}else if(p.vertices==null){p.vbo=m.vertexBuffer;p.ibo=m.indexBuffer;}else{
    uploadBytes+=p.vertices.remaining()+p.indices.remaining();
    p.vbo=buffer(GL_ARRAY_BUFFER,p.vertices);p.ibo=buffer(GL_ELEMENT_ARRAY_BUFFER,p.indices);p.vertices=p.indices=null;}
-   Image t=images.get(p.texture);t.refs++;if(p.kind==2)m.maskBytes+=t.payload;
+   Image t=images.get(p.texture);if(t.dormant){idleBytes-=t.payload;t.dormant=false;}t.refs++;if(p.kind==2)m.maskBytes+=t.payload;
    if(p.kind==4){Stage.bind2D(t.id);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);}
    if(p.kind==2&&!m.staged){
     Stage.bind2D(t.id);
@@ -644,7 +644,12 @@ final class Stage implements GLSurfaceView.Renderer {
   if(m.vertexBuffer!=0)glDeleteBuffers(2,new int[]{m.vertexBuffer,m.indexBuffer},0);
   for(Part p:m.parts){
    Image t=images.get(p.texture);
-   if(--t.refs==0&&p.kind==2){
+   if(--t.refs==0){
+    if(p.kind!=2){
+     // Only actual released part textures enter this cache. Terrain
+     // layers, lookup tables and relief live outside part reference counts.
+     t.dormant=true;idleBytes+=t.payload;continue;
+    }
     Stage.deleteTextures(1,new int[]{t.id},0);residentTextures-=t.payload;images.remove(p.texture);known.remove(p.texture);
    }
   }
@@ -663,6 +668,26 @@ final class Stage implements GLSurfaceView.Renderer {
     "void main(){vec4 a=texture(tex,st);if(kind==1&&a.a<.38)discard;result=a*color*vec4(dye,1.);}";
    return new Program(skin,false,false,group,safe);
   }
+ }
+ long idleBytes;
+ // A worker may omit texels already present in known. Retire shared
+ // names only at a quiescent boundary before issuing more requests.
+ void trimTextures(boolean pressure,boolean materials){
+  if(!loading.isEmpty()||pending!=null||!queued.isEmpty())return;
+  boolean releaseDetails=pressure&&!materials&&meshes.containsKey("fortSurface");
+  if(idleBytes<=(pressure?0:8388608)&&!releaseDetails)return;
+  int removed=0;
+  for(Iterator<Map.Entry<String,Image>> it=images.entrySet().iterator();it.hasNext();){
+   Map.Entry<String,Image> entry=it.next();
+   String key=entry.getKey();Image t=entry.getValue();
+   boolean detail=releaseDetails&&(key.equals("fortSurface")||key.startsWith("relief-"));
+   if(t.refs!=0||(!detail&&(!t.dormant||removed>=2)))continue;
+   if(t.dormant){idleBytes-=t.payload;removed++;}
+   vaoScratch[0]=t.id;Stage.deleteTextures(1,vaoScratch,0);
+   residentTextures-=t.payload;known.remove(key);it.remove();
+  }
+  if(releaseDetails){meshes.remove("fortSurface");boundDetail=0;cacheValid=false;}
+  if(app.profile)Log.i("Dhara","TRIM textures "+removed+" idle "+idleBytes+" detail "+releaseDetails);
  }
  boolean recoveryShown;
  void reportFailure(RuntimeException problem){
@@ -696,7 +721,7 @@ final class Stage implements GLSurfaceView.Renderer {
   if(app.profile)Log.i("Dhara","WEIGHT_ETC "+weightBlocks);
   if(app.profile)Log.i("Dhara","TERRAIN_ETC "+terrainBlocks);
   localOnly=app.profile&&app.getIntent().getBooleanExtra("localTransfers",false);
-  residentTextures=residentGeometry=0;backdrop=0;copyProgram=0;cacheValid=false;generation++;pending=null;known.clear();queued.clear();loading.clear();warming=null;images.clear();meshes.clear();ready=null;active=null;
+  idleBytes=residentTextures=residentGeometry=0;backdrop=0;copyProgram=0;cacheValid=false;generation++;pending=null;known.clear();queued.clear();loading.clear();warming=null;images.clear();meshes.clear();ready=null;active=null;
   plateProgram=null;plateFailed=app.profile&&app.getIntent().getBooleanExtra("plainVest",false);
   earth=water=stone=groupStone=null;surfaceFailed=mirrorFailed=premiumFrame=false;
   halo=resilient("halo",false,false,false,false,HALO);
@@ -1096,6 +1121,7 @@ final class Stage implements GLSurfaceView.Renderer {
     speculative+=m.payload+m.maskBytes;extraCells++;
    }
   }
+  trimTextures(System.nanoTime()<trimUntil,f.surfaces);
   prepareMaterials(f.surfaces,f.fx);
   boolean ok=want("ground")!=null;if(premiumFrame)ok&=want("fortSurface")!=null;ok&=want("dawn")!=null;
   ok&=want(Residency.ids[f.tile])!=null;

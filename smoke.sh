@@ -1,6 +1,7 @@
 #!/bin/bash
 trap 'adb logcat -d -s Dhara AndroidRuntime | tail -45' ERR
 set -eu
+python3 recovery_checks.py
 # Only target the disposable test emulator launched by this job.
 export ANDROID_SERIAL=emulator-5554
 export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
@@ -274,7 +275,7 @@ for version in control Dhara;do
  # Paired static shop and exterior, identical camera hook on both builds.
  for street in 1 2 3 4 5 6 7 8 9 10 11 12;do
   # Isolate the street gallery after the stair video on both sides of the pair.
-  if [ "$street" = 4 ] || [ "$street" = 5 ];then
+  if [ "$street" = 1 ] || [ "$street" = 4 ] || [ "$street" = 5 ];then
    timeout 12 adb emu kill
    wait "$avd_pid" || true
    boot_avd
@@ -725,6 +726,14 @@ adb shell pm clear game.dhara
 # Each action receives the same stationary virtual rival. This is restricted
 # to the x86_64 profile entry. All taps go through the production HUD.
 for item in 1 2 3 0 9 10;do
+ case "$item" in 2|0)
+  adb shell am force-stop game.dhara
+  timeout 12 adb emu kill
+  wait "$avd_pid" || true
+  boot_avd
+  sleep 15
+  adb shell pm path game.dhara | grep package:
+ esac
  for attempt in 1 2; do
  adb shell am force-stop game.dhara
  adb logcat -c

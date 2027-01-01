@@ -80,7 +80,7 @@ final class Rig {
    if(g!=old){parallax=actionRoom=linger=tallFocus=longFocus=wideFocus=0;java.util.Arrays.fill(tracked,false);java.util.Arrays.fill(stride,0);java.util.Arrays.fill(running,false);java.util.Arrays.fill(far,false);java.util.Arrays.fill(near,false);old=g;feet.tick(0,0,false);lastTravel=0;ground=g.b.floor(h.x,h.z);arm=1;heading=g.yaw;zoom=clock=ridePhase=equip=0;item=h.weapon;}
    if(hud.page==Hud.PLAY||f.camp)clock+=dt;
    if(item!=(h.bare?-1:h.weapon)){item=h.bare?-1:h.weapon;equip=.52f;}
-   if(hud.page==Hud.PLAY){equip=max(0,equip-dt);if(h.riding)ridePhase=h.speed<.2f?clock*.45f:(1+g.rideCycle-g.lag()*g.rideStep)%1;}
+   if(hud.page==Hud.PLAY){equip=max(0,equip-dt);if(h.riding)ridePhase=(1+g.rideCycle-g.lag()*g.rideStep)%1;}
    if(g.flight!=0){
     boolean ship=g.flight==1;
     float y=g.b.floor(h.x,h.z)+g.alt;
@@ -197,7 +197,7 @@ final class Rig {
     }
     if(detailed){
      String clip=f.camp?"Idle":u.riding?(u.mount==0?"Saddle":"Seated"):u.attack>0?(u.bare?"FreeHands":u.weapon==9?(u.alternate?"Orbit":"Halo"):u.weapon==10?(u.alternate?"Eclipse":"Crest"):u.toss?"Cast":u.alternate?alternate[u.weapon]:action[u.weapon]):u.jump>0||u.settle>0&&!u.low?"JumpLand":u.low&&!moving?"Crouch":!u.bare&&u.weapon==3?"ArcHold":moving?(running[i]?"Run":"Walk"):"Idle";
-     float phase=u.attack>0?u.actionPhase():clip.equals("JumpLand")?u.jumpPhase():moving?stride[i]:clock*.5f;
+     float phase=u.attack>0?u.actionPhase():clip.equals("JumpLand")?(i==0?g.airPose(lag):u.jumpPhase()):u.riding&&i==0&&u.mount!=3?ridePhase:moving?stride[i]:clock*.5f;
      float height=y+u.jump+(u.riding?seats[u.mount]-.37f:0);
      if(u.riding)height+=min(1,u.speed*.25f)*(.017f*(float)sin(ridePhase*12.566f));
      if(i==0&&equip>0&&u.attack==0&&!u.riding&&u.jump==0&&u.settle==0&&!u.low){

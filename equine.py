@@ -34,7 +34,12 @@ def fit(pos,norm,tint,mat,idx):
   # Dark stockings, shaded jaw and warm copper dapples.
   coat=.34+.51*ramp(y,.26,.49)+.115*shoulder+.062*hip-.143*flank
   coat-=.39*ramp(z,1.39,.245)+.18*bell(z,1.18,.11)*bell(y,1.77,.15)
-  coat+=.048*np.sin(z*41+y*7)*np.sin(y*33+x*11)
+  # Coat shading follows the shoulder plane and the curve of the haunch.
+  ridge=bell(z,.56-.24*(y-1.18),.14)*bell(y,1.19,.27)
+  glute=bell(z,-.75+.48*(y-1.18),.17)*bell(y,1.25,.26)
+  p[:,0]*=1+.051*ridge+.047*glute
+  coat+=.085*ridge+.078*glute-.085*bell(z,.37,.066)*bell(y,1.14,.22)
+  coat+=.027*np.sin(z*41+y*7)*np.sin(y*33+x*11)
   tint[:,:3]*=coat[:,None]*[.88,.86,.80]
  if mat=='Field.Ironwood':
   tail=ramp(-z,1,.16)
@@ -94,13 +99,23 @@ def blanket():
   for j,z in enumerate(np.linspace(-.415,.368,13)):
    x=.392*np.sin(a)
    y=1.133+.43*np.cos(a)+.046*(z/.42)**2
-   v.append([x,y,z,i/24,j/12,1,1,1,1,np.sin(a),np.cos(a),0,1,0,0,0,1,0,0,0])
+   skirt=np.clip((abs(a)-.8)/.78,0,1)
+   ruffle=.008*np.sin(z*24+a)*skirt
+   y-=skirt*(.132-.098*(z/.42)**2)
+   x+=(.008+ruffle)*np.sin(a)
+   tone=1-.18*skirt+.06*np.cos(z*24+a)
+   v.append([x,y,z,i/24,j/12,tone,tone,tone,1,np.sin(a),np.cos(a),0,1,0,0,0,1,0,0,0])
    if i*j:
     k=len(v)-1;f.extend([k-14,k-13,k,k-14,k,k-1])
  y,x=np.mgrid[:256,:512];d=np.minimum(np.minimum(x,511-x),np.minimum(y,255-y))
  c=np.where((d<6)[:,:,None],[54,29,19],[35,63,72])
  c[(d==8)|(d==11)|(d==26)|(d==29)]=[185,151,94]
  c[(d>11)&(d<26)&(abs((x+y)%14-7)+abs((x-y)%14-7)<6)]=[173,102,59]
+ # Bias-quilted indigo cloth with folded bronze selvedge. Keep the
+ # existing shared atlas. Weave and seam occlusion are baked albedo.
+ diamond=np.minimum(abs((x+y)%26-13),abs((x-y)%26-13))
+ relief=np.where(diamond==0,-17,np.where(diamond==1,9,0))
+ c=c+np.where(d>30,relief+3*np.cos(x*2.3)*np.cos(y*2.1),0)[:,:,None]
  c=np.clip(c+np.random.default_rng(922).normal(0,5,(256,512,1)),0,255)
  buf=io.BytesIO();Image.fromarray(c.astype('B')).save(buf,'PNG')
  return np.array(v,'<f'),np.array(f,'<I'),buf.getvalue()
@@ -211,4 +226,24 @@ def mane():
       a=len(vertices)-1
       quad=[a-4,a-1,a,a-4,a,a-3]
       faces.extend(quad if side<0 else quad[::-1])
+ # Contoured saddle skirts with repoussé bosses. Same animated Back
+ # joint as the saddlecloth, sharing the mane batch and white swatch.
+ for side in (-1,1):
+  def panel(z0,y0,w,h,depth,rings,n=16):
+   for j,(rad,rise,tone) in enumerate(rings):
+    for i in range(n+1):
+     a=2*np.pi*i/n
+     sn,cs=np.sin(a),np.cos(a)
+     z=z0+w*rad*cs
+     y=y0+h*rad*sn
+     x=.417-.94*(y-1.13)**2+rise+depth
+     normal=np.array([side,1.88*(y-1.13)+.4*rad*sn,.4*rad*cs])
+     normal/=np.linalg.norm(normal)
+     vertices.append([side*x,y,z,0,0,*(np.array(tone)/255),1,*normal,1,0,0,0,1,0,0,0])
+     if i and j:
+      k=len(vertices)-1
+      face=[k-n-2,k-1,k,k-n-2,k,k-n-1]
+      faces.extend(face if side<0 else face[::-1])
+  panel(-.21,1.264,.154,.218,0,[(1,0,[57,32,19]),(.945,.008,[177,124,69]),(.90,.009,[64,36,22]),(.81,.011,[100,57,32]),(.46,.019,[114,70,40]),(.001,.022,[73,41,24])])
+  panel(-.21,1.248,.055,.055,.024,[(1,0,[59,36,18]),(.83,.007,[196,151,83]),(.69,.005,[107,64,32]),(.47,.01,[175,128,66]),(.001,.019,[214,172,99])],12)
  return np.array(vertices,'<f'),np.array(faces,'<I')

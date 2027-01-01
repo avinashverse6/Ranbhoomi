@@ -611,7 +611,9 @@ final class Stage implements GLSurfaceView.Renderer {
   data.position(data.position()+size);uploadBytes+=size;
   return id;
  }
+ long diagnosticUs;
  boolean upload(Mesh m,long start){
+  diagnosticUs=0;
   Iterator<Map.Entry<String,Transfer>> it=m.images.entrySet().iterator();
   while(it.hasNext()){
    Map.Entry<String,Transfer> entry=it.next();
@@ -668,12 +670,14 @@ final class Stage implements GLSurfaceView.Renderer {
   }
   if(app.profile&&m.compact&&m.prepared!=0)
   {
+   long traceStart=System.nanoTime();
    long dispatch=m.dispatched==0?m.reading:m.dispatched;
    if(m.name.equals(warming))warming=null;
    if(survey.trace)Log.i("Dhara","RESIDENT "+m.name+" "+System.nanoTime());
    Log.i("Dhara","CELL_PHASE "+m.name+" "+m.requested+" "+dispatch+" "+m.reading+" "+m.decoded+" "+m.staging+" "+m.prepared);
    Log.i("Dhara","CELL_SPLIT "+m.name+" "+(dispatch-m.requested)/1000+" "+(m.reading-dispatch)/1000+" "+(m.loaded-m.reading)/1000+" "+m.textureNs/1000+" "+(m.decoded-m.loaded-m.textureNs)/1000+" "+(m.staging-m.decoded)/1000+" "+(m.prepared-m.staging-m.fenceNs)/1000+" "+m.fenceNs/1000);
    Log.i("Dhara","CELL_WAIT "+m.name+" readyUs="+(m.prepared-m.requested)/1000+" queueToUseUs="+(System.nanoTime()-m.prepared)/1000);
+   diagnosticUs=(System.nanoTime()-traceStart)/1000;
   }
   if(m.compact)maxChunk=Math.max(maxChunk,System.nanoTime()-m.requested);
   residentGeometry+=m.payload;
@@ -1140,11 +1144,12 @@ final class Stage implements GLSurfaceView.Renderer {
    if(pending==null)pending=queued.poll();
    if(pending==null)break;
    if(pending.token!=generation){pending=null;continue;}
+   long cpuStart=app.profile?android.os.Debug.threadCpuTimeNanos():0;
    long before=app.profile?System.nanoTime():0;
    boolean complete=upload(pending,start);
    if(app.profile){
     long cost=(System.nanoTime()-before)/1000;
-    if(cost>8000)Log.i("Dhara","STREAM "+pending.name+" us="+cost+" complete="+complete);
+    if(cost>8000)Log.i("Dhara","STREAM "+pending.name+" us="+cost+" complete="+complete+" staged="+pending.staged+" cpuUs="+((android.os.Debug.threadCpuTimeNanos()-cpuStart)/1000)+" diagnosticUs="+diagnosticUs);
    }
    if(!complete)break;
    pending=null;if(budget(start))break;

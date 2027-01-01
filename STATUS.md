@@ -921,3 +921,16 @@ ARM frame pacing, sustained memory, audio playback, touch reliability. Original 
 
 ### NOT DONE
 No 30/60 FPS acceptance, guaranteed stutter removal, verified late-match input fix or new art in this instrumentation pass. Landing timing needs state-locked capture, close bow overlap and human/animal motion remain visual review items. Preserve d85f826 and 5409772. LAN postponed. No release.
+
+## Offline flight and mounted motion — de34ee4 (internal candidate)
+
+### VERIFIED
+[Android integration](https://github.com/avinashverse6/Ranbhoomi/actions/runs/53199921346) and [game captures](https://github.com/avinashverse6/Ranbhoomi/actions/runs/53199921346/artifacts/18429796020). Added a smooth final flare between 4.5 and 1.5 m with existing terminal limits, pilot counterbank, ground cue, and gait-linked saddle movement. The compact flight panel under the map frees the canopy silhouette. Reviewed ferry, deployment at 27 m, glide at 16 m, touchdown, mare-side and bow frames and sampled drop.mp4. Three entry tests reached LANDED alive=80. Both posture events, scripted traversal, restart and 60 simulated matches (30 wins, 30 losses) passed. Sustained 1802 s, 14 rounds, 14 landings, sampled PSS 71687–94328 KiB. GLES3 universal DEX QA package 175487694 bytes. Resolution tiers preserved. bf82e4f retained.
+
+Software emulator control → candidate moving 17.506 → 17.490 presents/s (p95 gap bin 118 → 122 ms), orchard 20.950 → 20.824 (106 → 114 ms). No speedup claimed. Chunk preparation p95 758 → 616 ms. Three of 857 integration samples exceeded 8 ms. Staged cells 228/313/209 spent 10.047/20.074/10.722 ms in profiled dispatch with 51/79/61 microseconds total thread CPU. Off-thread logging does not eliminate wall-time outliers in profiling. No evidence implicating asset decoding in those three events.
+
+### NEEDS PHONE TEST
+ARM startup, touch feel, frame pacing, sustained native and graphics memory, audible cues and heat. No actual phone installation or data changes.
+
+### NOT DONE
+No guaranteed 30/60 FPS, no exact visual parity to concepts. Horse and human geometry unchanged in this motion pass, mane, face detail and vegetation still visibly simplified. No exhaustive contact/obstruction validation. Original signing identity unavailable for in-place update. No replacement key or release. LAN deferred.

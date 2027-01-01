@@ -823,3 +823,11 @@ The worker's texture stage p95 fell from 81/72 to 8/0.6 ms but work moved onto t
 Reviewed all four 960 × 540 street captures. Mean absolute RGB difference 0.37/255 in each pair versus 0.32 between worker captures. No visible benefit to the split. Against pinned 43d9463, the restored default district measured 10.146 vs 10.314 presentations/s and orchard 12.545 vs 12.618, identical p95 bins 250 and 200 ms. No throughput win. Recovery faults, 60 seeded outcomes, 20 gate checks, 10,000 residency plans, phase and trim tests, gameplay and signed universal packaging passed. Internal package 175,487,694 bytes, SHA256 b1cc7ecedab5e9ec0031935351c59ce853692dc61762995416353cd12c944d7b.
 
 **NEEDS PHONE TEST** · Actual driver contention, ARM pacing, thermal and audio behavior, real memory pressure and two-phone networking. **NOT DONE** · Sustained pacing target, final appearance and motion review, full material coverage, LAN integration and original signature compatibility. Previous 1,805 s soak belongs to 7a6aabe. No new soak, key change or publication here. Preserve 43d9463 as preferred.
+
+### e497d30 — bounded mare study
+
+The existing mesh has a nearly straight jaw line in pasture.png. Updated the original equine.fit bind-space contour under the cheek and muzzle, with matching bridle displacement and coat shading. No additional geometry, images, shader changes or game logic changes. The split mask experiment remains restricted to diagnostics.
+
+**Host checks** · Mare.glb git blob 58db3f44601895197253244229cc0e6b0f7f10c6. Paired side and oblique projections of the same five fitted surfaces show a fuller cheek and rounder muzzle. No newly collapsed or reversed triangles in the 12,820 tested triangles. Compared skinning using the mobile bake transforms and hoof curves at 50 Rest, 33 Trot and 33 Walk samples. Every tested vertex at or below bind height 1.18 m was identical after skinning. Maximum increase in the forward extent of any tested surface was below 0.002 m. Gate clearance remains a separate mandatory test.
+
+[Integrated Android job](https://github.com/avinashverse6/Ranbhoomi/actions/runs/53094193677) started. Compare mare-side.png, pasture.png and gait-0.mp4 to run 53086915088 before selection. Keep 43d9463 preferred pending review. No new hardware, LAN, signing or release claims.

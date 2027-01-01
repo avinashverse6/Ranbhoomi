@@ -804,3 +804,22 @@ Production Residency.move tested on a host fixture with both axis signs, forward
 **NEEDS PHONE TEST** · ARM timing, actual GPU residency, sustained heat, physical gestures and audible output. No two-phone LAN result.
 
 **NOT DONE** · Stable 30/60 FPS, full material and pose acceptance, guaranteed peripheral coverage, real device pressure and context loss, LAN integration and compatible signing. Matching all 77 CELL_SPLIT rows by numeric ID and occurrence gives a median preparation delta of +16.9 ms. Median read delta rounded to 0.0 ms, staging excluding fences +9.2 ms. Cell 235 waited 0 → 100 ms for a slot and 37 → 172 ms to start staging. Cell 255 waited 37 → 168 ms for a slot and 1 → 205 ms to start staging. Early backpressure in that burst propagated to 215. Test staged work and fence timing separately on hardware before changing concurrency. No release or key change.
+
+### e10381d — keep terrain masks on the transfer worker
+
+**VERIFIED** · [Android run](https://github.com/avinashverse6/Ranbhoomi/actions/runs/53086915088) and [four trace files and street captures](https://github.com/avinashverse6/Ranbhoomi/actions/runs/53086915088/artifacts/18382867580). Restored 43d9463 reader and gait behavior. 7a6aabe remains a soaked experiment. The release path keeps the existing transfer owner. Only a profile fixture with splitMasks explicitly set leaves mask pixels for the render thread to upload in 128 KiB slices. Geometry stays with the serial EGL worker. No new thread, queue expansion, graphics tier, control, simulation or collision change.
+
+Two opposite-order pairs on disposable emulator boots. Each row runs the same six-region rail. Timing bins below use the CI nearest-rank calculation for integration and chunk maxima. Rail Hz uses positive distinct presentation intervals within phases. Wait p95 uses interpolated percentiles on 55 demand requests common to all four traces by cell ID, occurrence and request kind.
+
+| Mode | Rail Hz | Integration p99 ms | Frames over 8 ms integration | Chunk p95 ms | Ready to use p95 ms | Peak sampled PSS KiB |
+|---|---:|---:|---:|---:|---:|---:|
+| Worker A | 15.87 | 0.187 | 0 | 1319.7 | 163.9 | 95268 |
+| Split A | 15.83 | 48.054 | 29 | 1426.8 | 520.7 | 90416 |
+| Split B | 15.67 | 77.936 | 42 | 1401.5 | 526.0 | 108095 |
+| Worker B | 15.89 | 0.328 | 1 | 1026.1 | 161.5 | 96124 |
+
+The worker's texture stage p95 fell from 81/72 to 8/0.6 ms but work moved onto the frame path. A budget check between slices cannot interrupt a blocked GL call. Reject split ownership. Geometry stage p95 was 90–118 ms, flush 82–100 ms and sync wait 72–83 ms across these runs. These are wall-clock observations, not GPU timings. All four traces showed zero demand requests with a warm name outstanding (61 demand requests per run). No invalid generation events observed. Generation checks still protect context turnover. There is no evidence here to increase worker count or add speculative cancellation. Current two permits, bounded three-entry completion queue, demand-first ordering and idle-only texture retirement remain.
+
+Reviewed all four 960 × 540 street captures. Mean absolute RGB difference 0.37/255 in each pair versus 0.32 between worker captures. No visible benefit to the split. Against pinned 43d9463, the restored default district measured 10.146 vs 10.314 presentations/s and orchard 12.545 vs 12.618, identical p95 bins 250 and 200 ms. No throughput win. Recovery faults, 60 seeded outcomes, 20 gate checks, 10,000 residency plans, phase and trim tests, gameplay and signed universal packaging passed. Internal package 175,487,694 bytes, SHA256 b1cc7ecedab5e9ec0031935351c59ce853692dc61762995416353cd12c944d7b.
+
+**NEEDS PHONE TEST** · Actual driver contention, ARM pacing, thermal and audio behavior, real memory pressure and two-phone networking. **NOT DONE** · Sustained pacing target, final appearance and motion review, full material coverage, LAN integration and original signature compatibility. Previous 1,805 s soak belongs to 7a6aabe. No new soak, key change or publication here. Preserve 43d9463 as preferred.

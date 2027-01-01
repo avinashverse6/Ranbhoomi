@@ -92,6 +92,11 @@ final class Rig {
     }
     if(!ship){
      Draw pilot=f.add("travel",h.x,y,h.z,g.yaw+3.14159f,1);
+     // Bank from the harness, settling to level before shoe contact.
+     pilot.roll=-.56f*sail.roll;
+     if(g.alt<9&&!g.b.wet(h.x,h.z)&&!g.b.blocked(h.x,h.z,.4f)){
+      f.add("gear8",h.x,y-g.alt+.045f,h.z,g.yaw,1-.065f*g.alt);
+     }
      if(g.approach&&g.alt<5.5f){
       // Unfold before touchdown and match the first grounded recovery sample.
       float t=1-g.alt/5.5f;
@@ -203,11 +208,16 @@ final class Rig {
      String clip=f.camp?"Idle":u.riding?(u.mount==0?"Saddle":"Seated"):u.attack>0?(u.bare?"FreeHands":u.weapon==9?(u.alternate?"Orbit":"Halo"):u.weapon==10?(u.alternate?"Eclipse":"Crest"):u.toss?"Cast":u.alternate?alternate[u.weapon]:action[u.weapon]):u.jump>0||u.settle>0&&!u.low?"JumpLand":u.low&&!moving?"Crouch":!u.bare&&u.weapon==3?"ArcHold":moving?(running[i]?"Run":"Walk"):"Idle";
      float phase=u.attack>0?u.actionPhase():clip.equals("JumpLand")?(i==0?g.airPose(lag):u.jumpPhase()):u.riding&&i==0&&u.mount!=3?ridePhase:moving?stride[i]:clock*.5f;
      float height=y+u.jump+(u.riding?seats[u.mount]-.37f:0);
-     if(u.riding)height+=min(1,u.speed*.25f)*(.017f*(float)sin(ridePhase*12.566f));
+     if(u.riding&&u.mount!=3){
+      float load=min(1,u.speed*.25f);
+      float pulse=ridePhase*12.56637f;
+      height+=load*(u.mount==0?.027f:.017f)*Match.sinf(pulse-.36f);
+     }
      if(i==0&&equip>0&&u.attack==0&&!u.riding&&u.jump==0&&u.settle==0&&!u.low){
       clip="Equip";phase=1-equip/.52f;
      }
      Draw p=f.add(i==0&&(f.camp||hud.quality==2)?"courier":"travel",u.x,height,u.z,face+3.141593f,1);
+     if(u.riding&&u.mount==0&&u.attack==0)p.roll=1.65f*min(1,u.speed*.25f)*Match.sinf(ridePhase*6.283185f);
      if(moving&&u.jump==0&&(u.settle>0||u.attack>0||u.low||clip.equals("ArcHold")||clip.equals("Equip")))p.legs=stride[i];
      if(i==0){p.turnCycle=feet.cycle;p.turnWeight=feet.weight;}
      p.walkLegs=moving&&!running[i];

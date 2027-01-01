@@ -884,3 +884,25 @@ The existing mesh has a nearly straight jaw line in pasture.png. Updated the ori
 * Control → experiment moving 10.515 → 10.764 presents/s (gap bins 86/200/300 → 86/200/250 ms), orchard 13.075 → 12.457 (78/200/250 → 66/200/250). Integration p99 0.254 → 0.628 ms, one 10.193 ms spike. Chunk p95 1164 → 1200 ms. Cold cell 167 queue 1245 → 1499 ms while live decode queue max 2.89 ms. Across separate runs 46 matching captures vs 5409772 first frame marker median 1634 → 2055 ms. Even the unchanged control slowed substantially across runners. No proven pacing gain. Preserve 5409772 as preferred fallback. Recheck matched timing before promoting.
 
 **NEEDS PHONE TEST** Actual ARM display cadence, thermal performance, memory pressure, touch response and speaker playback. **NOT DONE** Consistent 30/60, full visual realism, all-pose clearance, same-key upgrade from 0.11 (original signing key unavailable). No replacement key or owner data changes. LAN postponed, outside offline acceptance. No release.
+
+## Offline renderer selection — d85f826 (internal)
+
+### VERIFIED
+[Four-path experiment](https://github.com/avinashverse6/Ranbhoomi/actions/runs/53147882488) at 0ae7d02, [captures](https://github.com/avinashverse6/Ranbhoomi/actions/runs/53147882488/artifacts/18409337323). Same binary and seeded joystick paths, A order baseline/cache/both/sky, B reversed. SurfaceFlinger software emulator presents/s, A/B pairs.
+
+|Path|Town|Orchard|
+|---|---|---|
+|Original|13.046/13.247|15.366/15.859|
+|Input reuse|13.990/13.270|16.339/15.818|
+|Both|13.298/13.048|15.285/15.310|
+|Alternate sky|13.152/13.097|15.766/15.200|
+
+Retain per-program material input reuse only. Last five sampled windows, tracked uploads/frame town 345/348 to 30/29, orchard 195/177 to 33/33. 40,000 state assertions. Town GL thread CPU averages 5169/4056 to 4696/3139 us, orchard 5824/2227 to 2637/3548 us. Baseline/cache starting captures mean absolute channel differences 0.33/0.34 town, 0/0.20 orchard on 0–255 scale. No obvious detail loss. Same resolution, assets, draws and collision policy. Alternate horizon now explicit profiling only. Town p95 gap stayed in 200 ms bin. Orchard p95 bins 200/142 to 142/200 ms. No reliable whole-frame gain established.
+
+[Selected integrated check](https://github.com/avinashverse6/Ranbhoomi/actions/runs/53159517582) and [preview](https://github.com/avinashverse6/Ranbhoomi/actions/runs/53159517582/artifacts/18416433012). Attempt one failed awaiting standing after crouch. Unchanged fresh emulator retry confirmed LOW_POSE false, 60 simulated matches (30 wins/30 losses), Android traversal and 1801 s soak with 12 landings across 12 rounds. Sampled soak PSS 72936–90952 KiB. Universal DEX APK 175487694 bytes. Orchard, on-foot and mounted frames reviewed. Older workflow control vs selected moving 14.593→14.684, orchard 17.699→17.698 presents/s. Chunk p95 923→788 ms, integration p99 0.903→0.309 ms but one 48.37 ms outlier. Route PSS sample maximum 93301→106650 KiB. These different-revision results cannot attribute gains to caching.
+
+### NEEDS PHONE TEST
+ARM timing, sustained memory, input reliability, thermal behavior and audible playback. No handset changes.
+
+### NOT DONE
+First missed stand event unexplained. No demonstrated major pacing improvement, complete contact/asset realism or stable hardware FPS. Preserve 5409772 and 3ae5062. No artwork changed in the controlled comparison. Original signing key unavailable for upgrade, no replacement authorized. LAN postponed. No release.

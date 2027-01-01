@@ -788,6 +788,9 @@ final class Stage implements GLSurfaceView.Renderer {
  final float[][] previous=new float[81][960];
  // Upper-body clips can stay active across idle, walk and run. Keep their
  // event clock and hand sockets independent of lower-body changes.
+ // Keep the outgoing gait moving across a direct, uninterrupted
+ // player walk/run change. Other transitions use the captured pose.
+ Clip priorGait;
  final Clip[] lastLegs=new Clip[81];
  final float[] legProgress=new float[81];
  final float[][] legSource=new float[81][144];
@@ -805,6 +808,11 @@ final class Stage implements GLSurfaceView.Renderer {
    if(lastBones[d.index]!=m.bones){lastBones[d.index]=m.bones;lastClip[d.index]=null;}
    int slot=d.index;
    if(lastClip[slot]!=d.clip){
+    if(slot==0){
+     boolean pair=("Walk".equals(lastClip[0])&&"Run".equals(d.clip))||
+       ("Run".equals(lastClip[0])&&"Walk".equals(d.clip));
+     priorGait=pair&&fade[0]>=1?m.clips.get(lastClip[0]):null;
+    }
     if(lastClip[slot]!=null)System.arraycopy(previous[slot],0,outgoing[slot],0,stride);
     legProgress[slot]=1;
     fade[slot]=lastClip[slot]==null?1:0;lastClip[slot]=d.clip;
@@ -820,6 +828,18 @@ final class Stage implements GLSurfaceView.Renderer {
    float duration=d.clip.equals("Idle")?.21f:d.clip.equals("Walk")||d.clip.equals("Run")?.16f:.102f;
    float q=fade[slot]=Math.min(1,fade[slot]+dt/duration);
    mix=q*q*(3-2*q);
+  }
+  Clip from=d.index==0&&mix<1?priorGait:null;
+  if(from!=null){
+   // Both cycles use the same planted-contact phase, with authored offsets.
+   float phase=d.phase+("Walk".equals(d.clip)?-.175f:.175f);
+   float sample=(phase-(float)Math.floor(phase))*(from.frames-1);
+   int left=Math.min((int)sample,from.frames-2);
+   float weight=sample-left;
+   for(int k=0;k<stride;k++){
+    int off=left*stride+k;
+    outgoing[0][k]=from.keys[off]*(1-weight)+from.keys[off+stride]*weight;
+   }
   }
   for(int i=0;i<stride;i++){
    float v=c.keys[start+i]*(1-u)+c.keys[start+i+stride]*u;

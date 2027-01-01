@@ -63,3 +63,27 @@ class RecoveryPolicy {
  }
  public static void main(String[] args){new RecoveryPolicy().check();System.out.println("trim policy passed");}
 }''')
+
+run("DataCheck",r'''import java.io.*;
+class DataCheck {
+ public static void main(String[] args)throws Exception {
+  byte[] b=new byte[125771];
+  new java.util.Random(7).nextBytes(b);
+  for(int len:new int[]{0,1,548,65536,b.length})for(int hint:new int[]{0,1,len,len+5,Integer.MAX_VALUE}){
+   byte[] result=AssetRead.read(new ByteArrayInputStream(b,0,len){
+    public int available(){return hint;}
+    public int read(byte[] buf,int off,int count){return super.read(buf,off,Math.min(count,499));}
+   });
+   assert java.util.Arrays.equals(result,java.util.Arrays.copyOf(b,len));
+  }
+  for(int i=0;i<=10000;i++){
+   float f=i/10000f;
+   float walk=(1+f+.275f)%1,run=(1+f+.10f)%1;
+   assert Math.abs((1+run+.175f)%1-walk)<1e-5||Math.abs(run+.175f-walk)>.99999;
+   float diff=(walk-.175f)-run;
+   assert Math.abs(diff-Math.round(diff))<1e-5;
+  }
+  System.out.println("Stream hint and gait phase checks passed");
+ }
+}
+''' + (src/"AssetRead.java").read_text().split("import java.io.*;")[1])

@@ -338,7 +338,7 @@ sleep 15
 test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
 adb shell pm path game.dhara | grep package:
 # Same seed and camera, 324-line reference then 450-line Low.
-for variant in reference light rawGround medium redraw unbatched instanced crowdFull crowdFar forceHud high dryLand oldFacade wetLand oldWater skyWater mirror glow mist grade combined fallback failMaterial failMist failTarget coverTest pulseView;do
+for variant in reference light rawGround medium redraw unbatched instanced crowdFull crowdFar forceHud high dryLand oldFacade wetLand oldWater skyWater mirror glow mist grade combined fallback failMaterial failMist failTarget coverTest pulseView recover;do
  # Keep related toggle pairs together on fresh disposable AVDs. Never
  # restart inside a match, a timing pair or the continuous soak.
  case "$variant" in
@@ -402,6 +402,11 @@ for variant in reference light rawGround medium redraw unbatched instanced crowd
  if [ "$hide" = true ];then grep -E "nearCover=[1-9]" out/$variant.txt |tail -1;fi
  if [ "$ldr" = true ];then grep "OPTICS ready hdr=false" out/$variant-warm.txt;fi
  case "$variant" in
+  recover)
+   for marker in 'RECOVER pixels mask' 'RECOVER program river' 'RECOVER program land'; do
+    grep -F "$marker" out/recover-warm.txt
+   done
+   if grep -q 'Renderer recovery exhausted' out/recover*.txt;then exit 1;fi;;
   failMaterial) grep 'SURFACE fallback' out/$variant-warm.txt;;
   failTarget) grep 'OPTICS fallback' out/$variant-warm.txt;;
   failMist) grep 'AIR fallback' out/$variant-warm.txt;grep 'OPTICS ready .*mask=11' out/$variant-warm.txt;;

@@ -261,7 +261,23 @@ final class Stage implements GLSurfaceView.Renderer {
  volatile int generation;volatile RuntimeException failure;
  static String string(ByteBuffer b){byte[] a=new byte[b.getInt()];b.get(a);return new String(a,java.nio.charset.StandardCharsets.US_ASCII);}
  static ByteBuffer chunk(ByteBuffer b,int n){ByteBuffer out=ByteBuffer.allocateDirect(n).order(ByteOrder.nativeOrder());out.put(b.array(),b.position(),n);out.flip();b.position(b.position()+n);return out;}
+ boolean faultTest;
+ final java.util.concurrent.atomic.AtomicBoolean injectMask=new java.util.concurrent.atomic.AtomicBoolean();
  Transfer pixels(String key,boolean mask){
+  try{return preferredPixels(key,mask);}
+  catch(IllegalStateException|IllegalArgumentException|java.nio.BufferOverflowException bad){
+   // Never pass null or an empty transfer to the GL thread. Neutral packed
+   // normals and masks have different semantics from a colour sample.
+   boolean normal=key.startsWith("relief-")||key.equals("fortSurface");
+   int rgba=mask?0x0000e2ff:normal?0x8080ffdf:0xd1c9baff;
+   for(String scan:scans)if(scan.equals(key))rgba=key.equals(scans[0])?0x849752df:0xab926bdf;
+   Transfer t=new Transfer();t.w=t.h=t.levels=1;t.payload=4;
+   t.bytes=ByteBuffer.allocateDirect(4);t.bytes.putInt(rgba);t.bytes.flip();
+   Log.w("Dhara","RECOVER pixels "+(mask?"mask":normal?"detail":"colour"));
+   return t;
+  }
+ }
+ Transfer preferredPixels(String key,boolean mask){
   if(weightBlocks&&mask){
    try{return loadPixels(key+".weights",true,true);}
    catch(IllegalStateException missing){Log.w("Dhara","Weight fallback "+key);}
@@ -283,15 +299,28 @@ final class Stage implements GLSurfaceView.Renderer {
  Transfer loadPixels(String key,boolean mask,boolean compressed){
   Transfer t=new Transfer();t.compressed=compressed;
   if(mask&&!compressed){
-   byte[] raw=app.bytes(key);
-   Bitmap b=BitmapFactory.decodeByteArray(raw,0,raw.length);
-   t.w=b.getWidth();t.h=b.getHeight();t.levels=1;
-   t.bytes=ByteBuffer.allocateDirect(t.w*t.h*4);
-   b.copyPixelsToBuffer(t.bytes);t.bytes.flip();b.recycle();t.payload=t.bytes.capacity();
-   return t;
+   byte[] raw=injectMask.getAndSet(false)?new byte[]{1,2,3}:app.bytes(key);
+   BitmapFactory.Options opt=new BitmapFactory.Options();
+   opt.inJustDecodeBounds=true;opt.inScaled=false;
+   BitmapFactory.decodeByteArray(raw,0,raw.length,opt);
+   if(opt.outWidth<1||opt.outHeight<1||opt.outWidth>1024||opt.outHeight>1024)
+    throw new IllegalStateException("mask bounds");
+   opt.inJustDecodeBounds=false;opt.inPreferredConfig=Bitmap.Config.ARGB_8888;
+   Bitmap b=BitmapFactory.decodeByteArray(raw,0,raw.length,opt);
+   if(b==null)throw new IllegalStateException("mask decode");
+   try{
+    t.w=b.getWidth();t.h=b.getHeight();t.levels=1;
+    if(b.getConfig()!=Bitmap.Config.ARGB_8888||b.getRowBytes()!=4*t.w)
+     throw new IllegalStateException("mask layout");
+    t.bytes=ByteBuffer.allocateDirect(t.w*t.h*4);
+    b.copyPixelsToBuffer(t.bytes);t.bytes.flip();t.payload=t.bytes.capacity();
+    return t;
+   }finally{b.recycle();}
   }
   try(java.io.DataInputStream in=new java.io.DataInputStream(app.getAssets().open(key))){
    t.w=Integer.reverseBytes(in.readInt());t.h=Integer.reverseBytes(in.readInt());
+   if(t.w<1||t.h<1||t.w>4096||t.h>4096||(long)t.w*t.h>4194304L)
+    throw new IllegalStateException("texture bounds");
    if(compressed&&(t.w!=t.h||(mask?t.w!=256&&t.w!=512:t.w!=1024)))throw new IllegalStateException(key);
    int size=0;
    for(int w=t.w,h=t.h;;w=Math.max(1,w/2),h=Math.max(1,h/2)){
@@ -308,6 +337,13 @@ final class Stage implements GLSurfaceView.Renderer {
   }catch(java.io.IOException e){throw new IllegalStateException(key,e);}
  }
  Mesh read(String n){
+  try{return readOnce(n);}
+  catch(IllegalStateException|java.nio.BufferUnderflowException first){
+   Log.w("Dhara","Retrying mesh read once");
+   return readOnce(n);
+  }
+ }
+ Mesh readOnce(String n){
   Mesh m=new Mesh();m.name=n;
   if(n.equals("fortSurface")){
    String names=new String(app.bytes("relief-list"),java.nio.charset.StandardCharsets.US_ASCII);
@@ -613,9 +649,43 @@ final class Stage implements GLSurfaceView.Renderer {
    }
   }
  }
+ // Retain the geometry transform (including skin and instance layout)
+ // when a driver rejects a fragment variant. Keep fallback IDs distinct.
+ Program resilient(String label,boolean skin,boolean terrain,boolean solid,boolean group,String variant){
+  try{
+   boolean inject=faultTest&&(terrain||variant==RIVER);
+   return new Program(skin,terrain,solid,group,inject?"#error injected":variant);
+  }catch(IllegalStateException bad){
+   Log.w("Dhara","RECOVER program "+label);
+   String safe=terrain?
+    "uniform sampler2D grass;void main(){result=vec4(texture(grass,world.xz*.16).rgb*color.rgb,1.);}":
+    variant==RIVER?"void main(){result=vec4(.19,.38,.41,1.);}":
+    "void main(){vec4 a=texture(tex,st);if(kind==1&&a.a<.38)discard;result=a*color*vec4(dye,1.);}";
+   return new Program(skin,false,false,group,safe);
+  }
+ }
+ boolean recoveryShown;
+ void reportFailure(RuntimeException problem){
+  if(recoveryShown||stopped)return;
+  recoveryShown=true;
+  Log.e("Dhara","Renderer recovery exhausted",problem);
+  app.runOnUiThread(()->{
+   if(app.isFinishing()||app.isDestroyed())return;
+   new android.app.AlertDialog.Builder(app).setTitle("Scene unavailable")
+    .setMessage("Could not load the scene. Retry from the lobby or close the game. Saved preferences will be kept.")
+    .setCancelable(false).setPositiveButton("Retry",(dialog,which)->app.recreate())
+    .setNegativeButton("Close",(dialog,which)->app.finish()).show();
+  });
+ }
  public void onSurfaceCreated(GL10 gl,EGLConfig cfg){
+  if(recoveryShown)return;
+  try{initializeScene();}catch(IllegalStateException problem){reportFailure(problem);}
+ }
+ void initializeScene(){
   oldFacade=app.profile&&app.getIntent().getBooleanExtra("oldFacade",false);survey=new SurveyCover(this);coverTest=app.profile&&app.getIntent().getBooleanExtra("coverTest",false);
-  river=new Program(false,false,false,false,RIVER);optics=new Optics(this);reflected=null;
+  faultTest=app.profile&&app.getIntent().getBooleanExtra("testrecover",false);
+  injectMask.set(faultTest);failure=null;
+  river=resilient("river",false,false,false,false,RIVER);optics=new Optics(this);reflected=null;
   if(stopped)return;
   TransferContext old=transfer;
   if(old!=null)io.execute(old::close);
@@ -629,16 +699,16 @@ final class Stage implements GLSurfaceView.Renderer {
   residentTextures=residentGeometry=0;backdrop=0;copyProgram=0;cacheValid=false;generation++;pending=null;known.clear();queued.clear();loading.clear();warming=null;images.clear();meshes.clear();ready=null;active=null;
   plateProgram=null;plateFailed=app.profile&&app.getIntent().getBooleanExtra("plainVest",false);
   earth=water=stone=groupStone=null;surfaceFailed=mirrorFailed=premiumFrame=false;
-  halo=new Program(false,false,false,false,HALO);
+  halo=resilient("halo",false,false,false,false,HALO);
   // A separate program confines screen-door work to transitioning overlays.
   String dissolve=SURFACE.replace("void main(){",
     "void main(){if(fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>=tile.x*(tile.y>0.?smoothstep(tile.y-.64,tile.y+.12,1./gl_FragCoord.w):1.))discard;");
-  transition=new Program(false,false,false,false,dissolve);
-  groupFade=new Program(false,false,false,true,dissolve);
-  grouped=new Program(false,false,false,true);
-  crownProgram=new Program(false,false,false,false,CROWN);
+  transition=resilient("transition",false,false,false,false,dissolve);
+  groupFade=resilient("groupFade",false,false,false,true,dissolve);
+  grouped=resilient("grouped",false,false,false,true,null);
+  crownProgram=resilient("crownProgram",false,false,false,false,CROWN);
   nearLocation=crownProgram.loc("nearTrees");
-  opaque=new Program(false,false,true);basic=new Program(false,false);actor=new Program(true,false);skinSolid=new Program(true,false,true);land=new Program(false,true);
+  opaque=resilient("opaque",false,false,true,false,null);basic=resilient("basic",false,false,false,false,null);actor=resilient("actor",true,false,false,false,null);skinSolid=resilient("skinSolid",true,false,true,false,null);land=resilient("land",false,true,false,false,null);
   int[] id=new int[1];glGenBuffers(1,id,0);palette=id[0];glBindBuffer(GL_UNIFORM_BUFFER,palette);glBufferData(GL_UNIFORM_BUFFER,3840,null,GL_DYNAMIC_DRAW);glBindBufferBase(GL_UNIFORM_BUFFER,0,palette);
   glEnable(GL_DEPTH_TEST);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
   glClearColor(.76f,.82f,.86f,1);
@@ -973,7 +1043,9 @@ final class Stage implements GLSurfaceView.Renderer {
  final Mesh[] region=new Mesh[9];
  public void onDrawFrame(GL10 unused){
   glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
-  if(failure!=null)throw failure;
+  if(recoveryShown)return;
+  RuntimeException problem=failure;
+  if(problem!=null){reportFailure(problem);return;}
   Rig f=next.getAndSet(null);
   if(f!=null){if(current!=null)spare.offer(current);current=f;}
   if(current==null)return;

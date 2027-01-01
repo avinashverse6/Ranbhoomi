@@ -2,8 +2,11 @@
 import sys,statistics,math
 for file in sys.argv[1:]:
  rows=[]
- for line in open(file):
-  if 'SOLE ' not in line:continue
+ # Some AVD log buffers retain the preceding process across logcat -c.
+ lines=[line for line in open(file) if 'SOLE ' in line]
+ pid=lines[-1].split()[2] if lines else None
+ for line in lines:
+  if line.split()[2]!=pid:continue
   a=line.split('SOLE ')[-1].split()
   rows.append((int(a[0]),a[1],*map(float,a[2:])))
  assert rows,file

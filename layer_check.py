@@ -6,7 +6,7 @@ source="""import java.nio.*;
 import java.nio.file.*;
 import java.util.*;
 class LayerCheck {
- static class Rig {static class Draw{int index;String clip="ArcHold";float turnCycle,turnWeight,phase,legs=-1;boolean walkLegs,sideLegs;}}
+ static class Rig {static class Draw{int index;String clip="ArcHold";float turnCycle,turnWeight,phase,legs=-1;int diagonal;boolean walkLegs,sideLegs;}}
  static class Clip{int frames;float[] keys;}
  static class Mesh{
   String name;int bones;Map<String,Clip> clips=new HashMap<>();

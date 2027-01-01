@@ -13,7 +13,7 @@ final class Rig {
  static final String[] action={"CrescentArc","ReedReach","BellRise","BowDraw"};
  static final float[] seats={1.618f,2.728f,1.006f,.76f};
  static class Draw {
-  float turnCycle,turnWeight,inflation,coverage,roll;int carry;boolean armor,localArrow,heldArrow,missile,walkLegs,sideLegs;float recoil;String name,clip;float x,y,z,yaw,scale,phase,flash,legs,sx,sz;int item,index,tree;
+  float turnCycle,turnWeight,inflation,coverage,roll;int carry;int diagonal;boolean armor,localArrow,heldArrow,missile,walkLegs,sideLegs;float recoil;String name,clip;float x,y,z,yaw,scale,phase,flash,legs,sx,sz;int item,index,tree;
   void animate(String name,float p,int equipped,int slot){clip=name;phase=p;item=equipped;index=slot;}
  }
  final Draw[] list=new Draw[512];int count,quality,tile,style;
@@ -208,7 +208,8 @@ final class Rig {
      if(i==0){p.turnCycle=feet.cycle;p.turnWeight=feet.weight;}
      p.walkLegs=moving&&!running[i];
      p.sideLegs=i==0&&p.walkLegs&&g.lateral&&u.jump==0&&g.interpolate;
-     if(p.sideLegs)p.legs=stride[i];
+     p.diagonal=i==0&&moving&&u.jump==0&&g.interpolate?g.diagonal:0;
+     if(p.sideLegs||p.diagonal!=0)p.legs=stride[i];
      if(u.low&&moving&&u.attack==0&&u.jump<=0){clip="LowWalk";phase=stride[i];p.legs=-1;}
      p.armor=u.vest;p.heldArrow=u.heldArrow();p.flash=u.hit*4;p.recoil=u.react;
      if(i==0&&!f.camp&&!u.riding)for(int side=-1;side<=1;side+=2){

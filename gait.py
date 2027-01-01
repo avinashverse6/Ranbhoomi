@@ -84,7 +84,7 @@ def support(keys,sole,clip):
  poses[-1]=poses[0]
  return [v.tobytes() for v in poses]
 
-def side_step(keys,inv,labels,sole):
+def side_step(keys,inv,labels,sole,diagonal=0,run=False):
  """Bake a camera-relative weight transfer. Keep chest and sockets untouched."""
  a=np.frombuffer(b''.join(keys),'<f').reshape(41,-1,3,4).copy()
  bind=np.linalg.inv(inv)[:,:3,3]
@@ -94,12 +94,21 @@ def side_step(keys,inv,labels,sole):
   v=sole[(sole[:,0]*sign>0)&(sole[:,1]<.17)]
   def shoe():
    return ((a[:,v[:,12:16].astype(int)]*np.c_[v[:,:3],np.ones(len(v))][None,:,None,None,:]).sum(4)*v[None,:,16:20,None]).sum(2)
-  t=(np.arange(41)-11-20*side+20)%40-20
+  t=(np.arange(41)-(4 if run else 11)-20*side+20)%40-20
   sweep=np.where(abs(t)<=10,t,np.sign(t)*(20-abs(t)))
   swing=np.sin(np.maximum(abs(t)-10,0)*np.pi/20)**2
+  if run:
+   # Narrower support window and longer flight in the running clip.
+   sweep=np.where(abs(t)<=5,t,np.sign(t)*5*(20-abs(t))/15)
+   swing=np.sin(np.maximum(abs(t)-5,0)*np.pi/30)**2
+  dx,dz=.019*sweep,np.zeros_like(sweep)
+  if diagonal:
+   dx=sweep*(.052 if run else .017)*diagonal
+   dz=-sweep*(.052 if run else .017)
+  lift=(.144 if run else .078)*swing
   for j,p in enumerate(a):
    h=p[hip]@np.r_[bind[hip],1.]
-   foot=np.array([sign*.26+.019*sweep[j],.087+.078*swing[j],.014+sign*.032])
+   foot=np.array([sign*(.245 if diagonal else .26)+dx[j],.087+lift[j],.014+sign*.032+dz[j]])
    # Two segment knee solve with a forward bend. Allow a small extension
    # when the source pelvis rises near the edge of the support patch.
    d=foot-h
@@ -118,9 +127,9 @@ def side_step(keys,inv,labels,sole):
   pts=shoe()
   for axis in (0,2):
    mean=pts[:,:,axis].mean(1)
-   goal=mean[11+20*side]+(.019*sweep if axis==0 else 0)
+   goal=mean[(4 if run else 11)+20*side]+(dx if axis==0 else dz)
    a[:,ankle-3:ankle+1,axis,3]+=(goal-mean)[:,None]*[.18,.44,.8,1.]
-  a[:,ankle-3:ankle+1,1,3]+=(.078*swing-shoe()[:,:,1].min(1))[:,None]*[.18,.44,.8,1.]
+  a[:,ankle-3:ankle+1,1,3]+=(lift-shoe()[:,:,1].min(1))[:,None]*[.18,.44,.8,1.]
   assert shoe()[:,:,1].min()>-.003
  a[-1]=a[0]
  return a

@@ -119,6 +119,14 @@ def mantle():
 def courier(surface,v,img):
  """Re-tailor the existing licensed avatar in bind space. Preserve UVs and facial landmarks."""
  if surface=='body':
+  # Fit the shoulder seam across the deltoids and taper the jacket at the belt.
+  # Restrict changes to the garment, leaving wrists, boots and neckline fixed.
+  x,y,z=v[:,:3].copy().T
+  edge=np.clip((.34-abs(x))/.09,0,1)
+  shoulder=np.exp(-((y-1.38)/.094)**2)*np.clip((abs(x)-.075)/.1,0,1)
+  belt=np.exp(-((y-1.065)/.115)**2)*np.clip((.218-abs(x))/.06,0,1)
+  v[:,0]+=edge*x*(.058*shoulder-.065*belt)
+  v[:,1]+=.009*shoulder*edge
   rgb=np.array(img.convert('RGB'))
   for row in range(0,len(rgb),128):
    part=rgb[row:row+128]
@@ -143,6 +151,11 @@ def courier(surface,v,img):
  v[:,0]+=crown*.014-side*x*.13
  v[:,1]-=.021*crown**2+.026*sweep*np.clip((y-1.665)/.045,0,1)
  v[:,2]-=.019*cap+.011*back
+ # Keep brow, face and collar landmarks. Trim the bulk behind the ears
+ # on both hair shells to bring the rear view closer to the adult reference.
+ taper=np.clip((y-1.54)/.09,0,1)*np.clip((.11-z)/.067,0,1)
+ v[:,0]*=1-.13*taper*np.clip((abs(x)-.05)/.05,0,1)
+ v[:,2]+=.017*taper*np.clip((-z-.012)/.066,0,1)
  # More contour at the cheeks and lower jaw without altering neck seams.
  v[:,0]*=1+.055*np.exp(-((y-1.548)/.025)**2)*np.clip((z-.045)/.048,0,1)
  return img

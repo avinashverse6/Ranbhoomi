@@ -534,6 +534,10 @@ def model(path):
    if human and anim['name']=='Walk':
     lateral=gait.side_step(keys,inv,[nodes[j]['name'] for j in joints],sole)
     clips.append(string('SideStep')+pack(frames)+lateral.tobytes())
+   if human and anim['name'] in ('Walk','Run'):
+    for direction,label in ((1,'Right'),(-1,'Left')):
+     turn=gait.side_step(keys,inv,[nodes[j]['name'] for j in joints],sole,direction,anim['name']=='Run')
+     clips.append(string(label+anim['name'])+pack(frames)+turn.tobytes())
    if human and anim['name']=='Seated':
     clips.append(string('Saddle')+pack(frames)+equine.saddle(keys,inv).tobytes())
    if human and anim['name'] in ('CrescentArc','BellRise','BowDraw','ReedReach'):

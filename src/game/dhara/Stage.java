@@ -64,6 +64,10 @@ final class Stage implements GLSurfaceView.Renderer {
    }
   });
  }
+ // Profiling only. Capture publication times before enqueueing. Never block a frame on logcat.
+ final java.util.concurrent.atomic.AtomicInteger lostLogs=new java.util.concurrent.atomic.AtomicInteger();
+ final ThreadPoolExecutor cellLogs=new ThreadPoolExecutor(0,1,10,TimeUnit.SECONDS,
+   new ArrayBlockingQueue<Runnable>(32),(task,pool)->lostLogs.incrementAndGet());
  volatile TransferContext transfer;
  volatile boolean localOnly,splitMasks;
  volatile boolean stopped;
@@ -71,7 +75,7 @@ final class Stage implements GLSurfaceView.Renderer {
   stopped=true;generation++;queued.clear();
   TransferContext last=transfer;
   if(last!=null)io.execute(last::close);
-  decoder.shutdownNow();io.shutdown();
+  decoder.shutdownNow();io.shutdown();cellLogs.shutdown();
  }
  int shader(int type,String src){
   int id=glCreateShader(type);glShaderSource(id,"#version 300 es\n"+src);glCompileShader(id);
@@ -673,10 +677,14 @@ final class Stage implements GLSurfaceView.Renderer {
    long traceStart=System.nanoTime();
    long dispatch=m.dispatched==0?m.reading:m.dispatched;
    if(m.name.equals(warming))warming=null;
-   if(survey.trace)Log.i("Dhara","RESIDENT "+m.name+" "+System.nanoTime());
+   final boolean trace=survey.trace;
+   final long timestamp=System.nanoTime();
+   cellLogs.execute(()->{
+   if(trace)Log.i("Dhara","RESIDENT "+m.name+" "+timestamp);
    Log.i("Dhara","CELL_PHASE "+m.name+" "+m.requested+" "+dispatch+" "+m.reading+" "+m.decoded+" "+m.staging+" "+m.prepared);
    Log.i("Dhara","CELL_SPLIT "+m.name+" "+(dispatch-m.requested)/1000+" "+(m.reading-dispatch)/1000+" "+(m.loaded-m.reading)/1000+" "+m.textureNs/1000+" "+(m.decoded-m.loaded-m.textureNs)/1000+" "+(m.staging-m.decoded)/1000+" "+(m.prepared-m.staging-m.fenceNs)/1000+" "+m.fenceNs/1000);
-   Log.i("Dhara","CELL_WAIT "+m.name+" readyUs="+(m.prepared-m.requested)/1000+" queueToUseUs="+(System.nanoTime()-m.prepared)/1000);
+   Log.i("Dhara","CELL_WAIT "+m.name+" readyUs="+(m.prepared-m.requested)/1000+" queueToUseUs="+(timestamp-m.prepared)/1000);
+   });
    diagnosticUs=(System.nanoTime()-traceStart)/1000;
   }
   if(m.compact)maxChunk=Math.max(maxChunk,System.nanoTime()-m.requested);
@@ -1388,7 +1396,7 @@ final class Stage implements GLSurfaceView.Renderer {
     Log.i("Dhara","SUBMIT tid="+android.os.Process.myTid()+" frames="+frames+" issueWall="+issueNs/us+" issueCpu="+issueCpu/us+" palette="+paletteNs/us+" paletteCount="+paletteCount+" pose="+(animationNs-paletteNs)/us+" resolve="+resolveNs/us);
     paletteNs=animationNs=issueNs=issueCpu=resolveNs=paletteCount=0;
     Log.i("Dhara","COST frames="+frames+" glCpuUs="+cpuNs/us+" sceneryUs="+staticNs/us+" terrainSubsetUs="+landNs/us+" objectsUs="+actorsNs/us+" uploadUs="+streamNs/us+" texBytes="+textureBytes+" totalBytes="+bytes+" draws="+batches/frames+" tris="+faces/frames+" rigUsTotal="+rigUs+" hudUsTotal="+hudUs+" savedCalls="+saved+" farDraws="+farCount+" warmCells="+extraCells+" warmBytes="+speculative+" partialRegionFrames="+missingFrames+" coverFrames="+survey.frames+" nearCover="+survey.close+" coverCells="+survey.submitted+" fadeDraws="+fading+" proxyCalls="+proxyCalls+" proxyFaces="+proxyFaces+" skipped="+proxySkipped);fading=proxyCalls=proxyFaces=proxySkipped=0;missingFrames=survey.frames=survey.close=survey.submitted=0;
-    Log.i("Dhara","PARAMS frames="+frames+" saved="+uniformSaved+" sent="+uniformSent+" cached="+reuseState+" sky="+(horizon!=basic));
+    Log.i("Dhara","PARAMS frames="+frames+" saved="+uniformSaved+" sent="+uniformSent+" droppedLogs="+lostLogs.get()+" cached="+reuseState+" sky="+(horizon!=basic));
     uniformSaved=uniformSent=0;
     saved=farCount=0;
     staticNs=landNs=actorsNs=cpuNs=streamNs=bytes=textureBytes=batches=faces=rigUs=hudUs=0;

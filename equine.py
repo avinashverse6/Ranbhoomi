@@ -191,6 +191,9 @@ def drape():
    tuck=1-.086*z*z
    x=.875*np.sin(t)*tuck
    y=1.705+1.065*np.cos(t)*tuck+.012*np.cos(z*16)*abs(np.sin(t))
+   edge=abs(np.sin(t))**6
+   x+=np.sin(t)*edge*(.014+.013*np.cos(17*z))
+   y-=edge*(.156*(1-z*z)+.022*np.cos(17*z))
    verts.append([x,y,z,j/32,k/16,1,1,1,1,np.sin(t),np.cos(t),0,1,0,0,0,1,0,0,0])
    if j*k:
     n=len(verts)-1;faces.extend((n-18,n-17,n,n-18,n,n-1))
@@ -198,6 +201,12 @@ def drape():
  a=np.where((d<5)[:,:,None],[82,43,26],[128,47,38])
  a[(d==7)|(d==10)|(d==27)|(d==29)]=[218,193,146]
  a[(d>11)&(d<26)&(abs((x+y)%16-8)+abs((x-y)%16-8)<6)]=[205,163,105]
+ # Repeating cream lozenges on a woven madder field, reinforced hem.
+ u=abs((x+8)%64-32);v=abs((y+10)%64-32)
+ seam=abs(u+v-22)
+ a[(seam<2)&(d>30)]=[174,97,62]
+ a[(u+v<6)&(d>30)]=[224,193,136]
+ a=a+(4*np.cos(2.15*x)*np.cos(2*y)+7*np.sin(y*.22))[:,:,None]
  a=np.clip(a+np.random.default_rng(440).normal(0,4,(256,512,1)),0,255)
  out=io.BytesIO();Image.fromarray(a.astype('B')).save(out,'PNG')
  return np.array(verts,'<f'),np.array(faces,'<I'),out.getvalue()
@@ -226,6 +235,22 @@ def mane():
       a=len(vertices)-1
       quad=[a-4,a-1,a,a-4,a,a-3]
       faces.extend(quad if side<0 else quad[::-1])
+ # Separate tapered sweeps around the original skinned Tail joint. The
+ # tips follow its delayed animation and never affect the four hoof tracks.
+ for j in range(14):
+  phase=2*np.pi*j/14
+  for k,t in enumerate((0,.18,.38,.62,.8,1)):
+   y=1.30-t*(.94+.104*np.sin(phase*3+.56))
+   z=np.interp(y,[.2,.41,.67,1.06,1.30],[-1.31,-1.29,-1.20,-1.105,-1.026])
+   a=phase+.56*t
+   radius=.057+.058*np.sin(np.pi*t)-.031*t
+   for side in (-1,0,1):
+    b=a+side*(.30*(1-t**3)+.009)
+    r=radius+(.012 if side==0 else 0)
+    shade=(.8+.18*np.sin(phase*5)+.24*(side==0))*(1-.28*t)
+    vertices.append([r*np.sin(b)+.047*np.sin(5*y)*t,y,z-r*.66*np.cos(b),0,0,.19*shade,.126*shade,.085*shade,1,np.sin(b),0,-np.cos(b),4,0,0,0,1,0,0,0])
+    if k and side!=-1:
+     p=len(vertices)-1;faces.extend([p-4,p-3,p,p-4,p,p-1])
  # Contoured saddle skirts with repoussé bosses. Same animated Back
  # joint as the saddlecloth, sharing the mane batch and white swatch.
  for side in (-1,1):

@@ -702,22 +702,22 @@ adb shell dumpsys SurfaceFlinger --timestats -dump | grep -Ei "SurfaceView|avera
 adb shell dumpsys SurfaceFlinger --timestats -disable >/dev/null || true
 adb exec-out screencap -p >out/after.png
 out/venv/bin/python pixels.py out/after.png
-# Pause before waiting on the recorder. A seeded rival may end a live match
-# while the encoder drains. Check map/restart from a fresh round if needed.
-if adb logcat -d -s Dhara |grep -q 'PAGE 6';then
- adb logcat -c
- adb shell input tap 480 269
- await_event 'MATCH_LOAD round=2 alive=80 time=0.0 hp=100.0 item=0 kills=0'
- await_event 'PAGE 2'
- nextRound=3
-else
- nextRound=2
-fi
-adb shell input tap 56 62
-await_event 'PAGE 4'
+# The recorded live match can end between closing the map and pressing pause.
+# Verify map, pause and real in-process restart together on a fresh round.
 wait "$capture" || cat out/record.log
 adb pull /sdcard/traverse.mp4 out/traverse.mp4 || true
+adb shell am force-stop game.dhara
+adb logcat -c
+timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true
+await_event FRAME_OK
+adb shell input tap 756 418
+await_event 'PAGE 2'
+nextRound=2
+adb shell input tap 56 62
+await_event 'PAGE 4'
+adb logcat -c
 adb shell input tap 498 233
+await_event 'PAGE 2'
 adb shell input tap 907 41
 await_event 'PAGE 3'
 adb logcat -c

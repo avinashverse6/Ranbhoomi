@@ -1009,3 +1009,15 @@ Selected render-thread CPU, callback wall and integration p95 6.75/17.33/0.073 m
 3. Fixed-step movement, stride blending, grounded poses, shoulder camera and adjustable controls exercised. No full near-foot IK certification, exhaustive clipping test or guarantee of natural motion for every pose. Foliage can obstruct descent.
 4. Manual flight, optional guidance, 80 participants, stairs, town, riding, boat, inventory, action HUD, reactions, audio events, seeded outcomes and restart exercised. No exhaustive map path certification, shield/armor independence audit across every loadout, pose-by-pose contact guarantee or audible phone playback confirmation. Realism remains below reference fidelity.
 5. LAN excluded by request. Physical 30/60, strict p95 thresholds, thermal soak, real touch and audio remain phone-only. Original signing key unavailable. No verified in-place upgrade, owner data change, replacement key, release or merge.
+
+
+## Offline integrated art QA • be82bc6 • 2 January
+
+[Android run](https://github.com/avinashverse6/Ranbhoomi/actions/runs/53264979727) · [captures](https://github.com/avinashverse6/Ranbhoomi/actions/runs/53264979727/artifacts/18455567615) · [QA package](https://github.com/avinashverse6/Ranbhoomi/actions/runs/53264979727/artifacts/18456151130). Retain 95c9630 as fallback. No canopy experiment promoted.
+
+**VERIFIED** — 177434472 bytes, SHA-256 b357811800a48b7699c51b944f9ec3ab9631ec752996f143e0ef00c5abc1b7a8. ARMv7/ARM64/x86_64 timing libraries packaged. Android emulator regression passed with 80 alive at restart, 1801 s soak (10 rounds, 9 landings), host simulation 30 wins and 30 losses. Compared match and mounted captures against 95c9630 and reviewed the drape, portrait and bow sequence. Added shaped nape and tail locks, woven elephant cloth and its High relief texture. 15 relief maps generated. High detail activation logged for courier, Mare and Tusker. Exported APK pose check against 95c9630 across courier/travel 1241 frames each, Mare/Rath 116 each and Tusker 83 found finite animated additions and maximum absolute matrix element difference below 0.0000013. Lowest sampled new tail point on the Mare was 0.145 m above local zero at trot. This does not measure all world-space contacts.
+
+Software emulator control → candidate moving 13.268 → 13.055 presentations/s, orchard 15.161 → 15.541. Candidate moving gap bins p50/95/99 74/150/200 ms. Integration p99 0.634 ms, maximum 6.405 ms across 693 samples. Chunk p95 835 → 1038 ms. Peak sampled trial PSS 97138 KiB. Workflow control differs from the visual fallback. No throughput win established.
+
+**NEEDS PHONE TEST** — ARM execution, physical frame pacing and thermals, touch and audible mix.
+**NOT DONE** — Reference realism, comprehensive material coverage, all-pose clearance and eliminating streaming delays remain open. Prior phase audit still applies. LAN postponed. Original signing identity unavailable. No compatible update claim, replacement key, release or merge.

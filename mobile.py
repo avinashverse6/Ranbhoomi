@@ -8,6 +8,44 @@ for name in ('basin','placements','Notices.txt'):shutil.copyfile(A/name,M/name)
 with (M/'Notices.txt').open('ab') as n:
  n.write(b'\nPoly Haven CC0 1.0 - clay_roof_tiles_02 and wood_shutter, https://polyhaven.com/license\n')
  n.write(b'\nMicrosoft Rocketbox Adults 04 and 07, fitted and repacked\n'+Path('cast/Rocketbox.txt').read_bytes())
+def pennant(v):
+ # Original sunburst in projected bind coordinates keeps seams continuous
+ # across all fourteen gores. Reserve a neutral corner for the lines.
+ z,x=np.mgrid[-256:256,-256:256]/246.
+ r=np.hypot(x,z);a=np.arctan2(z,x)
+ u=np.abs(np.sin(7*a));rim=.874+.058*np.cos(14*a)
+ dye=np.where((r<rim)[...,None],[38,73,86],[145,63,37])
+ gold=(abs(r-rim)<.014)|(abs(r-.958)<.01)|(abs(r-.31)<.012)
+ gold|=(r<.23+.31*u**4)|(abs(r-.72-.035*np.cos(28*a))<.009)
+ dye=np.where(gold[...,None],[226,173,90],dye)
+ gain=.77+.22*u+.035*np.sin(105*r+7*a)+.025*np.sin(731*x)*np.sin(760*z)
+ gain-=.22*(u<.047)
+ rgb=np.uint8(np.clip(dye*gain[...,None],0,255))
+ rgb[:32,:32]=255
+ cloth=v[:,5]<.9
+ assert cloth.sum()==350
+ v[cloth,3:5]=.5+v[cloth][:,[0,2]]/[6.15,4.70]
+ v[cloth,5:8]=1
+ v[~cloth,3:5]=.03
+ buf=io.BytesIO();Image.fromarray(rgb).save(buf,'JPEG',quality=95)
+ return buf.getvalue()
+
+def badge(cargo,faces):
+ # Embroidered sun on a raised pocket, all vertices follow the bag palette.
+ verts=[];idx=[]
+ for j in range(5):
+  for i in range(32):
+   a=i*np.pi/16
+   rad=[0,.36,.53+.36*(i%2),.94,1][j]
+   x=.035*np.sin(a)*rad;y=.035*np.cos(a)*rad
+   col=np.array([[251,202,113],[216,143,53],[255,217,133],[31,64,76],[184,139,77]][j])/255
+   verts.append([x,1.095+y,-.315+.003*rad,.25+x,.5+y,*col,1,0,0,-1,16,15,0,0,.81,.19,0,0])
+   if j:
+    k=len(cargo)+32*j+i;l=k+1 if i<31 else k-31
+    idx.extend([k-32,k,l])
+    if j>1:idx.extend([k-32,l,l-32])
+ return np.vstack([cargo,np.asarray(verts,'<f')]),np.append(faces.flatten(),np.asarray(idx,'<I'))
+
 def pack(*v):return struct.pack('<'+'I'*len(v),*v)
 def string(s):return pack(len(s))+s.encode('ascii')
 mipped=set()
@@ -308,6 +346,7 @@ def model(path):
     bounds=np.array([looseProp[:,:3].min(0),looseProp[:,:3].max(0)],'<f')
     (M/('gear%d.mesh'%item)).write_bytes(pack(0,0,1)+pack(0,0,len(prop),len(faces))+string(white)+bounds.tobytes()+looseProp.tobytes()+faces.tobytes())
   cargo,faces,fabric=apparel.bag()
+  cargo,faces=badge(cargo,faces)
   pack_key=texture(fabric)
   weaves[pack_key]='pack'
   batches.append((0,0,pack_key,cargo,faces));total+=len(faces)//3
@@ -342,6 +381,7 @@ def model(path):
  batches=[]
  for (kind,flag,tex),parts in groups.items():
   v=np.concatenate([q[0] for q in parts])
+  if name=="Silk":tex=texture(pennant(v))
   offsets=np.cumsum([0]+[len(q[0]) for q in parts])
   idx=np.concatenate([q[1].astype(np.int64)+o for q,o in zip(parts,offsets)])
   if kind==2:

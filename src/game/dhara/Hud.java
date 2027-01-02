@@ -384,7 +384,7 @@ final class Hud extends View {
    if(!draw&&tx<x-30){portrait=!portrait;invalidate();return;}
    if(draw){
     box(x-22,25,342,490,0xe8112429);
-    label("DHARA",x+149,82,46,GOLD);label("VALLEY     /     SURVIVAL",x+149,126,16,PAPER);
+    label("RANBHOOMI",x+149,82,37,GOLD);label("DHARA VALLEY    /    SURVIVAL",x+149,121,14,PAPER);
     label("Lv "+(1+(played+2*wins)/3)+"   Wins "+wins+"   Played "+played+"   Best "+best,x+149,480,14,MINT);
    }
    if(button("Palette    /    "+cast[style],x,158,298,46,false)){style=(style+1)%3;save();invalidate();}
@@ -627,7 +627,7 @@ final class Hud extends View {
   ratio=getHeight()/540f;if(ratio==0)return;W=getWidth()/ratio;C=W/2;
   if(page==CAMP&&app.stage.ready==null){
    canvas=out;out.save();out.scale(ratio,ratio);canvas.drawColor(INK);
-   label("DHARA",C,244,44,GOLD);label("Preparing the valley",C,300,16,PAPER);
+   label("RANBHOOMI",C,244,40,GOLD);label("Preparing the valley",C,300,16,PAPER);
    out.restore();canvas=null;postInvalidateDelayed(90);return;
   }
   if(app.profile&&page==CAMP){int[] origin=new int[2];getLocationOnScreen(origin);android.util.Log.i("Dhara","ENTER_AT "+(origin[0]+Math.round(getWidth()-197*ratio))+" "+(origin[1]+Math.round(419*ratio)));}

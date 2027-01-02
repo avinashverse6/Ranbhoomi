@@ -49,7 +49,8 @@ sleep 2
 adb shell input swipe 270 810 270 100 430
 sleep 2
 adb exec-out screencap -p >out/launcher.png
-adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p game.dhara
+adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p game.dhara | grep 'game.dhara/'
+adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n game.dhara/.Main
 await_event FRAME_OK
 sleep 2
 adb exec-out screencap -p >out/launcher-start.png

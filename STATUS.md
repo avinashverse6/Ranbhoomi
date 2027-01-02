@@ -988,3 +988,24 @@ Same-job older control → experiment software presents/s moving 10.072 → 10.0
 Prior selected route 578 rail samples had median render-thread CPU 0.673 ms and integration 0.004 ms against ~110 ms median recorded timestamp separation. The latter is not isolated GPU time. Software presentation and scheduling dominate the observed gap. No support for weakening visual quality or changing CPU streaming policy to address it. Hardware trace needed to separate GPU execution from presentation and compositor delays.
 
 VERIFIED / retain 95c963098bb0445ce23371021168126652d6570a package and evidence in previous entry. NEEDS PHONE TEST / performance, thermal, audio and touch. NOT DONE / reliable foliage clearance proof, target frame pacing and safe upgrade with missing original key. No release or replacement signing identity.
+
+## Offline selection audit — 95c9630 retained, LAN deferred
+
+Re-downloaded artifact 18447722718 and hashed the extracted Dhara.apk against the run digest. Exact match, 177196819 bytes. Keep 95c963098bb0445ce23371021168126652d6570a, not unproven glide branch HEAD. No new package or change to signing.
+
+### Phase 0 — measured
+Recomputed paired six-phase rail from [raw preview files](https://github.com/avinashverse6/Ranbhoomi/actions/runs/53244066892/artifacts/18447741655) control-rail.txt and Dhara-rail.txt. Difference unique positive EGL presentation stamps within phase only. Reciprocal mean gap and reciprocal mean slowest ceil(1%) gaps, then percentiles in ms. This is different from single joystick segments.
+
+| Software emulator | intervals | mean Hz | 1% low Hz | p50/p95/p99 ms | >50 ms |
+|---|---:|---:|---:|---|---:|
+| Same run older control |559|15.84|4.18|50.99/145.45/218.15|294|
+| Selected |570|16.21|4.49|50.64/120.28/194.58|295|
+
+Selected render-thread CPU, callback wall and integration p95 6.75/17.33/0.073 ms. Presentation delays dominate observed cadence, without isolation of driver queue, GPU raster and compositor. Prior two paired jobs had p95 116.75→104.47 and 114.09→118.38. No reliable gain from extrapolating across runners. No further renderer switch justified. No matched raw 0.11 vs current hardware trace, per-frame VRAM proof or isolated ARM GPU timestamp record.
+
+### Remaining acceptance
+1. Worker preparation, staged publication, tile neighbours, LOD, instancing, ETC2/EAC fallback and recovery exercised. Cannot certify pop-in-free crossings, hard per-frame upload deadline, zero allocations, complete portal occlusion, ASTC or 32-bit sustained memory safety. No blanket quality cut.
+2. Presets and captures for vegetation instancing, selected packed material lighting, reduced water reflection, bloom, atmospheric scattering and grading available. Not complete PBR coverage, off-screen volumetric shadowing, universal reflections or verified automatic dynamic scaling.
+3. Fixed-step movement, stride blending, grounded poses, shoulder camera and adjustable controls exercised. No full near-foot IK certification, exhaustive clipping test or guarantee of natural motion for every pose. Foliage can obstruct descent.
+4. Manual flight, optional guidance, 80 participants, stairs, town, riding, boat, inventory, action HUD, reactions, audio events, seeded outcomes and restart exercised. No exhaustive map path certification, shield/armor independence audit across every loadout, pose-by-pose contact guarantee or audible phone playback confirmation. Realism remains below reference fidelity.
+5. LAN excluded by request. Physical 30/60, strict p95 thresholds, thermal soak, real touch and audio remain phone-only. Original signing key unavailable. No verified in-place upgrade, owner data change, replacement key, release or merge.

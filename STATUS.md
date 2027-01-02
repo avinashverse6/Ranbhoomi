@@ -978,3 +978,13 @@ Physical performance and bandwidth, thermal stability, audio, touch and vendor i
 
 ### NOT DONE
 No demonstrated target frame rate, complete material coverage or full volumetric shadows. Canopy view can still intersect foliage. Previous installation signing certificate unavailable, no safe in-place upgrade verified. QA signing only. No release, key replacement, main merge or LAN.
+
+## Selection decision — keep 95c9630
+
+[7aff641 experiment](https://github.com/avinashverse6/Ranbhoomi/actions/runs/53254272595) and [captures](https://github.com/avinashverse6/Ranbhoomi/actions/runs/53254272595/artifacts/18452001120). Attempted a glide-only dither over foreground tree crown fragments in the camera corridor. Local 40,000 state checks and finite camera projection sweep passed. Android regression, 60 matches and 1805 s soak (12 rounds, 11 landings) passed. Video sampled at 2 Hz. The trial landed on an open slope, while 95c9630 passed through dense foliage. Different jump positions preclude confirming improved clearance. A deterministic tree-lined descent with the same jump tick and heading is required before selecting this experiment.
+
+Same-job older control → experiment software presents/s moving 10.072 → 10.028 (p95 bins 200 → 200), orchard 13.226 → 13.116 (p95 200 → 134 but p99 200 → 300). Integration 2/561 above 8 ms versus 0/578 in separate 95c9630 run. Chunk p95 1212 ms versus 1070 in that prior run. These are not paired proof of a regression or improvement.
+
+Prior selected route 578 rail samples had median render-thread CPU 0.673 ms and integration 0.004 ms against ~110 ms median recorded timestamp separation. The latter is not isolated GPU time. Software presentation and scheduling dominate the observed gap. No support for weakening visual quality or changing CPU streaming policy to address it. Hardware trace needed to separate GPU execution from presentation and compositor delays.
+
+VERIFIED / retain 95c963098bb0445ce23371021168126652d6570a package and evidence in previous entry. NEEDS PHONE TEST / performance, thermal, audio and touch. NOT DONE / reliable foliage clearance proof, target frame pacing and safe upgrade with missing original key. No release or replacement signing identity.

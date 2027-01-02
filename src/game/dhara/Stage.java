@@ -193,7 +193,7 @@ final class Stage implements GLSurfaceView.Renderer {
   Program(boolean skin,boolean land,boolean solid,boolean group,String surface,boolean plated){
    id=glCreateProgram();int vs=0,fs=0;
    try{
-   glAttachShader(id,vs=shader(GL_VERTEX_SHADER,ATTR+(surface==CROWN?"uniform highp uvec3 nearTrees;":"")+(surface==EARTH?"uniform vec3 eye;out vec2 lightTerms;":"")+(skin?(plated?"uniform highp float metal;":"")+SKIN:"")+(group?"uniform mat4 placements[24];":"")+"void main(){"+(surface==CROWN?CULL_TREE:"")+(group?"mat4 localModel=placements[gl_InstanceID];":"")+(skin&&!(app.profile&&app.probe==7)?BONE:"vec3 p=pos,n=normal;")+(skin?VS.replace("float a=.78","float a=.91").replace("gl_Position=vp*w;",plated?PLATE_LIGHT:"float rim=1.-abs(dot(N,normalize(vec3(vp[0][3],vp[1][3],vp[2][3]))));color.rgb+=rim*rim*vec3(.145,.158,.185);gl_Position=vp*w;"):group?VS.replace("model","localModel"):surface==EARTH?VS.replace("st=uv;","st=uv;"+GROUND_VERTEX):VS)));
+   glAttachShader(id,vs=shader(GL_VERTEX_SHADER,ATTR+((surface==CROWN||surface==GLIDE_CROWN)?"uniform highp uvec3 nearTrees;":"")+(surface==EARTH?"uniform vec3 eye;out vec2 lightTerms;":"")+(skin?(plated?"uniform highp float metal;":"")+SKIN:"")+(group?"uniform mat4 placements[24];":"")+"void main(){"+((surface==CROWN||surface==GLIDE_CROWN)?CULL_TREE:"")+(group?"mat4 localModel=placements[gl_InstanceID];":"")+(skin&&!(app.profile&&app.probe==7)?BONE:"vec3 p=pos,n=normal;")+(skin?VS.replace("float a=.78","float a=.91").replace("gl_Position=vp*w;",plated?PLATE_LIGHT:"float rim=1.-abs(dot(N,normalize(vec3(vp[0][3],vp[1][3],vp[2][3]))));color.rgb+=rim*rim*vec3(.145,.158,.185);gl_Position=vp*w;"):group?VS.replace("model","localModel"):surface==EARTH?VS.replace("st=uv;","st=uv;"+GROUND_VERTEX):VS)));
    glAttachShader(id,fs=shader(GL_FRAGMENT_SHADER,FS+(surface!=null?surface:land?(app.profile&&(app.probe==6||app.probe==19)?"void main(){result=vec4(mix(color.rgb,vec3(.76,.82,.86),fog),1.);}":LAND):solid?"void main(){vec4 a=texture(tex,st);result=vec4(mix(a.rgb*color.rgb*dye,vec3(.76,.82,.86),fog),1.);}":SURFACE)));
    glLinkProgram(id);int[] ok=new int[1];glGetProgramiv(id,GL_LINK_STATUS,ok,0);
    if(ok[0]==0)throw new IllegalStateException(glGetProgramInfoLog(id));
@@ -244,7 +244,14 @@ final class Stage implements GLSurfaceView.Renderer {
  int heroPass;
  Program transition,groupFade,groupStone,crownProgram,clothProgram;
  boolean clothFailed,packSeen,quiltSeen;
- int nearLocation;
+ int nearLocation,glideNear,glideLens;
+ Program glideCrown;
+ static final String GLIDE_CROWN="uniform vec3 lens;"+
+  CROWN.replace("void main(){","void main(){"+
+   "vec2 screen=(gl_FragCoord.xy-.5*lens.xy)/lens.y;"+
+   "float radius=length((screen-vec2(0.,.10))*vec2(1.18,.84));"+
+   "float block=(1.-smoothstep(.21,.43,radius))*(1.-smoothstep(lens.z-.65,lens.z+.45,1./gl_FragCoord.w));"+
+   "if(block>fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))))discard;");
  final int[] nearTrees=new int[1200],priorTrees=new int[1200];
  Program plateProgram;boolean plateFailed;
  Program skinSolid,opaque,basic,actor,land,active,grouped,earth,water,halo,stone;
@@ -798,6 +805,10 @@ final class Stage implements GLSurfaceView.Renderer {
   grouped=resilient("grouped",false,false,false,true,null);
   crownProgram=resilient("crownProgram",false,false,false,false,CROWN);
   nearLocation=crownProgram.loc("nearTrees");
+  try{
+   glideCrown=new Program(false,false,false,false,GLIDE_CROWN);
+   glideNear=glideCrown.loc("nearTrees");glideLens=glideCrown.loc("lens");
+  }catch(IllegalStateException unavailable){glideCrown=null;Log.w("Dhara","Glide cutout fallback");}
   opaque=resilient("opaque",false,false,true,false,null);basic=resilient("basic",false,false,false,false,null);actor=resilient("actor",true,false,false,false,null);skinSolid=resilient("skinSolid",true,false,true,false,null);land=resilient("land",false,true,false,false,null);
   reuseState=!(app.profile&&app.getIntent().getBooleanExtra("legacyInputs",false));
   horizon=basic;
@@ -1078,6 +1089,7 @@ final class Stage implements GLSurfaceView.Renderer {
      if(pack)packSeen=true;else quiltSeen=true;
     }
    }
+   if(use==crownProgram&&current.glideDepth>.05f&&glideCrown!=null)use=glideCrown;
    if(use==skinSolid&&premium&&plateProgram!=null&&(p.flag==102||p.flag==10))use=plateProgram;
    if(use!=active){
     glUseProgram(use.id);active=use;glUniformMatrix4fv(use.projection,1,false,vp,0);
@@ -1085,6 +1097,7 @@ final class Stage implements GLSurfaceView.Renderer {
     if(use==halo)glUniform1f(use.loc("radiance"),(optics.enabled&2)!=0?2.2f:1);
     if(use.eye>=0)glUniform3fv(use.eye,1,inverseCamera,12);
    }
+   if(use==glideCrown){glUniform3f(glideLens,width,height,current.glideDepth);glUniform3uiv(glideNear,1,nearTrees,m.treeOffset);}
    if(use==crownProgram)glUniform3uiv(nearLocation,1,nearTrees,m.treeOffset);
    int style=d!=null&&d.index==0?current.style:0;
    if(use==plateProgram)glUniform1f(use.metal,p.flag==102?.82f:.61f);

@@ -44,6 +44,17 @@ await_event(){
 boot_avd
 sleep 15
 timeout 160 adb install --no-incremental out/Dhara.apk
+adb shell input keyevent KEYCODE_HOME
+sleep 2
+adb shell input swipe 270 810 270 100 430
+sleep 2
+adb exec-out screencap -p >out/launcher.png
+adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p game.dhara
+await_event FRAME_OK
+sleep 2
+adb exec-out screencap -p >out/launcher-start.png
+adb shell am force-stop game.dhara
+adb shell pm clear game.dhara >/dev/null
 for sample in 0 1 2 roof;do
  ride=$sample
  adb shell am force-stop game.dhara

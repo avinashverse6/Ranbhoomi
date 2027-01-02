@@ -266,7 +266,7 @@ def model(path):
    batches.append((0,0,white,locks,hair));total+=len(hair)//3
   cloth,faces,dyed=equine.drape() if name=='Tusker' else equine.blanket()
   cloth_key=texture(dyed)
-  if name!='Tusker':weaves[cloth_key]='quilt'
+  weaves[cloth_key]='drape' if name=='Tusker' else 'quilt'
   batches.append((0,0,cloth_key,cloth,faces));total+=len(faces)//3
  if name=='Aura':
   # Soft additive falloff in a small annulus around the pulse. No screen copy.
@@ -292,6 +292,10 @@ def model(path):
     v=fitted[surface];indices=fitted[surface+'i']
     assert np.isfinite(v).all() and indices.max()<len(v) and np.allclose(v[:,16:].sum(1),1)
     img=apparel.courier(surface,v,Image.open('cast/m006_'+surface+'.webp'))
+    if surface=='head':
+     assert nodes[joints[73]]['name']=='head'
+     v,indices=apparel.locks(v,indices,img)
+     assert indices.max()<len(v) and np.isfinite(v).all()
     if surface=='body':img=apparel.trail_atlas(v,indices,img)
     buf=io.BytesIO();img.save(buf,'PNG')
     batches.append((int(surface=='opacity'),0,texture(buf.getvalue()),v,indices))
@@ -690,7 +694,7 @@ assert (M/"fortSurface").stat().st_size==1398108
 # Art-directed dielectric detail from existing licensed architecture. Luminance
 # relief is an estimate, never substitute it for a measured normal scan.
 assert 10<=len(facades)<=13
-assert set(weaves.values())=={'pack','quilt'}
+assert set(weaves.values())=={'pack','quilt','drape'}
 facades.update(weaves)
 (M/'relief-list').write_text(' '.join(sorted(facades)),encoding='ascii')
 for key in sorted(facades):
@@ -710,6 +714,10 @@ for key in sorted(facades):
    grain=.034*np.cos(u*np.pi/2)*np.sin(v*np.pi/3)
    h=band*.54+np.where(strap,.27*grain,grain)
    roughness=np.where(strap,.49,.84)+.25*band
+  elif weaves[key]=='drape':
+   edge=np.minimum.reduce([2*u,511-2*u,v,255-v])
+   h=.43*band+.024*np.sin(u*np.pi/2)*np.sin(v*np.pi/3)
+   roughness=np.where(edge>30,.84,.65)+band*.15
   else:
    # Match the stitched diamond repeat in the 512x256 saddle albedo.
    seam=np.minimum(abs((2*u+v)%26-13),abs((2*u-v)%26-13))

@@ -257,3 +257,32 @@ def trail_atlas(v,indices,img):
   raw[buckle]=[169,134,83]
   rgb[j,i]=np.clip(raw,0,255)
  return Image.fromarray(rgb)
+
+def locks(v,indices,img):
+ """Solid swept layers piggyback on the courier head atlas and joint.
+ Root arc fits inside the existing hair. Tips stop above the pack."""
+ rgb=np.asarray(img.convert('RGB'),dtype=float)
+ # Find a continuous bright patch for vertex-colour modulation. Keep
+ # the licensed original UVs and every existing texel intact.
+ lum=np.min(np.asarray(img.convert("RGB").resize((32,32),Image.Resampling.BOX)),axis=2)
+ row,col=np.unravel_index(lum[2:-2,2:-2].argmax(),(28,28))
+ uv=np.array([col+2.5,row+2.5])/32
+ swatch=np.maximum(48,rgb[int(uv[1]*len(rgb)),int(uv[0]*rgb.shape[1])])
+ strands=[];tri=[]
+ for j,a in enumerate(np.linspace(-1.67,1.67,21)):
+  wave=np.sin(j*2.39)
+  for k,t in enumerate((0.,.27,.56,.78,1.)):
+   angle=a+.19*t+.07*wave*t*t
+   reach=.071+.035*np.sin(t*2.64)-.014*t**3
+   y=1.707-t*(.19+.011*wave-.037*(a/1.7)**2)
+   for side in (-1,0,1):
+    b=angle+side*(.132*(1-t**3)+.006)
+    r=reach+(.007 if side==0 else 0)+.003*wave
+    n=np.array([np.sin(b+side*.38),.46-.85*t,-np.cos(b+side*.38)])
+    n/=np.linalg.norm(n)
+    shade=(.67+.2*wave+.25*(side==0))*(1-.24*t)
+    strands.append([r*np.sin(b),y,-r*np.cos(b),*uv,*(np.array([40,30,24])*shade/swatch),1,*n,73,0,0,0,1,0,0,0])
+    if k and side!=-1:
+     p=len(v)+len(strands)-1
+     tri.extend([p-4,p-3,p,p-4,p,p-1])
+ return np.vstack([v,np.asarray(strands,dtype='<f')]),np.r_[indices,np.array(tri,dtype=indices.dtype)]

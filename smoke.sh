@@ -971,6 +971,18 @@ for family in 10 17 18;do
  adb logcat -d --pid="$(adb shell pidof game.dhara | tr -d '\r')" -s Dhara >out/grove-$family.txt
  grep -m1 -E "CROWNS matched=[1-9]" out/grove-$family.txt
 done
+# High-only cloth detail must bind a skinned program on the live mount.
+adb shell am force-stop game.dhara
+adb logcat -c
+timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ei mount 0 --ei tier 2 --ei probe 15
+await_event FRAME_OK
+adb shell input tap 756 418
+await_event 'RIDING true 0'
+await_event 'CLOTH_DETAIL courier'
+await_event 'CLOTH_DETAIL Mare'
+adb shell input swipe 305 220 760 220 800
+sleep 1
+adb exec-out screencap -p >out/saddle-detail.png
 for ride in 0 1 2 3;do
  adb shell am force-stop game.dhara
  adb logcat -c

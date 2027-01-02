@@ -965,3 +965,16 @@ ARM performance and memory, audible playback, sustained thermals and touch. No i
 ### NOT DONE
 Surface coverage remains selective, not measured full-scene PBR. Screen-space shafts cannot see off-camera blockers. Sampled action checks do not certify all poses. No stable hardware FPS claim.
 Final packaging only (explicitly deferred): label Ranbhoomi, original adaptive and legacy launcher icons, verify actual launcher and preserve game.dhara applicationId. Original key unavailable, no replacement authorized. No LAN, release or merge.
+
+## Integrated offline QA — 95c963098bb0445ce23371021168126652d6570a
+
+### VERIFIED
+[Run](https://github.com/avinashverse6/Ranbhoomi/actions/runs/53244066892), [captures](https://github.com/avinashverse6/Ranbhoomi/actions/runs/53244066892/artifacts/18447741655). QA artifact 18447722718. 177196819 bytes, SHA256 6d1c0fbb447d11371718de9adacfa1b7b657315591ce73883aeb6362b6bf8e58. Ranbhoomi app label, original sunrise gate icon, legacy/adaptive resources, game.dhara unchanged, launcher query and explicit MAIN/LAUNCHER startup on Android emulator. Reviewed actual app drawer, lobby, canopy, saddle, close bow and town captures. The lobby retains DHARA valley title and CI filename remains Dhara.apk. Signature verification, universal DEX, GLES3, timing library ARMv7/ARM64/x86_64 and permission guard passed. Existing 450/540/720 choices retained. 60 matches, reset with 80 alive, 1801 seconds soak, 12 rounds/landings, sampled soak PSS 71809–89781 KiB. High fabric bindings confirmed.
+
+Earlier moving trace median last five samples 3099 us GL thread CPU and 6 us upload. Added a last-use window depth discard hint on direct frames only. No colour, cached depth or optical depth discard. Same-job old control vs candidate software presents/s moving 10.850 → 10.352, orchard 13.047 → 13.248, both p95 bins 200 ms. Chunk p95 1149 → 1070 ms, 0/578 integrations above 8 ms, maximum 5.131 ms. No evidence of a whole-frame win. Preserve a8c883f as fallback. 
+
+### NEEDS PHONE TEST
+Physical performance and bandwidth, thermal stability, audio, touch and vendor icon masking. Emulator cannot settle these.
+
+### NOT DONE
+No demonstrated target frame rate, complete material coverage or full volumetric shadows. Canopy view can still intersect foliage. Previous installation signing certificate unavailable, no safe in-place upgrade verified. QA signing only. No release, key replacement, main merge or LAN.

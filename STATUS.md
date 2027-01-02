@@ -934,3 +934,18 @@ ARM startup, touch feel, frame pacing, sustained native and graphics memory, aud
 
 ### NOT DONE
 No guaranteed 30/60 FPS, no exact visual parity to concepts. Horse and human geometry unchanged in this motion pass, mane, face detail and vegetation still visibly simplified. No exhaustive contact/obstruction validation. Original signing identity unavailable for in-place update. No replacement key or release. LAN deferred.
+
+## Courier and mare art integration — 5cea749 (internal, de34ee4 retained)
+
+### VERIFIED
+[Android CI](https://github.com/avinashverse6/Ranbhoomi/actions/runs/53222355395), [capture archive](https://github.com/avinashverse6/Ranbhoomi/actions/runs/53222355395/artifacts/18439275310). Original offline mesh additions on existing licensed bases. Existing atlas, joint and batch layouts retained. Padded jacket back and gathered waist, storm cape with retaining bands and leather pocket seams. Sculpted mare shoulder and haunch, bias quilt albedo, hanging indigo skirt and curved leather panels with bronze bosses. No new third-party material. Local body fit maximum displacement from source 16.8 mm, boot vertices unchanged. Pack 2956 triangles, combined mane and skirts 872, cloth 576. Finite coordinates, valid indices and normalized added weights checked. Compared de34ee4 and current match.png, mare-side.png, pitch-bow-true-mid.png. Roll and saddle trim readable, no obvious new overlap in those views. No collision, resolution or animation state changes.
+
+Earlier attempts timed out on late jump then pause after map. Verified jump before sprint, map open/close and pause/restart on a separate fresh live round with in-process reset to 80 alive. Does not establish that late inputs can never fail. 60 matches, 30 wins/30 losses. Soak 1803 s, 12 landings in 12 rounds, PSS samples 75537–96220 KiB. Candidate 176786126 bytes, SHA256 68dd13dee94eb37c151dc1a170ea5f12c96984d1de998bba78b20c43bb23e047. Same-job older performance control → candidate software presents/s moving 14.905 → 13.918 (p95 150 → 200 ms bin), orchard 16.871 → 17.668 (150 → 134 ms). Chunk p95 794 → 593 ms. Integration p99 1.033 ms, max 22.384. Moving trend adverse; no performance promotion or causal attribution to assets.
+
+Six feature frames reviewed: instanced repeated vegetation, selected surface relief, water mirror, glow, mist and grade. Selective packed relief remains partial PBR. New fabric highlights and metal colour are baked art, not additional PBR maps. Water reflection is selective. Bloom and grading are optional. Haze is an approximation, not full volumetric transport. Screens alone do not establish hardware pass cost or broad scene coverage.
+
+### NEEDS PHONE TEST
+Physical ARM frame pacing, memory, audio, input and sustained stability. Original signing identity unavailable, no in-place upgrade established.
+
+### NOT DONE
+No new human or animal base topology or complete pose intersection certification, no photorealism claim. Further work needed on moving pacing and close clearance. No key replacement, release, merge or LAN.

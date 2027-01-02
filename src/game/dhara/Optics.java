@@ -20,10 +20,17 @@ final class Optics {
  // Integrate a height-varying, sunlit medium to the visible surface at quarter scale.
  static final String SCATTER="uniform mat3 basis;uniform vec3 origin;void main(){float z=distanceAt(uv);vec3 ray=basis*vec3(uv*2.-1.,1.);"+
  "float ds=min(z,75.)/8.;float trans=1.;vec3 sum=vec3(0.);vec3 sun=normalize(vec3(-.64,.67,.38));"+
- "float phase=.36+.64*pow(max(0.,dot(normalize(ray),sun)),6.);"+
+ // Estimate direct light visibility from four screen-space depth tests.
+ // Offscreen occluders are unknown. Retain diffuse sky fill in shade.
+ "float mu=dot(normalize(ray),sun);float phase=.31+.23*inversesqrt(pow(max(.25,1.2025-.9*mu),3.));"+
+ "vec3 light=vec3(dot(basis[0],sun)/dot(basis[0],basis[0]),dot(basis[1],sun)/dot(basis[1],basis[1]),dot(basis[2],sun));"+
+ "float vis=1.;"+
  "for(int i=0;i<8;i++){vec3 p=origin+ray*(float(i)+.5)*ds;float density=.0036*exp(-.037*max(0.,p.y));"+
- "float bands=.79+.21*sin(dot(p.xz-sun.xz*p.y/sun.y,vec2(.26,.19)));float a=1.-exp(-density*ds*length(ray));"+
- "sum+=trans*a*bands*phase*vec3(1.,.87,.64);trans*=1.-a;}dst=vec4(sum,z/96.);}";
+ "if(i%2==0){float t=(float(i)+1.)*ds;float reach=min(6.,.32*t);float q=max(.01,t+reach*light.z);"+
+ "vec2 tap=.5+.5*((2.*uv-1.)*t+light.xy*reach)/q;vec2 edge=min(tap,1.-tap);"+
+ "float inside=smoothstep(0.,.07,min(edge.x,edge.y));float blocker=distanceAt(clamp(tap,0.,1.));"+
+ "vis=1.-.68*inside*smoothstep(.25,1.65,q-blocker);}float a=1.-exp(-density*ds*length(ray));"+
+ "sum+=trans*a*vis*phase*vec3(1.,.87,.64);trans*=1.-a;}dst=vec4(sum,z/96.);}";
  static final String FINISH="void main(){vec3 a=texture(src,uv).rgb;vec3 c=decodeSRGB(a);"+
  "if((flags&2)!=0)c+=.27*texture(glow,uv).rgb;"+
  "if((flags&4)!=0){float d=distanceAt(uv);vec2 t=uv/stepUV-.5;vec2 f=fract(t);vec3 sum=vec3(0.);float total=.001;"+

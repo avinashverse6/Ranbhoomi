@@ -1021,3 +1021,16 @@ Software emulator control → candidate moving 13.268 → 13.055 presentations/s
 
 **NEEDS PHONE TEST** — ARM execution, physical frame pacing and thermals, touch and audible mix.
 **NOT DONE** — Reference realism, comprehensive material coverage, all-pose clearance and eliminating streaming delays remain open. Prior phase audit still applies. LAN postponed. Original signing identity unavailable. No compatible update claim, replacement key, release or merge.
+
+
+## Integrated offline fresh-install QA • 9aaa50270a47dfca84d8a2755be1e1ee3dc50738
+
+[Android CI](https://github.com/avinashverse6/Ranbhoomi/actions/runs/53274816008) · [gameplay evidence](https://github.com/avinashverse6/Ranbhoomi/actions/runs/53274816008/artifacts/18460821487). Retained be82bc6 as fallback.
+
+**VERIFIED** — Ranbhoomi lobby and loading title, Dhara Valley subtitle, original sunburst canopy atlas and skinned courier pocket emblem. No changes to resolution, movement, collisions or controls. Reviewed Android lobby, canopy deployment, touchdown, riding, stair traversal and bow recording. 60 seeded matches (30 wins and 30 losses), restart with 80 alive, 1805 s emulator soak with 10 landings in 10 rounds. Verified universal APK size 178147254 bytes and SHA-256 d38a4566516c177afccc48370464e225e31418ed3163681693c89554e4812326. Contains ARMv7, ARM64 and x86_64 timing libraries. QA signing only, package game.dhara.
+
+Software control → build presentations/s moving 10.681 → 10.615 and orchard 13.056 → 13.357. Moving gap histogram p50/p95/p99 82/250/250 ms, integration p99 5.243 ms (3 of 588 above 8 ms), chunk p95 947 ms, highest sampled trial PSS 109481 KiB. No material throughput improvement established.
+
+**NEEDS PHONE TEST** — Real ARM frame pacing, sustained working set and heat, audio mix and touch. Private fresh-install scope only. Signing fingerprint differs from the legacy build. No existing device data changes or release key.
+
+**NOT DONE** — The prior phase audit still applies, including intermittent foliage overlap on approach, incomplete PBR coverage, reference realism and all-pose contact limits. LAN and follow-on modes excluded.

@@ -949,3 +949,19 @@ Physical ARM frame pacing, memory, audio, input and sustained stability. Origina
 
 ### NOT DONE
 No new human or animal base topology or complete pose intersection certification, no photorealism claim. Further work needed on moving pacing and close clearance. No key replacement, release, merge or LAN.
+
+## Offline material integration — a8c883f
+
+### VERIFIED
+[CI](https://github.com/avinashverse6/Ranbhoomi/actions/runs/53232771331), [screens and clips](https://github.com/avinashverse6/Ranbhoomi/actions/runs/53232771331/artifacts/18443117958). Internal universal GLES3 DEX package 177093496 bytes, SHA256 f23e67e5a840a9506cb0c13b28dd780c80b79a7991a0de96e77e43c0d1b0e994. Preserves 5cea749 and de34ee4. Original pack and quilt normal XY, occlusion and roughness chains bring relief list from 12 to 14. Nine levels each, 699048 additional texel bytes when resident. High + surfaces confirmed CLOTH_DETAIL courier and Mare. Low 450 and Medium 540 keep baked cloth. High 720 keeps fallback. No resolution reduction. Air toggle replaces artificial stripes with four directional screen depth checks during quarter-scale eight-step integration. Depth-aware upsample retained.
+
+Instancing, selected material relief, water mirror, glow, air and grading remain separate controls with captures. Compared wetLand and mist frames with 5cea749. Subtle change at gameplay distance. Inspected saddle-detail, close bow and sampled action-3 video. No gross HUD clipping in samples. Simulations 30 wins/30 losses, jump, live restart with 80 alive, 1802 seconds and 12 landings in 12 rounds, soak PSS 72746–91156 KiB sampled.
+
+Older same-job control → candidate software presents/s moving 11.691 → 12.325 (p95 bin 200 both), orchard 15.895 → 15.505 (110 → 122 ms). Chunk p95 851 → 885 ms, integration maximum 7.467 ms, 0/692 above 8 ms. Previous art run last five town samples median 116 draws both, 84332 → 87244 triangles, GL thread CPU 2129 → 2417 microseconds, submission wall 4961 → 3501 microseconds. Direction of moving throughput changed between jobs, no stable speedup or isolated causal evidence for removing art.
+
+### NEEDS PHONE TEST
+ARM performance and memory, audible playback, sustained thermals and touch. No in-place signing compatibility or device change.
+
+### NOT DONE
+Surface coverage remains selective, not measured full-scene PBR. Screen-space shafts cannot see off-camera blockers. Sampled action checks do not certify all poses. No stable hardware FPS claim.
+Final packaging only (explicitly deferred): label Ranbhoomi, original adaptive and legacy launcher icons, verify actual launcher and preserve game.dhara applicationId. Original key unavailable, no replacement authorized. No LAN, release or merge.

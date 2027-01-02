@@ -6,7 +6,7 @@ javac --release 11 -cp "$sdk" -d out/bin src/game/dhara/*.java
 jar cf out/app.jar -C out/bin .
 d8 --min-api 26 --lib "$sdk" --output out/dex out/app.jar
 python3 foley.py
-python3 launcher.py
+out/venv/bin/python launcher.py
 aapt package -S out/launcher -0 wav -f -M AndroidManifest.xml -I "$sdk" -A out/mobile -F out/raw.apk
 zip -jq out/raw.apk out/dex/*.dex
 tool="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin"

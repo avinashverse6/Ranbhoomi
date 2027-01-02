@@ -126,6 +126,7 @@ for group,x,y,z,yaw,size in struct.iter_unpack('<B5f',(M/'placements').read_byte
 assert max(map(len,groves))<=96
 pairedTrees=set()
 facades=set()
+weaves={}
 finishBias={}
 def shell(tile,material,k,tex,v,idx):
  if (material=='Architecture' and k==0) or (material=='FortFace' and k==9):
@@ -264,7 +265,9 @@ def model(path):
    locks,hair=equine.mane()
    batches.append((0,0,white,locks,hair));total+=len(hair)//3
   cloth,faces,dyed=equine.drape() if name=='Tusker' else equine.blanket()
-  batches.append((0,0,texture(dyed),cloth,faces));total+=len(faces)//3
+  cloth_key=texture(dyed)
+  if name!='Tusker':weaves[cloth_key]='quilt'
+  batches.append((0,0,cloth_key,cloth,faces));total+=len(faces)//3
  if name=='Aura':
   # Soft additive falloff in a small annulus around the pulse. No screen copy.
   v=np.zeros((48*3,12),'<f');ids=[]
@@ -301,7 +304,9 @@ def model(path):
     bounds=np.array([looseProp[:,:3].min(0),looseProp[:,:3].max(0)],'<f')
     (M/('gear%d.mesh'%item)).write_bytes(pack(0,0,1)+pack(0,0,len(prop),len(faces))+string(white)+bounds.tobytes()+looseProp.tobytes()+faces.tobytes())
   cargo,faces,fabric=apparel.bag()
-  batches.append((0,0,texture(fabric),cargo,faces));total+=len(faces)//3
+  pack_key=texture(fabric)
+  weaves[pack_key]='pack'
+  batches.append((0,0,pack_key,cargo,faces));total+=len(faces)//3
   occlusion(batches)
   body=np.concatenate([v for _,flag,_,v,_ in batches if not flag])
   sole=body[body[:,1]<.19]
@@ -685,6 +690,8 @@ assert (M/"fortSurface").stat().st_size==1398108
 # Art-directed dielectric detail from existing licensed architecture. Luminance
 # relief is an estimate, never substitute it for a measured normal scan.
 assert 10<=len(facades)<=13
+assert set(weaves.values())=={'pack','quilt'}
+facades.update(weaves)
 (M/'relief-list').write_text(' '.join(sorted(facades)),encoding='ascii')
 for key in sorted(facades):
  with Image.open(M/key) as source:
@@ -695,6 +702,25 @@ for key in sorted(facades):
  y=(np.roll(h,1,0)-np.roll(h,-1,0))*.68
  scale=np.sqrt(1+x*x+y*y)
  data=np.stack([.5+.5*x/scale,.5+.5*y/scale,np.clip(.965+band*.65,.69,1),np.clip(.79+finishBias.get(key,0)+abs(band)*.42-.17*h,.38,.97)],axis=2)
+ if key in weaves:
+  # Rough waxed duck and smoother leather occupy separate halves.
+  v,u=np.mgrid[:256,:256]
+  if weaves[key]=='pack':
+   strap=u>=128
+   grain=.034*np.cos(u*np.pi/2)*np.sin(v*np.pi/3)
+   h=band*.54+np.where(strap,.27*grain,grain)
+   roughness=np.where(strap,.49,.84)+.25*band
+  else:
+   # Match the stitched diamond repeat in the 512x256 saddle albedo.
+   seam=np.minimum(abs((2*u+v)%26-13),abs((2*u-v)%26-13))
+   stitch=np.minimum.reduce([2*u,511-2*u,v,255-v])
+   h=.12*np.tanh(seam*.51)*(stitch>30)+band*.28
+   roughness=np.where(stitch>30,.83,.59)+.12*band
+  dx=np.roll(h,1,1)-np.roll(h,-1,1)
+  dy=(np.roll(h,1,0)-np.roll(h,-1,0))*.65
+  length=np.sqrt(1+dx*dx+dy*dy)
+  data=np.stack([.5+.5*dx/length,.5+.5*dy/length,np.clip(.97+band*.32,.82,1),np.clip(roughness,.39,.96)],axis=2)
+  assert np.isfinite(data).all() and np.ptp(data[:,:,3])>.17
  levels=Image.fromarray(np.rint(data*255).astype('B')).split()
  with (M/('relief-'+key)).open('wb') as out:
   out.write(pack(256,256))

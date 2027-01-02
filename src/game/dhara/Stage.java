@@ -697,6 +697,7 @@ final class Stage implements GLSurfaceView.Renderer {
   residentGeometry+=m.payload;
   meshes.put(m.name,m);loading.remove(m.name);return true;
  }
+ final int[] transientDepth={0x1801}; // GL_DEPTH on the Android window surface
  final int[] vaoScratch=new int[1];
  void drop(Mesh m){
   residentGeometry-=m.payload;
@@ -1381,6 +1382,9 @@ final class Stage implements GLSurfaceView.Renderer {
   long issued=app.profile?System.nanoTime():0;
   if(app.profile){issueNs+=issued-objects;issueCpu+=android.os.Debug.threadCpuTimeNanos()-issueStart;}
   if(composite)optics.resolve();
+  // The window depth is cleared next frame. Do not discard the backdrop
+  // depth texture, optical depth input or the colour buffer to be presented.
+  else if(!record&&!cacheValid)glInvalidateFramebuffer(GL_FRAMEBUFFER,1,transientDepth,0);
   if(app.profile)resolveNs+=System.nanoTime()-issued;
   if(app.profile){
    staticNs+=objects-scenery;actorsNs+=System.nanoTime()-objects;

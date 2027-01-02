@@ -19,7 +19,7 @@ final class Rig {
  final Draw[] list=new Draw[512];int count,quality,tile,style;
  Match source;boolean camp,surfaces,batch;int fx;
  final float[] view=new float[16];
- float hx,hz,dx,dz,fov,velocityX,velocityZ,leafDepth,glideDepth;
+ float hx,hz,dx,dz,fov,velocityX,velocityZ,leafDepth;
  Rig(){for(int i=0;i<list.length;i++)list[i]=new Draw();}
  Draw add(String name,float x,float y,float z,float yaw,float scale){
   Draw p=list[count++];p.armor=false;p.tree=-1;p.turnWeight=0;p.inflation=1;p.coverage=1;p.roll=0;p.carry=0;p.legs=-1;p.sx=p.sz=0;p.flash=0;p.localArrow=false;p.heldArrow=false;p.missile=false;p.recoil=0;p.name=name;p.x=x;p.y=y;p.z=z;p.yaw=yaw;p.scale=scale;p.clip=null;p.item=-1;p.index=-1;return p;
@@ -76,7 +76,7 @@ final class Rig {
    f.velocityZ=g.flight==1?cruise*Match.cosf(g.routeYaw):g.flight==2?g.glideZ:h.vz;
    f.tile=Districts.cell(h.x,h.z);
    f.dx=Match.sinf(g.yaw);f.dz=Match.cosf(g.yaw);
-   f.leafDepth=f.glideDepth=0;
+   f.leafDepth=0;
    if(g!=old){parallax=actionRoom=linger=tallFocus=longFocus=wideFocus=0;java.util.Arrays.fill(tracked,false);java.util.Arrays.fill(stride,0);java.util.Arrays.fill(running,false);java.util.Arrays.fill(far,false);java.util.Arrays.fill(near,false);old=g;feet.tick(0,0,false);lastTravel=0;ground=g.b.floor(h.x,h.z);arm=1;heading=g.yaw;zoom=clock=ridePhase=equip=0;item=h.weapon;}
    if(hud.page==Hud.PLAY||f.camp)clock+=dt;
    if(item!=(h.bare?-1:h.weapon)){item=h.bare?-1:h.weapon;equip=.52f;}
@@ -136,9 +136,6 @@ final class Rig {
       up=1.425f+(up-1.425f)*arm+.89f*max(0,1-arm/.64f);
      }
      float ex=h.x+arm*ox,ez=-h.z-arm*oz;
-     // Project the pilot's boots onto the same camera axis used by the lens.
-     // Ease out over the last metre. No change to the flight or collision path.
-     f.glideDepth=(arm*reach+up*drop)/(float)sqrt(1+drop*drop)*min(1,g.alt);
      f.fov=61-8*t;
      Matrix.setLookAtM(f.view,0,ex,y+up,ez,ex+f.dx,y+up-drop,ez-f.dz,0,1,0);
     }

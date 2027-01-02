@@ -225,6 +225,11 @@ final class Stage implements GLSurfaceView.Renderer {
     Log.w("Dhara","SURFACE fallback "+bad.getMessage());
    }finally{active=null;}
   }
+  if(clothProgram==null&&!clothFailed){
+   try{clothProgram=new Program(true,false,false,false,STONE);}
+   catch(IllegalStateException bad){clothFailed=true;Log.w("Dhara","Fabric fallback "+bad.getMessage());}
+   finally{active=null;}
+  }
   if(premiumFrame&&plateProgram==null&&!plateFailed){
    try{plateProgram=new Program(true,false,true,false,null,true);}
    catch(IllegalStateException bad){plateFailed=true;Log.w("Dhara","Plate fallback "+bad.getMessage());}
@@ -237,7 +242,8 @@ final class Stage implements GLSurfaceView.Renderer {
   }
  }
  int heroPass;
- Program transition,groupFade,groupStone,crownProgram;
+ Program transition,groupFade,groupStone,crownProgram,clothProgram;
+ boolean clothFailed,packSeen,quiltSeen;
  int nearLocation;
  final int[] nearTrees=new int[1200],priorTrees=new int[1200];
  Program plateProgram;boolean plateFailed;
@@ -416,7 +422,7 @@ final class Stage implements GLSurfaceView.Renderer {
    }else{
     p.vertices=chunk(b,size*(m.bones>0?80:48));p.indices=chunk(b,p.count*4);
    }
-   if((cell||n.startsWith("prop")||n.equals("Skiff"))&&p.kind==0)p.relief="relief-"+p.texture;
+   if((cell||n.startsWith("prop")||n.equals("Skiff")||n.equals("Mare")||n.equals("Rath")||n.equals("travel")||n.equals("courier"))&&p.kind==0)p.relief="relief-"+p.texture;
    if(p.kind==2)m.masks.add(p.texture);
    if(p.kind==2||!known.contains(p.texture)&&!m.images.containsKey(p.texture)){
     long stamp=app.profile?System.nanoTime():0;
@@ -779,6 +785,7 @@ final class Stage implements GLSurfaceView.Renderer {
   splitMasks=app.profile&&app.getIntent().getBooleanExtra("splitMasks",false);
   localOnly=app.profile&&app.getIntent().getBooleanExtra("localTransfers",false);
   idleBytes=residentTextures=residentGeometry=0;backdrop=0;copyProgram=0;cacheValid=false;generation++;pending=null;known.clear();queued.clear();loading.clear();warming=null;images.clear();meshes.clear();ready=null;active=null;
+  clothProgram=null;clothFailed=packSeen=quiltSeen=false;
   plateProgram=null;plateFailed=app.profile&&app.getIntent().getBooleanExtra("plainVest",false);
   earth=water=stone=groupStone=null;surfaceFailed=mirrorFailed=premiumFrame=false;
   halo=resilient("halo",false,false,false,false,HALO);
@@ -1054,6 +1061,7 @@ final class Stage implements GLSurfaceView.Renderer {
    if(reflecting&&p.kind!=0&&p.kind!=9)continue;
    Image relief=premium&&!reflecting?(p.kind==9?images.get("fortSurface"):
     p.relief!=null&&!oldFacade?images.get(p.relief):null):null;
+   if(m.bones>0&&(clothProgram==null||d==null||d.index>0&&d.index!=80))relief=null;
    if(relief!=null&&boundDetail!=relief.id){
     glActiveTexture(GL_TEXTURE6);Stage.bind2D(relief.id);glActiveTexture(GL_TEXTURE0);
     boundDetail=relief.id;
@@ -1061,7 +1069,14 @@ final class Stage implements GLSurfaceView.Renderer {
    // Mounted sightline only. Fade leaf cutouts nearer than the rider,
    // including branches crossing the boom, leaving solid architecture untouched.
    float leaf=d!=null&&d.tree>=0?current.leafDepth:0;
-   Program use=p.kind==4?horizon:p.kind==1&&p.flag==26&&m.boundaries==null?crownProgram:d!=null&&(d.coverage<1||leaf>0)?(copies>1?groupFade:transition):reflecting?reflected:relief!=null?(copies>1?groupStone:stone):p.kind==9?opaque:p.kind==8?halo:p.kind==7&&premium&&app.probe!=16?water:p.kind==7&&app.probe!=16?river:p.kind==2&&premium?earth:copies>1?grouped:m.bones>0?(p.kind==0?skinSolid:actor):p.kind==2?land:p.kind==0?opaque:basic;
+   Program use=p.kind==4?horizon:p.kind==1&&p.flag==26&&m.boundaries==null?crownProgram:d!=null&&(d.coverage<1||leaf>0)?(copies>1?groupFade:transition):reflecting?reflected:relief!=null?(m.bones>0?clothProgram:copies>1?groupStone:stone):p.kind==9?opaque:p.kind==8?halo:p.kind==7&&premium&&app.probe!=16?water:p.kind==7&&app.probe!=16?river:p.kind==2&&premium?earth:copies>1?grouped:m.bones>0?(p.kind==0?skinSolid:actor):p.kind==2?land:p.kind==0?opaque:basic;
+   if(app.profile&&use==clothProgram){
+    boolean pack=m.name.equals("travel")||m.name.equals("courier");
+    if(pack?!packSeen:!quiltSeen){
+     Log.i("Dhara","CLOTH_DETAIL "+m.name);
+     if(pack)packSeen=true;else quiltSeen=true;
+    }
+   }
    if(use==skinSolid&&premium&&plateProgram!=null&&(p.flag==102||p.flag==10))use=plateProgram;
    if(use!=active){
     glUseProgram(use.id);active=use;glUniformMatrix4fv(use.projection,1,false,vp,0);

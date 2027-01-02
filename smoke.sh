@@ -995,6 +995,17 @@ await_event 'CLOTH_DETAIL Mare'
 adb shell input swipe 305 220 760 220 800
 sleep 1
 adb exec-out screencap -p >out/saddle-detail.png
+adb shell am force-stop game.dhara
+adb logcat -c
+timeout -k 5 60 adb shell am start -W -n game.dhara/.Main --ez profile true --ei mount 1 --ei tier 2 --ei probe 15
+await_event FRAME_OK
+adb shell input tap 756 418
+await_event 'RIDING true 1'
+await_event 'CLOTH_DETAIL courier'
+await_event 'CLOTH_DETAIL Tusker'
+adb shell input swipe 305 220 760 220 800
+sleep 1
+adb exec-out screencap -p >out/drape-detail.png
 for ride in 0 1 2 3;do
  adb shell am force-stop game.dhara
  adb logcat -c
